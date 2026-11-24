@@ -12,11 +12,13 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { ReviewContentComponent } from '../reviews/review-content';
+import { ReportContentComponent } from '../reports/report-content';
+import { AuthService } from '../auth/services/auth';
 import { GroupReview, GroupsApi } from './groups-api';
 
 @Component({
   selector: 'app-group-reviews',
-  imports: [RouterLink, ReviewContentComponent],
+  imports: [RouterLink, ReviewContentComponent, ReportContentComponent],
   templateUrl: './group-reviews.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -24,6 +26,7 @@ export class GroupReviewsComponent implements OnInit {
   readonly groupId = input.required<number>();
   readonly accessLost = output<void>();
   private readonly api = inject(GroupsApi);
+  protected readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly items = signal<GroupReview[]>([]);

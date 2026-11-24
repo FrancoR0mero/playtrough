@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ReportContentComponent } from '../reports/report-content';
 import { Observable, Subject, Subscription, auditTime, finalize } from 'rxjs';
 import { FriendshipButtonComponent } from '../friends/friendship-button';
 import { FriendsPreviewComponent } from '../friends/friends-preview';
@@ -32,6 +33,7 @@ import { TIMELINE_TEXT } from '../timeline/timeline-text';
 @Component({
   selector: 'app-profile',
   imports: [
+    ReportContentComponent,
     RouterLink,
     UserAvatarComponent,
     FriendshipButtonComponent,

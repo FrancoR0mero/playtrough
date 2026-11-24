@@ -25,10 +25,11 @@ import { AuthService } from '../auth/services/auth';
 import { ChatMessage, ChatParticipant, GroupChatConnection } from './group-chat-connection';
 import { GroupConfirmation, GroupConfirmationComponent } from './group-confirmation';
 import { ChatHistoryQuery, GroupsApi } from './groups-api';
+import { ReportContentComponent } from '../reports/report-content';
 
 @Component({
   selector: 'app-group-chat',
-  imports: [DatePipe, DialogModule, ReactiveFormsModule],
+  imports: [DatePipe, DialogModule, ReactiveFormsModule, ReportContentComponent],
   templateUrl: './group-chat.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

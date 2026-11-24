@@ -15,6 +15,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ReportContentComponent } from '../reports/report-content';
 import { EMPTY, Subscription, combineLatest, expand, finalize, find, map } from 'rxjs';
 import { createRateLimitCooldown } from '../auth/rate-limit-cooldown';
 import { GameImageComponent } from '../games/game-image';
@@ -40,6 +41,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'app-game-reviews',
   imports: [
+    ReportContentComponent,
     RouterLink,
     ReactiveFormsModule,
     GameImageComponent,

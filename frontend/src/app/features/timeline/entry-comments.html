@@ -170,6 +170,9 @@
                 [compact]="true"
                 (unavailable)="reactionUnavailable(comment, row)"
               />
+              @if (!comment.isMine) {
+                <app-report-content contentType="comment" [targetId]="comment.id" />
+              }
             </div>
             @if (action && rowError()) {
               <p role="alert" class="mt-2 text-sm text-red-300">

@@ -116,6 +116,9 @@
               <p class="mt-1 wrap-anywhere whitespace-pre-wrap text-slate-100">
                 {{ message.text }}
               </p>
+              @if (message.authorId !== userId()) {
+                <app-report-content contentType="message" [targetId]="message.id" />
+              }
               @if (canRemove(message)) {
                 <button
                   type="button"

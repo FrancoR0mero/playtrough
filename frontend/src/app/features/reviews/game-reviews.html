@@ -172,6 +172,9 @@
                 [compact]="true"
                 (unavailable)="reviewUnavailable(review.id, row)"
               />
+              @if (!review.isMine) {
+                <app-report-content contentType="review" [targetId]="review.id" />
+              }
             </li>
           }
         </ul>

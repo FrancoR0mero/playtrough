@@ -22,6 +22,7 @@ import { GameSummary } from '../games/models/game';
 import { createRateLimitCooldown } from '../auth/rate-limit-cooldown';
 import { profileError } from '../profile/profile-error';
 import { ReactionTarget } from '../reactions/models/reaction';
+import { ReportContentComponent } from '../reports/report-content';
 import { ReactionButtonsComponent } from '../reactions/reaction-buttons';
 import { TimelineService } from './services/timeline';
 import { TimelineEntryMenuComponent } from './timeline-entry-menu';
@@ -45,6 +46,7 @@ import {
 @Component({
   selector: 'app-timeline-entry-card',
   imports: [
+    ReportContentComponent,
     RouterLink,
     GameImageComponent,
     StarRatingComponent,

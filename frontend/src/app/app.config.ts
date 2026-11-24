@@ -1,5 +1,7 @@
+import { DialogModule } from '@angular/cdk/dialog';
 import {
   ApplicationConfig,
+  importProvidersFrom,
   inject,
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
@@ -12,6 +14,7 @@ import { AuthService } from './features/auth/services/auth';
 
 export const appConfig: ApplicationConfig = {
   providers: [
+    importProvidersFrom(DialogModule),
     provideBrowserGlobalErrorListeners(),
     provideAppInitializer(() => {
       inject(AuthService);

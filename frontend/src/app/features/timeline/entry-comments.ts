@@ -17,6 +17,7 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { ReportContentComponent } from '../reports/report-content';
 import { UserAvatarComponent } from '../../shared/components/user-avatar/user-avatar';
 import { normalizePlainText } from '../../shared/plain-text';
 import { createRateLimitCooldown } from '../auth/rate-limit-cooldown';
@@ -33,6 +34,7 @@ const validLength = (length: number) => length > 0 && length <= MAX_LENGTH;
 @Component({
   selector: 'app-entry-comments',
   imports: [
+    ReportContentComponent,
     RouterLink,
     ReactiveFormsModule,
     CommentMenuComponent,

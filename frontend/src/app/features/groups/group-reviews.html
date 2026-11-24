@@ -17,6 +17,9 @@
           >{{ review.username }}</a
         >
         <app-review-content [review]="review" [textId]="'group-review-' + review.id" />
+        @if (review.username !== auth.currentUser()?.username) {
+          <app-report-content contentType="review" [targetId]="review.id" />
+        }
       </li>
     }
   </ul>
