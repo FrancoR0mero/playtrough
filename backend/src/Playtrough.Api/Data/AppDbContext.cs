@@ -102,6 +102,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<ApplicationUser>(entity =>
         {
             entity.Property(u => u.AvatarFileName).HasMaxLength(37);
+            entity.HasIndex(u => u.AvatarFileName);
+            entity.Property(u => u.HiddenByModeration).HasDefaultValue(false);
             entity.Property(u => u.Bio).HasMaxLength(300).HasAnnotation("MySQL:Charset", "utf8mb4");
             // Always write explicit values, including Public=0 for history, rather
             // than treating enum zero as a sentinel for the database's Friends default.

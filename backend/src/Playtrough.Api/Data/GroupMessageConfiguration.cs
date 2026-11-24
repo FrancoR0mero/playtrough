@@ -10,6 +10,7 @@ internal sealed class GroupMessageConfiguration : IEntityTypeConfiguration<Group
     {
         entity.Property(message => message.Text).HasMaxLength(GroupMessage.MaxTextLength)
             .HasAnnotation("MySQL:Charset", "utf8mb4");
+        entity.Property(message => message.HiddenByModeration).HasDefaultValue(false);
         entity.Property(message => message.CreatedAt).HasConversion(LibraryConversions.Utc);
         entity.Property(message => message.RemovedAt).HasConversion(LibraryConversions.Utc);
         entity.HasIndex(message => new { message.AuthorId, message.ClientMessageId }).IsUnique();

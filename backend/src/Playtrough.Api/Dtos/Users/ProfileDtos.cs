@@ -7,9 +7,11 @@ public sealed record UserSummaryDto(string Username, string? AvatarUrl);
 public sealed record RelationshipDto(string Status,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RequestId = null);
 public sealed record MyProfileDto(int Id, string Username, string? Email, string? AvatarUrl, string? Bio,
-    DateTime CreatedAt, int FriendsCount, int PendingReceivedCount, DateTime? UsernameChangeAvailableAt);
+    DateTime CreatedAt, int FriendsCount, int PendingReceivedCount, DateTime? UsernameChangeAvailableAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool HiddenByModeration = false);
 public sealed record ProfileDto(string Username, string? AvatarUrl, string? Bio, DateTime? CreatedAt,
-    int? FriendsCount, RelationshipDto Relationship, bool IsRestricted, string? Restriction);
+    int? FriendsCount, RelationshipDto Relationship, bool IsRestricted, string? Restriction,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool HiddenByModeration = false);
 public sealed record RestrictedProfileDto(string Username, string? AvatarUrl, bool IsRestricted,
     string Restriction, RelationshipDto Relationship);
 

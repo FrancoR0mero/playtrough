@@ -130,7 +130,7 @@ public sealed class ChatMessageService(AppDbContext db, GroupAccess access, Chat
             await RequireMembership(groupId, user, ct);
             var authors = PrivacyService.UnblockedUsers(db, user);
             var messages = db.GroupMessages.AsNoTracking().Where(message => message.GroupId == groupId
-                && message.RemovedAt == null && ids.Contains(message.Id) && authors.Any(author => author.Id == message.AuthorId));
+                && message.RemovedAt == null && !message.HiddenByModeration && ids.Contains(message.Id) && authors.Any(author => author.Id == message.AuthorId));
             var receipts = db.GroupMessageReceipts.Where(receipt => receipt.RecipientId == user && receipt.ReceivedAt == null
                 && messages.Any(message => message.Id == receipt.MessageId));
             var pending = await receipts.Select(receipt => receipt.MessageId).ToArrayAsync(ct);
@@ -190,12 +190,15 @@ public sealed class ChatMessageService(AppDbContext db, GroupAccess access, Chat
         => db.GroupMessages.AsNoTracking().SingleOrDefaultAsync(item => item.AuthorId == author && item.ClientMessageId == clientId, ct);
 
     private static ChatMessageDto Replay(GroupMessage message, int groupId, string text, string username)
-        => message.GroupId == groupId && string.Equals(message.Text, text, StringComparison.Ordinal)
+    {
+        if (message.HiddenByModeration) throw new HubException("chat_not_available");
+        return message.GroupId == groupId && string.Equals(message.Text, text, StringComparison.Ordinal)
             ? ToDto(message, username) : throw new HubException("chat_message_id_conflict");
+    }
 
     internal static ChatMessageDto ToDto(GroupMessage message, string username, bool delivered = false)
         => new(message.Id.ToString(CultureInfo.InvariantCulture), message.GroupId, message.AuthorId, username,
-            message.RemovedAt.HasValue ? null : message.Text, message.CreatedAt, message.RemovedAt, delivered,
+            message.RemovedAt.HasValue || message.HiddenByModeration ? null : message.Text, message.CreatedAt, message.RemovedAt, delivered,
             message.ClientMessageId);
 }
 

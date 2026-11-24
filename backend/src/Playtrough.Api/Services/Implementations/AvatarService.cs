@@ -28,7 +28,7 @@ public sealed class AvatarService(AppDbContext db, AvatarImageProcessor processo
             throw;
         }
         await CleanupAsync(user.AvatarFileName);
-        return AvatarUrls.FromFile(key);
+        return user.HiddenByModeration ? null : AvatarUrls.FromFile(key);
     }
 
     public async Task DeleteAsync(int userId, CancellationToken ct)

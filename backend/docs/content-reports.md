@@ -9,3 +9,13 @@ La evidencia se guarda protegida por ASP.NET Data Protection. Para una reseña s
 El despliegue debe conservar las claves de Data Protection para recuperar evidencia anterior después de reemplazar una instancia.
 
 Para probarlo, abrí dos cuentas. Desde la segunda, reportá una reseña, comentario o mensaje visible de la primera y elegí un motivo. Probá repetir el envío y consultá el recibo desde la API. Un mensaje de un grupo privado devuelve `404` a una cuenta que no sea miembro.
+
+## Visibilidad por moderación
+
+Las reseñas ocultas desaparecen de las listas de juegos y grupos, del detalle, el feed y el historial asociado, incluso para su autor. El estado personal de la entrada se conserva y vuelve a aplicarse al restaurar. Una reseña oculta devuelve `404` al consultarla y `409 review_moderated` al enviarla de nuevo. Los comentarios ocultos se excluyen de las listas, reacciones y notificaciones existentes. El contenido moderado se excluye de nuevos reportes.
+
+Los mensajes ocultos se omiten del historial y de la consulta de estado del chat. Los clientes eliminan las copias al reconciliar el historial. Restaurar un mensaje eliminado por su autor o por el dueño del grupo conserva ese retiro y su marcador. Un perfil conserva nombre de usuario, relaciones y reglas de privacidad. Los campos bio y avatar se ocultan y el archivo deja de servirse por su URL durante la moderación.
+
+La transición de moderación conserva los datos y ajusta los acumulados en la misma transacción. Repetir el mismo estado deja los contadores intactos. El autor conserva la operación de borrado previa para reseñas y comentarios. El servicio de cambio de visibilidad es interno y puede participar en la transacción de resolución del futuro caso.
+
+La migración `UpdateReviewDeletionTriggerForModeration` actualiza el trigger que descuenta reseñas al borrar una cuenta. Con el registro binario habilitado, ejecutala con el usuario de migraciones autorizado a crear triggers.

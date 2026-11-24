@@ -13,7 +13,7 @@ public sealed class ChatHistoryService(AppDbContext db, GroupAccess access)
     {
         var visible = from message in db.GroupMessages.AsNoTracking()
                       join author in PrivacyService.UnblockedUsers(db, viewer) on message.AuthorId equals author.Id
-                      where message.GroupId == groupId
+                      where message.GroupId == groupId && !message.HiddenByModeration
                       select new { Message = message, author.UserName };
         var eligible = visible;
         if (before is { } older) eligible = eligible.Where(row => row.Message.Id < older);
@@ -54,7 +54,7 @@ public sealed class ChatHistoryService(AppDbContext db, GroupAccess access)
     {
         var visible = from message in db.GroupMessages.AsNoTracking()
                       join author in PrivacyService.UnblockedUsers(db, viewer) on message.AuthorId equals author.Id
-                      where message.GroupId == groupId && ids.Contains(message.Id)
+                      where message.GroupId == groupId && !message.HiddenByModeration && ids.Contains(message.Id)
                       select new { message.GroupId, message.Id, message.RemovedAt, message.AuthorId };
         var result = await (from groupRow in access.MemberGroups(viewer).Where(item => item.Id == groupId)
                             join row in visible on groupRow.Id equals row.GroupId into rows

@@ -33,7 +33,7 @@ public sealed class TimelineCommentService(AppDbContext db, TimelineEntryAccess 
                 var change = new TimelineEntryCommented(entryId, comment.Id, actor, owner, now);
                 if (actor != owner) await OutboxEvents.SaveAsync(db, entryId, change, now, ct);
                 var author = await db.Users.Where(user => user.Id == actor)
-                    .Select(user => new { user.UserName, user.AvatarFileName }).SingleAsync(ct);
+                    .Select(user => new { user.UserName, AvatarFileName = user.HiddenByModeration ? null : user.AvatarFileName }).SingleAsync(ct);
                 return (new CommentCreatedDto(ToDto(comment, author.UserName!, author.AvatarFileName, actor, owner), count),
                     change);
             }
@@ -51,7 +51,7 @@ public sealed class TimelineCommentService(AppDbContext db, TimelineEntryAccess 
     {
         var limit = timeline.Limit(request.Limit);
         var context = FormattableString.Invariant($"comments:{entryId}:{viewer}");
-        var comments = db.TimelineEntryComments.AsNoTracking().Where(comment => comment.EntryId == entryId);
+        var comments = db.TimelineEntryComments.AsNoTracking().Where(comment => comment.EntryId == entryId && !comment.HiddenByModeration);
         if (request.Cursor is { } cursor)
         {
             var position = cursors.Decode(cursor, context);
@@ -62,7 +62,7 @@ public sealed class TimelineCommentService(AppDbContext db, TimelineEntryAccess 
         var eligible = from comment in comments
                        join author in PrivacyService.UnblockedUsers(db, viewer) on comment.AuthorId equals author.Id
                        orderby comment.CreatedAt descending, comment.Id descending
-                       select new { Comment = comment, author.UserName, author.AvatarFileName };
+                       select new { Comment = comment, author.UserName, AvatarFileName = author.HiddenByModeration ? null : author.AvatarFileName };
         var page = eligible.Take(limit + 1);
         var viewerReactions = db.TimelineEntryCommentReactions.AsNoTracking().Where(reaction => reaction.UserId == viewer);
 
@@ -91,10 +91,10 @@ public sealed class TimelineCommentService(AppDbContext db, TimelineEntryAccess 
         return await WriteAsync(entryId, async () =>
         {
             var owner = await access.OwnerAsync(entryId, actor, ct) ?? throw new TimelineException("comment_not_found");
-            var comments = db.TimelineEntryComments.Where(comment => comment.Id == commentId && comment.AuthorId == actor);
+            var comments = db.TimelineEntryComments.Where(comment => comment.Id == commentId && comment.AuthorId == actor && !comment.HiddenByModeration);
             var row = await (from comment in comments.AsNoTracking()
                              join author in db.Users.AsNoTracking() on comment.AuthorId equals author.Id
-                             select new { Comment = comment, author.UserName, author.AvatarFileName }).SingleOrDefaultAsync(ct)
+                             select new { Comment = comment, author.UserName, AvatarFileName = author.HiddenByModeration ? null : author.AvatarFileName }).SingleOrDefaultAsync(ct)
                 ?? throw new TimelineException("comment_not_found");
             var clean = Normalize(text);
             if (!string.Equals(row.Comment.Text, clean, StringComparison.Ordinal))
@@ -115,10 +115,12 @@ public sealed class TimelineCommentService(AppDbContext db, TimelineEntryAccess 
         return await WriteAsync(entryId, async () =>
         {
             var owner = await access.OwnerAsync(entryId, actor, ct) ?? throw new TimelineException("comment_not_found");
-            var deleted = await db.TimelineEntryComments.Where(comment => comment.Id == commentId
-                && (comment.AuthorId == actor || owner == actor)).ExecuteDeleteAsync(ct);
-            if (deleted == 0) throw new TimelineException("comment_not_found");
-            return new CommentCountDto(await UpdateCountAsync(entryId, -1, ct));
+            var allowed = db.TimelineEntryComments.Where(comment => comment.Id == commentId
+                && (comment.AuthorId == actor || owner == actor));
+            var hidden = await allowed.Select(comment => (bool?)comment.HiddenByModeration).SingleOrDefaultAsync(ct);
+            if (hidden is null || await allowed.ExecuteDeleteAsync(ct) == 0)
+                throw new TimelineException("comment_not_found");
+            return new CommentCountDto(await UpdateCountAsync(entryId, hidden.Value ? 0 : -1, ct));
         }, ct);
     }
 
@@ -136,11 +138,12 @@ public sealed class TimelineCommentService(AppDbContext db, TimelineEntryAccess 
         => await db.TimelineEntryComments.Where(comment => comment.Id == commentId).Select(comment => (long?)comment.EntryId)
             .SingleOrDefaultAsync(ct) ?? throw new TimelineException("comment_not_found");
 
-    private async Task<int> UpdateCountAsync(long entryId, int delta, CancellationToken ct)
+    internal async Task<int> UpdateCountAsync(long entryId, int delta, CancellationToken ct)
     {
         var entries = db.TimelineEntries.Where(entry => entry.Id == entryId);
-        await entries.ExecuteUpdateAsync(setters => setters.SetProperty(entry => entry.CommentCount,
-            entry => entry.CommentCount + delta < 0 ? 0 : entry.CommentCount + delta), ct);
+        if (delta != 0)
+            await entries.ExecuteUpdateAsync(setters => setters.SetProperty(entry => entry.CommentCount,
+                entry => entry.CommentCount + delta < 0 ? 0 : entry.CommentCount + delta), ct);
         return await entries.Select(entry => entry.CommentCount).SingleAsync(ct);
     }
 

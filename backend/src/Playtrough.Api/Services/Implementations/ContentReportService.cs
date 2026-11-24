@@ -60,19 +60,19 @@ public sealed class ContentReportService(AppDbContext db, TimelineEntryAccess ti
     {
         ReportContentType.Review => (from review in db.Reviews.AsNoTracking()
             join author in PrivacyService.VisibleUsers(db, viewer) on review.UserId equals author.Id
-            where review.Id == id
+            where review.Id == id && !review.HiddenByModeration
             select new Snapshot(review.Id, review.UserId, review.Text, review.Rating, null, null,
                 review.CreatedAt, review.EditedAt)).SingleOrDefaultAsync(ct),
         ReportContentType.Comment => (from comment in db.TimelineEntryComments.AsNoTracking()
             join entry in timeline.VisibleTo(viewer) on comment.EntryId equals entry.Id
             join author in PrivacyService.UnblockedUsers(db, viewer) on comment.AuthorId equals author.Id
-            where comment.Id == id
+            where comment.Id == id && !comment.HiddenByModeration
             select new Snapshot(comment.Id, comment.AuthorId, comment.Text, null, null, null,
                 comment.CreatedAt, comment.EditedAt)).SingleOrDefaultAsync(ct),
         ReportContentType.Message => (from message in db.GroupMessages.AsNoTracking()
             join memberGroup in groups.MemberGroups(viewer) on message.GroupId equals memberGroup.Id
             join author in PrivacyService.UnblockedUsers(db, viewer) on message.AuthorId equals author.Id
-            where message.Id == id && message.RemovedAt == null
+            where message.Id == id && message.RemovedAt == null && !message.HiddenByModeration
             select new Snapshot(message.Id, message.AuthorId, message.Text, null, null, null,
                 message.CreatedAt, null)).SingleOrDefaultAsync(ct),
         _ => Task.FromResult<Snapshot?>(null),
@@ -82,7 +82,7 @@ public sealed class ContentReportService(AppDbContext db, TimelineEntryAccess ti
     {
         var normalized = names.NormalizeName(username);
         return PrivacyService.VisibleUsers(db, viewer)
-            .Where(user => user.NormalizedUserName == normalized && user.EmailConfirmed)
+            .Where(user => user.NormalizedUserName == normalized && user.EmailConfirmed && !user.HiddenByModeration)
             .Select(user => new Snapshot(user.Id, user.Id, user.Bio,
                 null, user.UserName, user.AvatarFileName, null, null)).SingleOrDefaultAsync(ct);
     }

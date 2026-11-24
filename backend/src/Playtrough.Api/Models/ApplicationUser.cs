@@ -6,6 +6,7 @@ namespace Playtrough.Api.Models;
 public class ApplicationUser : IdentityUser<int>
 {
     public string? AvatarFileName { get; set; }
+    public bool HiddenByModeration { get; set; }
     public string? Bio { get; set; }
     public DateTime? UsernameChangedAt { get; set; }
     public Visibility ProfileVisibility { get; set; } = Visibility.Public;

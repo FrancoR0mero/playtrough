@@ -59,7 +59,7 @@ public sealed class TimelineQuery(AppDbContext db, IOptions<TimelineSettings> se
                        join user in PrivacyService.UnblockedUsers(db, viewerId) on reaction.UserId equals user.Id
                        where user.EmailConfirmed
                        orderby reaction.CreatedAt descending, reaction.UserId descending
-                       select new { reaction.EntryId, reaction.UserId, reaction.CreatedAt, user.UserName, user.AvatarFileName };
+                       select new { reaction.EntryId, reaction.UserId, reaction.CreatedAt, user.UserName, AvatarFileName = user.HiddenByModeration ? null : user.AvatarFileName };
         // A null like row represents a visible entry with an empty page.
         return from entry in visible.Where(entry => entry.Id == id)
                join like in eligible.Take(limit + 1) on entry.Id equals like.EntryId into page
@@ -88,7 +88,7 @@ public sealed class TimelineQuery(AppDbContext db, IOptions<TimelineSettings> se
                     entry.ToStatus.HasValue ? LibraryValues.StatusValue(entry.ToStatus.GetValueOrDefault()) : null,
                     entry.Type == TimelineEntryType.Reviewed && review != null
                         ? new TimelineReviewDto(review.Id, review.Rating, Excerpt(review.Text, excerptLength)) : null,
-                    entry.IsHidden && entry.UserId == viewerId, new FeedAuthorDto(author.UserName!, AvatarUrls.FromFile(author.AvatarFileName)))
+                    entry.IsHidden && entry.UserId == viewerId, new FeedAuthorDto(author.UserName!, author.HiddenByModeration ? null : AvatarUrls.FromFile(author.AvatarFileName)))
                 {
                     LikeCount = entry.LikeCount, DislikeCount = entry.DislikeCount, CommentCount = entry.CommentCount,
                     MyReaction = ReactionService.Name((ReactionValue?)mine.Value),
@@ -127,6 +127,7 @@ public sealed class TimelineQuery(AppDbContext db, IOptions<TimelineSettings> se
     internal IQueryable<TimelineEntry> ApplyFilters(IQueryable<TimelineEntry> source, int? ownerId,
         bool includeHidden, TimelineFilters filters, TimelinePosition? position = null)
     {
+        source = TimelineEntryAccess.ExcludeModerated(source);
         if (ownerId is { } owner) source = source.Where(e => e.UserId == owner);
         if (!includeHidden) source = source.Where(e => !e.IsHidden);
         if (filters.Year is { } year)

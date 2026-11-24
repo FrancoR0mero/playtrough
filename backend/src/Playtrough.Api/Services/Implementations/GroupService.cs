@@ -117,7 +117,7 @@ public sealed class GroupService(AppDbContext db, GroupAccess access, TimeProvid
 
     public async Task<GroupReviewPageDto?> ListReviewsAsync(int id, int viewer, int? cursor, int limit, CancellationToken ct)
     {
-        var reviews = db.Reviews.AsNoTracking();
+        var reviews = db.Reviews.AsNoTracking().Where(review => !review.HiddenByModeration);
         if (cursor is { } before) reviews = reviews.Where(review => review.Id < before);
 
         var eligible = from member in access.ActiveMembers()

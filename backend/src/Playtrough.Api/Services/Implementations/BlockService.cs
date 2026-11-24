@@ -60,7 +60,7 @@ public sealed class BlockService(AppDbContext db, ILookupNormalizer normalizer, 
             join user in db.Users on block.BlockedId equals user.Id
             where block.BlockerId == blockerId
             orderby user.NormalizedUserName, user.Id
-            select new { user.UserName, user.AvatarFileName, block.CreatedAt })
+            select new { user.UserName, AvatarFileName = user.HiddenByModeration ? null : user.AvatarFileName, block.CreatedAt })
             .Skip((page.Page - 1) * page.PageSize).Take(page.PageSize + 1).ToListAsync(ct);
         return new(rows.Take(page.PageSize).Select(r => new BlockedUserDto(new(r.UserName!, AvatarUrls.FromFile(r.AvatarFileName)), r.CreatedAt)).ToArray(),
             page.Page, page.PageSize, rows.Count > page.PageSize);

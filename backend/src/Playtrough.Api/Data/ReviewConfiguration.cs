@@ -10,6 +10,7 @@ internal sealed class ReviewConfiguration : IEntityTypeConfiguration<Review>
     {
         entity.ToTable("Reviews", table => table.HasCheckConstraint(
             "CK_Reviews_InteractionCounts", "LikeCount >= 0 AND DislikeCount >= 0"));
+        entity.Property(review => review.HiddenByModeration).HasDefaultValue(false);
         entity.Property(review => review.LikeCount).HasDefaultValue(0);
         entity.Property(review => review.DislikeCount).HasDefaultValue(0);
         entity.HasAnnotation("MySQL:Charset", "utf8mb4");

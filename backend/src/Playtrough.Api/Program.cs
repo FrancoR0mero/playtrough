@@ -451,6 +451,7 @@ builder.Services.AddScoped<NotificationDelivery>();
 builder.Services.AddScoped<NotificationCenter>();
 builder.Services.AddScoped<NotificationPreferences>();
 builder.Services.AddScoped<ContentReportService>();
+builder.Services.AddScoped<ContentModerationVisibility>();
 builder.Services.AddScoped<SocialNotifications>();
 builder.Services.AddScoped<IOutboxHandler, SocialNotificationHandler<FriendRequestSent>>();
 builder.Services.AddScoped<IOutboxHandler, SocialNotificationHandler<FriendRequestAccepted>>();

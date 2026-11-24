@@ -26,6 +26,7 @@ public sealed class ReviewService(AppDbContext db, TimeProvider time, TimelineWr
                 // Read before opening the write transaction. The token protects this snapshot;
                 // retries reread it without keeping an old MySQL/SQLite transaction snapshot.
                 var review = await FindAsync(userId, gameId, ct);
+                if (review is { HiddenByModeration: true }) throw new ReviewException("review_moderated");
                 if (review is not null && review.Rating == rating && review.Text == cleanText)
                     return new ReviewResult(review, await GetSummaryAsync(gameId, ct));
 
@@ -84,7 +85,7 @@ public sealed class ReviewService(AppDbContext db, TimeProvider time, TimelineWr
         // Review and aggregate come from one SQL statement, without loading user data.
         var row = await (from review in db.Reviews.AsNoTracking()
                          join game in db.Games.AsNoTracking() on review.GameId equals game.Id
-                         where review.UserId == userId && review.GameId == gameId
+                         where review.UserId == userId && review.GameId == gameId && !review.HiddenByModeration
                          select new { Review = review, game.RatingCount, game.RatingSum }).SingleOrDefaultAsync(ct)
                   ?? throw new ReviewException("review_not_found");
         return new(row.Review, RatingSummary.FromTotals(row.RatingCount, row.RatingSum));
@@ -113,7 +114,7 @@ public sealed class ReviewService(AppDbContext db, TimeProvider time, TimelineWr
                         join author in PrivacyService.VisibleUsers(db, userId) on review.UserId equals author.Id
                         join reaction in viewerReactions on review.Id equals reaction.ReviewId into reactions
                         from reaction in reactions.DefaultIfEmpty()
-                        where review.GameId == gameId
+                        where review.GameId == gameId && !review.HiddenByModeration
                         select new
                         {
                             review.Id, review.Rating, review.Text, review.CreatedAt, review.EditedAt, review.LikeCount, review.DislikeCount,
@@ -178,14 +179,11 @@ public sealed class ReviewService(AppDbContext db, TimeProvider time, TimelineWr
             // deadlock while upgrading those locks to update the same game's counters.
             int affected;
             if (created)
-                affected = await games.ExecuteUpdateAsync(update => update
-                    .SetProperty(game => game.RatingCount, game => game.RatingCount + 1)
-                    .SetProperty(game => game.RatingSum, game => game.RatingSum + review.Rating), ct);
+                affected = await UpdateRatingTotalsAsync(games, review.Rating, add: true, ct);
+            else if (review.HiddenByModeration)
+                affected = 1; // Moderation already removed this review from the totals.
             else if (delete)
-                affected = await games.Where(game => game.RatingCount > 0 && game.RatingSum >= previousRating)
-                    .ExecuteUpdateAsync(update => update
-                        .SetProperty(game => game.RatingCount, game => game.RatingCount - 1)
-                        .SetProperty(game => game.RatingSum, game => game.RatingSum - previousRating), ct);
+                affected = await UpdateRatingTotalsAsync(games, previousRating, add: false, ct);
             else
             {
                 var delta = review.Rating - previousRating;
@@ -207,6 +205,15 @@ public sealed class ReviewService(AppDbContext db, TimeProvider time, TimelineWr
             db.Entry(review).State = EntityState.Detached;
         }
     }
+
+    internal static Task<int> UpdateRatingTotalsAsync(IQueryable<Game> games, decimal rating, bool add, CancellationToken ct)
+        => add
+            ? games.ExecuteUpdateAsync(update => update
+                .SetProperty(game => game.RatingCount, game => game.RatingCount + 1)
+                .SetProperty(game => game.RatingSum, game => game.RatingSum + rating), ct)
+            : games.Where(game => game.RatingCount > 0 && game.RatingSum >= rating).ExecuteUpdateAsync(update => update
+                .SetProperty(game => game.RatingCount, game => game.RatingCount - 1)
+                .SetProperty(game => game.RatingSum, game => game.RatingSum - rating), ct);
 
     private static string? Sanitize(string? text)
     {

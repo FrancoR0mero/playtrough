@@ -22,7 +22,7 @@ internal sealed class ChatMessageDelivery(AppDbContext db, GroupAccess access, C
             var row = await (from message in db.GroupMessages.AsNoTracking()
                              join active in access.ActiveGroups() on message.GroupId equals active.Id
                              join author in db.Users.AsNoTracking() on message.AuthorId equals author.Id
-                             where message.Id == change.MessageId && message.GroupId == change.GroupId
+                             where message.Id == change.MessageId && message.GroupId == change.GroupId && !message.HiddenByModeration
                              select new { Message = message, author.UserName }).SingleOrDefaultAsync(ct);
             var removal = eventType == nameof(ChatMessageRemoved);
             if (row is null || row.Message.RemovedAt.HasValue != removal) return false;
