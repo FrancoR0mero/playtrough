@@ -26,6 +26,7 @@ export interface MyProfileDto extends UserSummaryDto {
   id: number;
   email: string;
   bio: string | null;
+  hiddenByModeration?: boolean;
   createdAt: string;
   friendsCount: number;
   pendingReceivedCount: number;
@@ -34,6 +35,7 @@ export interface MyProfileDto extends UserSummaryDto {
 
 export interface ProfileDto extends UserSummaryDto {
   bio?: string | null;
+  hiddenByModeration?: boolean;
   createdAt?: string | null;
   friendsCount?: number | null;
   relationship: RelationshipDto;

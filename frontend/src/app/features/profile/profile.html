@@ -174,17 +174,20 @@
       @if (!own()) {
         <div class="mt-4">
           <app-block-user-button [username]="user.username" (blocked)="blocked()" />
-          @if (!restricted()) {
+          @if (!restricted() && !user.hiddenByModeration) {
             <app-report-content contentType="profile" [targetId]="user.username" />
           }
         </div>
+      }
+      @if (user.hiddenByModeration) {
+        <p class="mt-7 text-slate-400">La biografía y el avatar están ocultos por moderación.</p>
       }
       @if (restricted()) {
         <app-profile-restriction [restriction]="restriction()" />
       } @else {
         @if (user.bio) {
           <p class="mt-7 whitespace-pre-line break-words text-slate-200">{{ user.bio }}</p>
-        } @else if (own()) {
+        } @else if (own() && !user.hiddenByModeration) {
           <p class="mt-7 text-slate-400">Agregá una biografía para contar qué te gusta jugar.</p>
         }
         @if (showFriends()) {
