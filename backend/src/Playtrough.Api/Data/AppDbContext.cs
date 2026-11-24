@@ -38,11 +38,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
     public DbSet<ContentReport> ContentReports => Set<ContentReport>();
+    public DbSet<ModerationCase> ModerationCases => Set<ModerationCase>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
         builder.ApplyConfiguration(new ContentReportConfiguration());
+        builder.ApplyConfiguration(new ModerationCaseConfiguration());
         builder.ApplyConfiguration(new GameConfiguration());
         builder.ApplyConfiguration(new ReviewConfiguration());
         builder.ApplyConfiguration(new ReviewReactionConfiguration());

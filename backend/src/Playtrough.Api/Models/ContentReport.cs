@@ -14,4 +14,6 @@ public sealed class ContentReport
     public ReportReason Reason { get; init; }
     public required string Evidence { get; init; }
     public DateTime CreatedAt { get; init; }
+    public long CaseId { get; init; }
+    public ModerationCase? Case { get; set; }
 }

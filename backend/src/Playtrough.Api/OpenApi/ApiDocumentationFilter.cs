@@ -18,7 +18,7 @@ public sealed class ApiDocumentationFilter : IOperationFilter, IDocumentFilter
             new OpenApiTag { Name = "Friends", Description = "Solicitudes y amistades mutuas. Requiere autenticación; política friends-write." },
             new OpenApiTag { Name = "Groups", Description = "Creación, descubrimiento y fichas de grupos. Requiere autenticación." },
             new OpenApiTag { Name = "Notifications", Description = "Centro privado de notificaciones, contador y operaciones de lectura." },
-            new OpenApiTag { Name = "Reports", Description = "Envío de reportes sobre contenido visible." },
+            new OpenApiTag { Name = "Reports", Description = "Envío de reportes y cola de casos para moderadores y administradores." },
             new OpenApiTag { Name = "Users", Description = "Perfiles sociales y edición del perfil propio. Requiere autenticación." },
             new OpenApiTag { Name = "Feed", Description = "Actividad visible de amigos por fecha de registro; política timeline-read compartida." },
             new OpenApiTag { Name = "Timeline", Description = "Línea de tiempo y períodos por fecha efectiva; privacidad de cuenta y política timeline-read." },
@@ -56,7 +56,9 @@ public sealed class ApiDocumentationFilter : IOperationFilter, IDocumentFilter
 
         if (responses.TryGetValue("403", out var forbidden) && forbidden is OpenApiResponse role &&
             role.Description is null or "Forbidden")
-            role.Description = "El usuario autenticado no tiene el rol Admin requerido.";
+            role.Description = context.ApiDescription.RelativePath?.StartsWith("api/moderation/", StringComparison.Ordinal) == true
+                ? "Se requiere el rol Moderator o Admin."
+                : "El usuario autenticado no tiene el rol Admin requerido.";
 
         if (responses.TryGetValue("500", out var internalError) && internalError is OpenApiResponse error &&
             error.Description?.Contains("internal_error", StringComparison.Ordinal) != true)

@@ -316,6 +316,9 @@ namespace Playtrough.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    b.Property<long>("CaseId")
+                        .HasColumnType("bigint");
+
                     b.Property<long>("ContentId")
                         .HasColumnType("bigint");
 
@@ -348,6 +351,8 @@ namespace Playtrough.Api.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CaseId", "Id");
 
                     b.HasIndex("ContentType", "ContentId", "ContentVersion");
 
@@ -1820,6 +1825,64 @@ namespace Playtrough.Api.Migrations
                     b.ToTable("LibraryEvents", (string)null);
                 });
 
+            modelBuilder.Entity("Playtrough.Api.Models.ModerationCase", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("AssignedModeratorId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ConcurrencyToken")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)");
+
+                    b.Property<long>("ContentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("ContentOwnerId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<string>("ContentVersion")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssignedModeratorId");
+
+                    b.HasIndex("ContentType", "ContentId", "ContentVersion")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ModerationCases_TargetVersion");
+
+                    b.HasIndex("Status", "Priority", "CreatedAt", "Id");
+
+                    b.ToTable("ModerationCases");
+                });
+
             modelBuilder.Entity("Playtrough.Api.Models.Notification", b =>
                 {
                     b.Property<long>("Id")
@@ -2368,11 +2431,19 @@ namespace Playtrough.Api.Migrations
 
             modelBuilder.Entity("Playtrough.Api.Models.ContentReport", b =>
                 {
+                    b.HasOne("Playtrough.Api.Models.ModerationCase", "Case")
+                        .WithMany("Reports")
+                        .HasForeignKey("CaseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Playtrough.Api.Models.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("ReporterId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Case");
                 });
 
             modelBuilder.Entity("Playtrough.Api.Models.FriendRequest", b =>
@@ -2543,6 +2614,14 @@ namespace Playtrough.Api.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Playtrough.Api.Models.ModerationCase", b =>
+                {
+                    b.HasOne("Playtrough.Api.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedModeratorId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Playtrough.Api.Models.Notification", b =>
@@ -2726,6 +2805,11 @@ namespace Playtrough.Api.Migrations
                         .HasForeignKey("BlockerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Playtrough.Api.Models.ModerationCase", b =>
+                {
+                    b.Navigation("Reports");
                 });
 
             modelBuilder.Entity("Playtrough.Api.Models.SocialGroup", b =>
