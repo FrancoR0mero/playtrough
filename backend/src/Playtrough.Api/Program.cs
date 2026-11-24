@@ -452,6 +452,7 @@ builder.Services.AddScoped<NotificationCenter>();
 builder.Services.AddScoped<NotificationPreferences>();
 builder.Services.AddScoped<ContentReportService>();
 builder.Services.AddScoped<ModerationQueue>();
+builder.Services.AddScoped<ModerationResolution>();
 builder.Services.AddScoped<ContentModerationVisibility>();
 builder.Services.AddScoped<SocialNotifications>();
 builder.Services.AddScoped<IOutboxHandler, SocialNotificationHandler<FriendRequestSent>>();
@@ -462,6 +463,9 @@ builder.Services.AddScoped<IOutboxHandler, SocialNotificationHandler<GroupJoinRe
 builder.Services.AddScoped<IOutboxHandler, SocialNotificationHandler<GroupJoinResolved>>();
 builder.Services.AddScoped<IOutboxHandler, SocialNotificationHandler<GroupMemberRemoved>>();
 builder.Services.AddScoped<IOutboxHandler, EssentialNotificationHandler<ModerationDecisionApplied>>();
+builder.Services.AddScoped<IOutboxHandler, EssentialNotificationHandler<ModerationWarningIssued>>();
+builder.Services.AddScoped<IOutboxHandler, EssentialNotificationHandler<ModerationContentRestored>>();
+builder.Services.AddScoped<IOutboxHandler, ModerationCaseDismissedHandler>();
 builder.Services.AddScoped<IOutboxHandler, EssentialNotificationHandler<ModerationAppealResolved>>();
 builder.Services.AddScoped<IOutboxHandler, EssentialNotificationHandler<SubscriptionActivated>>();
 builder.Services.AddScoped<IOutboxHandler, EssentialNotificationHandler<PaymentFailed>>();

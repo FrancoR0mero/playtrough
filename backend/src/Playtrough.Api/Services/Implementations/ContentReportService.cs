@@ -24,7 +24,7 @@ public sealed class ContentReportService(AppDbContext db, TimelineEntryAccess ti
                 ? await ContentAsync(reporter, type, id, ct) : null;
         if (snapshot is null || snapshot.OwnerId == reporter) return null;
 
-        var version = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(snapshot)));
+        var version = snapshot.GetVersion();
         var identity = db.ContentReports.AsNoTracking().Where(row => row.ReporterId == reporter
             && row.ContentType == type && row.ContentId == snapshot.Id && row.ContentVersion == version);
         var cases = db.ModerationCases.AsNoTracking().Where(item => item.ContentType == type
@@ -70,11 +70,12 @@ public sealed class ContentReportService(AppDbContext db, TimelineEntryAccess ti
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         try
         {
-            // Acquire the case's write lock before inserting its referencing report.
-            if (newCase is null && priority == ModerationPriority.High)
-                await db.ModerationCases.Where(item => item.Id == report.CaseId && item.Priority == ModerationPriority.Normal
-                        && (item.Status == ModerationCaseStatus.Open || item.Status == ModerationCaseStatus.InReview))
-                    .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Priority, priority), ct);
+            // Serialize report inserts and case resolution before an insert can allocate a report ID.
+            if (newCase is null)
+                await db.ModerationCases.Where(item => item.Id == report.CaseId).ExecuteUpdateAsync(setters =>
+                    setters.SetProperty(item => item.Priority, item => priority == ModerationPriority.High
+                        && (item.Status == ModerationCaseStatus.Open || item.Status == ModerationCaseStatus.InReview)
+                        ? ModerationPriority.High : item.Priority), ct);
 
             db.ContentReports.Add(report);
             await db.SaveChangesAsync(ct);
@@ -123,4 +124,7 @@ public sealed class ContentReportService(AppDbContext db, TimelineEntryAccess ti
 }
 
 internal sealed record ContentReportSnapshot(long Id, int OwnerId, string? Text, decimal? Rating, string? Username,
-    string? AvatarReference, DateTime? CreatedAt, DateTime? EditedAt);
+    string? AvatarReference, DateTime? CreatedAt, DateTime? EditedAt)
+{
+    internal string GetVersion() => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(this)));
+}

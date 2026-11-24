@@ -16,7 +16,7 @@ Las reseñas ocultas desaparecen de las listas de juegos y grupos, del detalle, 
 
 Los mensajes ocultos se omiten del historial y de la consulta de estado del chat. Los clientes eliminan las copias al reconciliar el historial. Restaurar un mensaje eliminado por su autor o por el dueño del grupo conserva ese retiro y su marcador. Un perfil conserva nombre de usuario, relaciones y reglas de privacidad. Los campos bio y avatar se ocultan y el archivo deja de servirse por su URL durante la moderación.
 
-La transición de moderación conserva los datos y ajusta los acumulados en la misma transacción. Repetir el mismo estado deja los contadores intactos. El autor conserva la operación de borrado previa para reseñas y comentarios. El servicio de cambio de visibilidad es interno y puede participar en la transacción de resolución del futuro caso.
+La transición de moderación conserva los datos y ajusta los acumulados en la misma transacción. Repetir el mismo estado deja los contadores intactos. El autor conserva la operación de borrado previa para reseñas y comentarios. El servicio de cambio de visibilidad es interno y participa en la transacción de resolución del caso.
 
 La migración `UpdateReviewDeletionTriggerForModeration` actualiza el trigger que descuenta reseñas al borrar una cuenta. Con el registro binario habilitado, ejecutala con el usuario de migraciones autorizado a crear triggers.
 
@@ -29,3 +29,16 @@ La identidad del caso se compone del tipo, ID y versión del contenido. La migra
 - `POST /api/moderation/cases/{id}/claim` recibe `{"concurrencyToken":"..."}`. Si el caso está abierto y el token coincide, lo asigna al actor del JWT, cambia su estado a `inReview` y devuelve un token nuevo. Si otro moderador ya lo reclamó o el token cambió, responde `409 moderation_case_conflict`.
 
 Las dos consultas usan `page` desde 1 y `pageSize` de 1 a 50, con 20 por defecto, y devuelven `hasMore`. Todos los endpoints requieren `RequireModerator` (Moderator o Admin) y responden con `Cache-Control: no-store`. Los moderadores solo ven casos sobre contenido ajeno. El detalle puede incluir evidencia de un mensaje de un grupo privado, siempre limitada al mensaje reportado. La asignación y el token son independientes de los nuevos reportes que entren al caso.
+
+## Resolver un caso
+
+`POST /api/moderation/cases/{id}/resolve` requiere rol Moderator o Admin, la asignación a quien hace la solicitud y el token vigente. El cuerpo lleva `action`, `reason` y `concurrencyToken`. El motivo se guarda como texto plano y admite hasta 500 caracteres.
+
+- `hide` oculta la versión reportada y ajusta los contadores cuando corresponde.
+- `warn` registra la advertencia y notifica al autor. La visibilidad se conserva.
+- `dismiss` cierra el caso y avisa a quienes habían reportado esa versión al momento del cierre.
+- `restore` revierte una decisión de ocultación una sola vez. El caso permanece resuelto y se agrega una decisión de restauración.
+
+Las acciones de ocultación y restauración rechazan una versión modificada o eliminada con `409`. El moderador puede advertir o descartar a partir de la evidencia guardada aunque el contenido original haya cambiado. Cada transición exitosa cambia el token y guarda la decisión, el estado, los contadores y el evento en una transacción. La entrega de la notificación ocurre después. Los avisos omiten identidad del moderador, motivación y evidencia.
+
+La prueba concurrente de MySQL requiere `PLAYTROUGHT_MODERATION_TEST_MYSQL` con una conexión local a un esquema vacío con prefijo `playtrought_moderation_test_`. Ejecutá el filtro `FullyQualifiedName~MySqlCommitsOnlyOneConcurrentResolutionAndRestoresRatingTotals` en el proyecto de pruebas. El resto de la suite usa SQLite.

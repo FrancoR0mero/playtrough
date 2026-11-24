@@ -35,3 +35,12 @@ public sealed record ModerationCaseDetail(ModerationCaseSummary Case, int Conten
 public sealed record ClaimModerationCaseRequest(Guid ConcurrencyToken);
 
 public sealed record ModerationCaseClaim(string Id, string Status, int AssignedModeratorId, Guid ConcurrencyToken);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record ResolveModerationCaseRequest(
+    Guid ConcurrencyToken,
+    [Required, MaxLength(16)] string Action,
+    [Required, MaxLength(1000)] string Reason);
+
+public sealed record ModerationResolutionDto(string CaseId, string DecisionId, string Action, string Status, string Visibility,
+    Guid ConcurrencyToken, DateTime CreatedAt);
