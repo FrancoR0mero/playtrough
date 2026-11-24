@@ -58,6 +58,10 @@ public sealed class ConfigureRateLimiting(
             context.Items.TryGetValue(RateLimitIdentityMiddleware.UserPartitionKey, out var userId)
                 ? FixedWindow($"user:{userId}", limits.CommentsWrite)
                 : RateLimitPartition.GetNoLimiter<string>("comments-write-anonymous"));
+        options.AddPolicy(RateLimitPolicies.ReportsWrite, context => limits.Enabled &&
+            context.Items.TryGetValue(RateLimitIdentityMiddleware.UserPartitionKey, out var reporterId)
+                ? FixedWindow($"user:{reporterId}", limits.ReportsWrite)
+                : RateLimitPartition.GetNoLimiter<string>("reports-write-anonymous"));
 
         if (limits.Enabled)
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
@@ -128,6 +132,7 @@ public sealed class ConfigureRateLimiting(
         RateLimitPolicies.TimelineWrite => limits.TimelineWrite.Window,
         RateLimitPolicies.ReactionsWrite => limits.ReactionsWrite.Window,
         RateLimitPolicies.CommentsWrite => limits.CommentsWrite.Window,
+        RateLimitPolicies.ReportsWrite => limits.ReportsWrite.Window,
         _ => limits.Global.Window,
     };
 }
