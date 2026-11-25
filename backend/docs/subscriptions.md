@@ -2,7 +2,7 @@
 
 ## Catálogo de planes
 
-`GET /api/plans` es público. Devuelve los planes vigentes con código, versión, precio decimal, moneda, período y beneficios. Free tiene precio cero y período nulo. Premium se inicializa como mensual en ARS, con precio nulo hasta publicar un importe. El catálogo se obtiene del servidor.
+`GET /api/plans` es público. Devuelve los planes vigentes con código, versión, precio decimal, moneda, período y beneficios. Free tiene precio cero y período nulo. Premium v2 cuesta **8.500 ARS por mes**. La versión inicial de Premium conserva su precio nulo en el historial. La migración publica v2 en instalaciones con el catálogo inicial y respeta cualquier versión posterior que ya se haya configurado.
 
 La versión inicial reserva 3 recomendaciones diarias para Free y 15 para Premium. Son valores iniciales configurables por versión. El catálogo expone estas cuotas con `isAvailable: false` hasta integrar la función. Las pantallas deberán mostrar como disponibles los beneficios que indique el servidor.
 
@@ -25,15 +25,15 @@ En otra terminal, consultá el endpoint público:
 Invoke-RestMethod 'http://localhost:5000/api/plans' | ConvertTo-Json -Depth 5
 ```
 
-Para verificar un cambio de precio en una base de prueba con solo las versiones iniciales, publicá una nueva versión con un precio de ejemplo:
+Para verificar otro cambio de precio en una base de prueba donde Premium v2 es la versión vigente, publicá una tercera versión con un precio de ejemplo:
 
 ```sql
 START TRANSACTION;
 INSERT INTO SubscriptionPlans (`Code`, `Version`, `Price`, `Currency`, `Interval`, `IsActive`)
-VALUES ('Premium', 2, 1200.50, 'ARS', 'Month', TRUE);
+VALUES ('Premium', 3, 9000.00, 'ARS', 'Month', TRUE);
 INSERT INTO PlanBenefits (`PlanId`, `Key`, `Value`)
-SELECT `Id`, 'recommendationsPerDay', 15 FROM SubscriptionPlans WHERE `Code` = 'Premium' AND `Version` = 2;
+SELECT `Id`, 'recommendationsPerDay', 15 FROM SubscriptionPlans WHERE `Code` = 'Premium' AND `Version` = 3;
 COMMIT;
 ```
 
-Hacé rollback ante cualquier error en la transacción. El importe del ejemplo es un dato de prueba. La consulta pública muestra Premium v2 con ese importe y Free v1. Las pantallas y el estado de la suscripción se incorporan en la siguiente fase.
+Hacé rollback ante cualquier error en la transacción. El importe del ejemplo es un dato de prueba. Después del cambio de prueba, la consulta pública muestra Premium v3 y Free v1.
