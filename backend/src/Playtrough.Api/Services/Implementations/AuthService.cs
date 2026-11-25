@@ -25,7 +25,8 @@ public class AuthService(
     IEmailConfirmationQueue confirmationQueue,
     IMemoryCache cache,
     IOptions<ProfileSettings>? profileSettings = null,
-    TimeProvider? time = null) : IAuthService
+    TimeProvider? time = null,
+    SanctionAccess? sanctions = null) : IAuthService
 {
 
     public async Task<ServiceResult<AuthMessageDto>> ConfirmEmailAsync(ConfirmEmailRequestDto dto, CancellationToken ct = default)
@@ -179,9 +180,9 @@ public class AuthService(
             await using var transaction = await userRepository.BeginTransactionAsync(ct);
             var now = DateTime.UtcNow;
 
-            // The first SQL statement inside the transaction is a conditional write, not a read.
-            // Concurrent requests wait on the same row. A losing request then reads the winner's
-            // committed replacement, without a stale MySQL REPEATABLE READ snapshot.
+            // Take the same user lock as suspension before rotating any refresh token.
+            if (sanctions is not null && await sanctions.LockAndFindAsync(original.UserId, ct) is not null)
+                return ServiceResult<RefreshResponseDto>.Fail(AuthError.InvalidRefreshToken);
             var consumed = await refreshTokens.TryRevokeActiveAsync(hash, original.UserId, now, ct);
             if (!consumed)
             {
@@ -267,8 +268,13 @@ public class AuthService(
             if (!reset.Succeeded)
                 return ServiceResult<LoginResponseDto>.Fail(AuthError.Unexpected);
 
+            await using var issuance = sanctions is null ? null : await userRepository.BeginTransactionAsync(ct);
+            if (sanctions is not null && await sanctions.LockAndFindAsync(user.Id, ct) is { } suspension)
+                return ServiceResult<LoginResponseDto>.Suspended(suspension);
+
             var roles = await userRepository.GetRolesAsync(user, ct);
             var tokens = await tokenService.CreateAsync(user, roles, ct);
+            if (issuance is not null) await issuance.CommitAsync(ct);
             return ServiceResult<LoginResponseDto>.Ok(new LoginResponseDto(
                 tokens.AccessToken, tokens.RefreshToken, tokens.ExpiresAt,
                 ToLoginUser(user, roles)));

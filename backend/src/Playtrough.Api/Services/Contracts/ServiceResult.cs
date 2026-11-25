@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using Playtrough.Api.Dtos.Reports;
 
 namespace Playtrough.Api.Services.Contracts;
 
@@ -18,9 +19,13 @@ public sealed class ServiceResult<T>
     public T? Value { get; }
 
     public AuthError Error { get; }
+    public AccountSuspension? Suspension { get; private init; }
 
     /// <summary>Identity errors returned by the store, when applicable (validation or unexpected).</summary>
     public IReadOnlyList<IdentityError> IdentityErrors { get; }
+
+    public static ServiceResult<T> Suspended(AccountSuspension suspension)
+        => new(false, default, AuthError.AccountSuspended, null) { Suspension = suspension };
 
     public static ServiceResult<T> Ok(T value) => new(true, value, AuthError.None, null);
 

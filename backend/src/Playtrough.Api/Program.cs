@@ -436,7 +436,11 @@ builder.Services.AddOptions<CorsOptions>().Configure<IOptions<CorsSettings>>((op
         .WithHeaders("Authorization", "Content-Type", "X-Requested-With", "X-SignalR-User-Agent"));
 });
 
-builder.Services.AddSignalR();
+builder.Services.AddSignalR(options => options.AddFilter<SanctionHubFilter>());
+builder.Services.AddScoped<SanctionHubFilter>();
+builder.Services.AddSingleton<SanctionConnections>();
+if (!builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddHostedService<SanctionConnectionWorker>();
 builder.Services.AddSingleton<IUserIdProvider, JwtHubUserIdProvider>();
 builder.Services.AddOptions<ChatSettings>().BindConfiguration("Chat")
     .Validate(settings => settings.WindowSeconds is >= 1 and <= 60 && settings.MessagesPerUser > 0
@@ -453,6 +457,8 @@ builder.Services.AddScoped<NotificationPreferences>();
 builder.Services.AddScoped<ContentReportService>();
 builder.Services.AddScoped<ModerationQueue>();
 builder.Services.AddScoped<ModerationResolution>();
+builder.Services.AddScoped<SanctionAccess>();
+builder.Services.AddScoped<UserSanctions>();
 builder.Services.AddScoped<ModerationAudit>();
 builder.Services.AddScoped<ModerationEvidenceRetention>();
 if (!builder.Environment.IsEnvironment("Testing"))
@@ -468,6 +474,7 @@ builder.Services.AddScoped<IOutboxHandler, SocialNotificationHandler<GroupJoinRe
 builder.Services.AddScoped<IOutboxHandler, SocialNotificationHandler<GroupMemberRemoved>>();
 builder.Services.AddScoped<IOutboxHandler, EssentialNotificationHandler<ModerationDecisionApplied>>();
 builder.Services.AddScoped<IOutboxHandler, EssentialNotificationHandler<ModerationWarningIssued>>();
+builder.Services.AddScoped<IOutboxHandler, EssentialNotificationHandler<AccountSuspensionIssued>>();
 builder.Services.AddScoped<IOutboxHandler, EssentialNotificationHandler<ModerationContentRestored>>();
 builder.Services.AddScoped<IOutboxHandler, ModerationCaseDismissedHandler>();
 builder.Services.AddScoped<IOutboxHandler, EssentialNotificationHandler<ModerationAppealResolved>>();
@@ -544,6 +551,7 @@ app.UseMiddleware<RequestBodyLimitMiddleware>();
 app.UseMiddleware<RateLimitIdentityMiddleware>();
 app.UseRateLimiter();
 app.UseAuthentication();
+app.UseMiddleware<AccountSuspensionMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
 var realtime = app.MapGroup("").RequireCors("Realtime")

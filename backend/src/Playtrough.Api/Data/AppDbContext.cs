@@ -40,6 +40,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ContentReport> ContentReports => Set<ContentReport>();
     public DbSet<ModerationCase> ModerationCases => Set<ModerationCase>();
     public DbSet<ModerationDecision> ModerationDecisions => Set<ModerationDecision>();
+    public DbSet<UserSanction> UserSanctions => Set<UserSanction>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -47,6 +48,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.ApplyConfiguration(new ContentReportConfiguration());
         builder.ApplyConfiguration(new ModerationCaseConfiguration());
         builder.ApplyConfiguration(new ModerationDecisionConfiguration());
+        builder.ApplyConfiguration(new UserSanctionConfiguration());
         builder.ApplyConfiguration(new GameConfiguration());
         builder.ApplyConfiguration(new ReviewConfiguration());
         builder.ApplyConfiguration(new ReviewReactionConfiguration());

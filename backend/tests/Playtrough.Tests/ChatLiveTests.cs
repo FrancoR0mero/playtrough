@@ -466,6 +466,16 @@ public sealed class ChatLiveTests
             }
         }
 
+        internal async Task WaitForDisconnectAsync()
+        {
+            var buffer = new byte[4096];
+            while (true)
+            {
+                var part = await transport.ReceiveAsync(new ArraySegment<byte>(buffer), ct);
+                if (part.MessageType == WebSocketMessageType.Close) return;
+            }
+        }
+
         private Task WriteAsync<T>(T message) => transport.SendAsync(
             new ArraySegment<byte>(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(message) + Separator)),
             WebSocketMessageType.Text, true, ct);

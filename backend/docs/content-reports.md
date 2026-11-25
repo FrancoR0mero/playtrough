@@ -50,3 +50,38 @@ La prueba concurrente de MySQL requiere `PLAYTROUGHT_MODERATION_TEST_MYSQL` con 
 La evidencia cifrada de un caso cerrado vence 90 días después de su primera resolución. Restaurar contenido conserva el vencimiento original. El detalle deja de devolver evidencia en cuanto vence y la tarea de mantenimiento borra las copias del almacenamiento operativo, en lotes, al inicio del backend y cada hora. Los reportes nuevos de la misma versión vencida conservan sus metadatos y no reintroducen evidencia. Los casos pendientes conservan evidencia durante la revisión. Las decisiones y metadatos siguen disponibles después del vencimiento. Las copias de seguridad quedan sujetas a su propia política de retención.
 
 En Angular, una cuenta Moderator o Admin entra a **Moderación** desde **Mi perfil**. Puede filtrar la cola, abrir un caso, reclamarlo y confirmar una decisión con un motivo. Si recibe un conflicto, la página vuelve a consultar la versión actual del caso. Una cuenta Admin accede al historial desde **Ver auditoría** en la cola.
+
+## Sanciones de cuenta
+
+- `GET /api/users/me/sanctions` devuelve la suspensión vigente y el historial paginado de la cuenta autenticada. Devuelve el motivo visible y las fechas, con UTC en el contrato.
+- `GET /api/admin/moderation/sanctions` lista sanciones, con filtro por nombre de usuario y paginación.
+- `POST /api/admin/moderation/sanctions` aplica `warning` o `suspension` con `username`, `kind` y `reason`. La suspensión requiere `hours` entre 1 y 720. El motivo de emisión se muestra a la cuenta. La administración no puede sancionar su propia cuenta ni otra cuenta Admin.
+- `POST /api/admin/moderation/sanctions/{id}/review` registra `reason`, responsable y fecha. Una revisión detiene una suspensión vigente y se registra una sola vez. El motivo interno de revisión se guarda para administración.
+
+Una advertencia desde un caso crea una entrada en el historial con un aviso general. El motivo interno de la decisión sigue en la auditoría. Una suspensión vigente devuelve `403 account_suspended` al usar un JWT válido para operaciones protegidas y al iniciar sesión con credenciales correctas. El estado propio y el cierre de sesión siguen disponibles mientras el JWT esté vigente. La suspensión tiene su propio reloj y conserva el rol y las reglas de bloqueo por intentos fallidos.
+
+Al suspender, los refresh tokens activos se revocan en la misma transacción. El servidor cierra de inmediato las conexiones de chat y notificaciones de esa cuenta en la instancia que aplicó la suspensión. Otras instancias vuelven a consultar cada cinco segundos, y cada invocación del hub comprueba la suspensión. Los mensajes del chat y la emisión o rotación de tokens toman el mismo bloqueo de cuenta para ordenar sus escrituras con la suspensión. Al vencer o revisar, un access token anterior sirve solo si todavía es válido. Para renovar la sesión hace falta volver a iniciar sesión.
+
+## Prueba manual de la épica
+
+En una terminal desde la raíz del repositorio, con MySQL local iniciado y la configuración habitual de desarrollo:
+
+```powershell
+dotnet run --project backend/src/Playtrough.Api --launch-profile http
+```
+
+En otra terminal:
+
+```powershell
+cd frontend
+npm start
+```
+
+1. Usá cuentas de prueba separadas para autor, denunciante, Moderator y Admin. Abrí Angular en `http://localhost:4200`. Con el denunciante reportá una reseña o comentario visible del autor y elegí un motivo. Repetí el envío y verificá el mismo recibo en Red. Un segundo denunciante genera otro reporte debajo del mismo caso.
+2. Desde **Mi perfil → Moderación**, filtrá la cola, abrí el caso y reclamalo. En dos pestañas de la cuenta asignada, intentá resolverlo con el mismo token. Guardá la primera decisión y verificá que la otra pestaña avise del conflicto y recargue el estado.
+3. Elegí **Ocultar** y comprobá que desaparezca el contenido de su lista y que se actualice el contador correspondiente. Usá **Restaurar** para comprobar que reaparece. Para casos separados, probá **Advertir** y **Descartar** y revisá la campana del autor o denunciantes. Un rechazo por versión modificada permite resolver con una advertencia o descarte.
+4. Con Admin, entrá en **Ver auditoría** y filtrá por el número de caso. Comprobá actor, motivo, versión y cambios de estado. Una cuenta Moderator recibe `403` si consulta directamente `GET /api/admin/moderation/decisions`. Borrar el contenido desde la cuenta autora permite comprobar que el registro del caso sigue disponible.
+5. Con la cuenta autora en dos pestañas, abrí un chat de grupo y dejá la campana conectada. Desde **Moderación → Sanciones**, aplicá una suspensión temporal a esa cuenta. Confirmá el cierre de conexiones y el bloqueo de una consulta protegida. **Estado de mi cuenta** muestra motivo y vencimiento. Probá iniciar sesión con las credenciales correctas para ver la misma información.
+6. Como Admin, elegí **Revisar y levantar**, escribí el motivo y confirmá. Comprobá el estado revisado y el acceso recuperado al iniciar una sesión nueva. El historial propio conserva la suspensión y su motivo visible.
+
+Para inspeccionar los contratos del backend en desarrollo, usá `http://localhost:5000/swagger` con el token de la cuenta que corresponde a cada operación.

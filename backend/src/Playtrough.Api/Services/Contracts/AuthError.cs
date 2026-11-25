@@ -15,4 +15,5 @@ public enum AuthError
     InvalidPasswordReset,
     InvalidEmailConfirmation,
     EmailNotConfirmed,
+    AccountSuspended,
 }

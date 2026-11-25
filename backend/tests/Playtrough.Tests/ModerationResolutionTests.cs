@@ -71,6 +71,11 @@ public sealed class ModerationResolutionTests
         await new ModerationEvidenceRetention(schema, TimeProvider.System).ClearExpiredAsync(default);
         Assert.Null(await schema.ContentReports.Select(item => item.Evidence).SingleAsync());
         Assert.Equal(2, await schema.ModerationDecisions.CountAsync());
+        await Expect(HttpStatusCode.Created, admin.PostAsJsonAsync("/api/admin/moderation/sanctions",
+            new { username = "case_reporter", kind = "suspension", reason = "MySQL test", hours = 4 }));
+        await Expect(HttpStatusCode.Forbidden, reporter.GetAsync("/api/users/me"));
+        Assert.Equal("active", Assert.Single((await reporter.GetFromJsonAsync<AccountSanctions>("/api/users/me/sanctions"))!.History.Items).Status);
+        Assert.False(await schema.RefreshTokens.AnyAsync(token => token.UserId == User(reporter) && token.RevokedAt == null));
     }
 
     private static async Task VerifyConcurrentReviewAsync(AppDbContext db, HttpClient author, HttpClient reporter, HttpClient moderator, HttpClient admin)

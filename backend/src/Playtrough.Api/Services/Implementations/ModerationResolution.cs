@@ -59,6 +59,11 @@ public sealed class ModerationResolution(AppDbContext db, ContentModerationVisib
             };
             var notice = await EnqueueNoticeAsync(item, action, now, token);
             db.ModerationDecisions.Add(decision);
+            var warning = action == ModerationAction.Warn && await db.Users.AnyAsync(user => user.Id == item.ContentOwnerId, token)
+                ? new UserSanction { UserId = item.ContentOwnerId, ActorId = actor, Kind = UserSanctionKind.Warning,
+                    Reason = UserSanction.CaseWarningReason, StartsAt = now, Decision = decision }
+                : null;
+            if (warning is not null) db.UserSanctions.Add(warning);
             try
             {
                 await db.SaveChangesAsync(token);
@@ -68,6 +73,7 @@ public sealed class ModerationResolution(AppDbContext db, ContentModerationVisib
             }
             finally
             {
+                if (warning is not null) db.Entry(warning).State = EntityState.Detached;
                 db.Entry(decision).State = EntityState.Detached;
                 db.Entry(notice).State = EntityState.Detached;
             }

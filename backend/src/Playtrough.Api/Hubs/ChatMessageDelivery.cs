@@ -8,7 +8,7 @@ using Playtrough.Api.Services.Implementations;
 namespace Playtrough.Api.Hubs;
 
 internal sealed class ChatMessageDelivery(AppDbContext db, GroupAccess access, ChatConnections connections, IHubContext<ChatHub> hub,
-    string eventType)
+    string eventType, TimeProvider clock)
     : IOutboxHandler
 {
     public string EventType => eventType;
@@ -29,7 +29,8 @@ internal sealed class ChatMessageDelivery(AppDbContext db, GroupAccess access, C
 
             var recipients = await (from member in access.ActiveMembers()
                                     join user in PrivacyService.UnblockedUsers(db, row.Message.AuthorId) on member.UserId equals user.Id
-                                    where member.GroupId == change.GroupId
+                                    where member.GroupId == change.GroupId && !SanctionAccess.Active(db, clock.GetUtcNow().UtcDateTime)
+                                        .Any(item => item.UserId == member.UserId)
                                     select member.UserId).ToListAsync(ct);
             var destinations = connections.Destinations(change.GroupId, recipients.ToHashSet());
             if (destinations.Length != 0)

@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.RateLimiting;
 using Playtrough.Api.RateLimiting;
 using Playtrough.Api.Dtos.Auth;
+using Playtrough.Api.Dtos.Reports;
+using Playtrough.Api.Middleware;
 using Playtrough.Api.Services.Contracts;
 using Playtrough.Api.Services.Interfaces;
 
@@ -141,7 +143,7 @@ public class AuthController(IAuthService authService) : ControllerBase
     /// <response code="400">Refresh token requerido ausente o vacío.</response>
     /// <response code="401">Access token ausente o inválido.</response>
     [HttpPost("logout")]
-    [Authorize]
+    [Authorize, AllowWhileSuspended]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
@@ -158,7 +160,7 @@ public class AuthController(IAuthService authService) : ControllerBase
     }
 
     /// <summary>Iniciar sesión con email o nombre de usuario.</summary>
-    /// <response code="403">Email sin confirmar; extensions.code: email_not_confirmed.</response>
+    /// <response code="403">Email sin confirmar o suspensión de moderación.</response>
     [HttpPost("login")]
     [EnableRateLimiting(RateLimitPolicies.Login)]
     [AllowAnonymous]
@@ -177,6 +179,8 @@ public class AuthController(IAuthService authService) : ControllerBase
 
         return result.Error switch
         {
+            AuthError.AccountSuspended => Problem(statusCode: StatusCodes.Status403Forbidden,
+                title: AccountSuspension.Title, extensions: result.Suspension!.Details()),
             AuthError.EmailNotConfirmed => Problem(statusCode: StatusCodes.Status403Forbidden,
                 title: "Email not confirmed", detail: "Confirm your email before logging in.",
                 extensions: new Dictionary<string, object?> { ["code"] = "email_not_confirmed" }),

@@ -10,6 +10,7 @@ internal static class EssentialNotifications
     internal static (NotificationCategory Category, string Message)? Describe(string type) => type switch
     {
         nameof(ModerationDecisionApplied) => (NotificationCategory.Moderation, "Se aplicó una decisión de moderación sobre tu contenido."),
+        nameof(AccountSuspensionIssued) => (NotificationCategory.Moderation, "Se aplicó una suspensión temporal a tu cuenta."),
         nameof(ModerationWarningIssued) => (NotificationCategory.Moderation, "Recibiste una advertencia de moderación."),
         nameof(ModerationContentRestored) => (NotificationCategory.Moderation, "Se restauró contenido que estaba oculto por moderación."),
         nameof(ModerationCaseDismissed) => (NotificationCategory.Moderation, "Se cerró uno de tus reportes sin aplicar medidas."),

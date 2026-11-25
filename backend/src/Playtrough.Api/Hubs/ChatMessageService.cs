@@ -13,7 +13,7 @@ using Playtrough.Api.Services.Implementations;
 namespace Playtrough.Api.Hubs;
 
 public sealed class ChatMessageService(AppDbContext db, GroupAccess access, ChatConnections connections,
-    ChatSendLimits limits, TimeProvider clock)
+    ChatSendLimits limits, TimeProvider clock, SanctionAccess sanctions)
 {
     internal static readonly JsonSerializerOptions EventJson = new(JsonSerializerDefaults.Web);
 
@@ -82,6 +82,8 @@ public sealed class ChatMessageService(AppDbContext db, GroupAccess access, Chat
                 var sent = await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
                 {
                     await using var transaction = await db.Database.BeginTransactionAsync(ct);
+                    if (await sanctions.LockAndFindAsync(user, ct) is not null)
+                        throw new HubException("account_suspended");
                     var now = clock.GetUtcNow().UtcDateTime;
                     var message = new GroupMessage
                     {
