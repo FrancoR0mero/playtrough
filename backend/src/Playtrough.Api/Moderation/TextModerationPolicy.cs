@@ -9,12 +9,21 @@ internal static class TextModerationPolicy
 
     internal sealed record CategoryThreshold(decimal? ReviewAt, decimal? HideAt);
 
-    internal static ModerationRecommendation Evaluate(ModerationPolicyVersion policy, TextModerationResult result)
+    internal static Dictionary<string, CategoryThreshold?> ReadRules(string rulesJson)
     {
-        var rules = JsonSerializer.Deserialize<Dictionary<string, CategoryThreshold?>>(policy.RulesJson, Json)
+        var rules = JsonSerializer.Deserialize<Dictionary<string, CategoryThreshold?>>(rulesJson, Json)
             ?? throw new InvalidOperationException("Invalid text moderation policy rules.");
         if (rules.Any(item => !IsValid(item.Value)))
             throw new InvalidOperationException("Invalid text moderation policy thresholds.");
+        return rules;
+    }
+
+    internal static string WriteRules(IReadOnlyDictionary<string, CategoryThreshold> rules)
+        => JsonSerializer.Serialize(rules, Json);
+
+    internal static ModerationRecommendation Evaluate(ModerationPolicyVersion policy, TextModerationResult result)
+    {
+        var rules = ReadRules(policy.RulesJson);
 
         var recommendation = policy.FlaggedForReview && result.Flagged ? ModerationRecommendation.Review : ModerationRecommendation.Allow;
         foreach (var (category, signal) in result.Categories)
@@ -31,7 +40,7 @@ internal static class TextModerationPolicy
         return recommendation;
     }
 
-    private static bool IsValid(CategoryThreshold? value) => value is not null
+    internal static bool IsValid(CategoryThreshold? value) => value is not null
         && (value.ReviewAt.HasValue || value.HideAt.HasValue)
         && value.ReviewAt is not (< 0 or > 1) && value.HideAt is not (< 0 or > 1)
         && (!value.ReviewAt.HasValue || !value.HideAt.HasValue || value.ReviewAt <= value.HideAt);

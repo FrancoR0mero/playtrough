@@ -13,11 +13,14 @@ internal sealed class TextModerationProcessor(AppDbContext db, ITextModerationPr
 
     internal async Task ProcessBatchAsync(CancellationToken ct)
     {
-        if (!options.Value.Enabled) return;
+        if (!options.Value.Enabled || !await TextModerationPolicies.AnalysisEnabledAsync(db, ct)) return;
         var ids = await Due(Now()).OrderBy(item => item.NextAttemptAt).ThenBy(item => item.Id)
             .Select(item => item.Id).Take(20).ToArrayAsync(ct);
         foreach (var id in ids)
+        {
+            if (!await TextModerationPolicies.AnalysisEnabledAsync(db, ct)) break;
             await ProcessAsync(id, ct);
+        }
     }
 
     private async Task ProcessAsync(long id, CancellationToken ct)

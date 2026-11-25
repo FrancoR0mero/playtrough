@@ -10,7 +10,7 @@ La integración tendrá como entradas el texto de reseñas y comentarios. El con
 
 | Opción | Valor inicial | Uso |
 | --- | --- | --- |
-| `TextModeration:Enabled` | `false` | Habilita el cliente. |
+| `TextModeration:Enabled` | `false` | Habilita el proveedor en el despliegue. La política vigente también debe permitir el análisis. |
 | `TextModeration:ApiKey` | Secreto del servidor | Se acepta desde `TextModeration__ApiKey` como variable de entorno o desde User Secrets en desarrollo. |
 | `TextModeration:Model` | `omni-moderation-latest` | Modelo que se le pide al proveedor. |
 | `TextModeration:MaxInputCharacters` | `2000` | Máximo de caracteres Unicode por texto. |
@@ -79,3 +79,17 @@ Antes de habilitar ocultación automática, la calibración debe incluir ejemplo
 2. Volvé al autor y abrí **Moderación de mi contenido** desde la campana o **Estado de mi cuenta**. Comprobá el motivo general, enviá una solicitud y verificá que aparece **Solicitud en revisión**.
 3. En la cola de moderación, aplicá el filtro **Solicitudes de revisión**, abrí el caso y elegí **Aceptar y restaurar**. Comprobá que la reseña vuelve al listado y que su calificación vuelve a sumar en el juego.
 4. Volvé al autor y comprobá el aviso de resolución y **Solicitud aceptada** en el historial. Repetí con otro ocultamiento y elegí **Rechazar solicitud** para verificar que la visibilidad se conserva.
+
+## Configuración administrativa de umbrales
+
+- En **Cola de moderación → Política de IA**, Admin puede pausar o reanudar el análisis, enviar a revisión los resultados marcados y configurar umbrales de revisión y ocultamiento por categoría. Los valores van de 0 a 1, inclusive. El umbral de ocultamiento debe ser igual o mayor al de revisión. Al desactivar la ocultación, su umbral deriva a revisión.
+- `GET /api/admin/moderation/policy` devuelve `deploymentEnabled` y la política vigente. `PUT` recibe `expectedVersionId`, `analysisEnabled`, `flaggedForReview`, `automaticHideEnabled` y `thresholds`. Cada regla contiene `category`, `reviewAt` y `hideAt`. Se admite un máximo de 32 reglas con categorías únicas, usando el identificador exacto que devuelve el clasificador. El guardado rechaza versiones desactualizadas con `409` y rangos o combinaciones inválidas con `400`.
+- `GET /api/admin/moderation/policy/history?page=1&pageSize=20` devuelve las versiones anteriores junto con autor, fecha y parámetros. Si se publican dos cambios sobre la misma versión, solo uno gana. Las versiones anteriores a esta migración conservan autor y fecha vacíos porque esos datos no se registraban.
+- Pausar impide encolar nuevas revisiones y detiene el despacho de pendientes, incluidos los reintentos. Una publicación en curso puede conservar la política que ya leyó y un trabajo que el procesador ya tomó puede terminar. Al reanudar, los pendientes retoman su versión de política original. Las publicaciones y ediciones hechas durante la pausa se guardan normalmente y quedan fuera del análisis retroactivo.
+- El interruptor de despliegue `TextModeration:Enabled` y la clave del servidor siguen controlando la disponibilidad del proveedor. Admin puede preparar una versión mientras el proveedor está deshabilitado. La pantalla indica en ese caso que el análisis aún requiere habilitación en el servidor.
+
+### Prueba manual de la política
+
+1. Ingresá como Admin y abrí **Política de IA** desde la cola. Publicá un cambio y comprobá el número de versión, la fecha y la cuenta.
+2. Abrí la pantalla en dos pestañas con la misma versión. Guardá en la primera y comprobá que la segunda pide cargar la versión vigente al intentar guardar. Con cuenta Moderator, la ruta queda restringida.
+3. Con el proveedor habilitado en tu entorno de prueba, pausá el análisis y publicá una reseña o comentario. Comprobá que se guarda normalmente. Reanudá el análisis y comprobá que una edición nueva encola un trabajo. Consultá los pendientes mediante `GET /api/admin/moderation/analyses`.

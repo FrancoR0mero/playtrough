@@ -2122,11 +2122,23 @@ namespace Playtrough.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
+                    b.Property<bool>("AnalysisEnabled")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<bool>("AutomaticHideEnabled")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("CreatedById")
+                        .HasColumnType("int");
+
                     b.Property<bool>("FlaggedForReview")
                         .HasColumnType("tinyint(1)");
+
+                    b.Property<int?>("PreviousVersionId")
+                        .HasColumnType("int");
 
                     b.Property<string>("RulesJson")
                         .IsRequired()
@@ -2134,12 +2146,18 @@ namespace Playtrough.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("PreviousVersionId")
+                        .IsUnique();
+
                     b.ToTable("ModerationPolicyVersions");
 
                     b.HasData(
                         new
                         {
                             Id = 1,
+                            AnalysisEnabled = true,
                             AutomaticHideEnabled = false,
                             FlaggedForReview = true,
                             RulesJson = "{}"
@@ -2998,6 +3016,19 @@ namespace Playtrough.Api.Migrations
                         .HasForeignKey("CaseId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Playtrough.Api.Models.ModerationPolicyVersion", b =>
+                {
+                    b.HasOne("Playtrough.Api.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Playtrough.Api.Models.ModerationPolicyVersion", null)
+                        .WithMany()
+                        .HasForeignKey("PreviousVersionId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Playtrough.Api.Models.Notification", b =>

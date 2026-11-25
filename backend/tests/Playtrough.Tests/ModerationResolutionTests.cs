@@ -82,11 +82,12 @@ public sealed class ModerationResolutionTests
         Assert.Null(await schema.ContentReports.Select(item => item.Evidence).SingleAsync());
         Assert.Equal(2, await schema.ModerationDecisions.CountAsync());
 
-        schema.ModerationPolicyVersions.Add(new ModerationPolicyVersion
-        {
-            Id = 2, AutomaticHideEnabled = true, RulesJson = """{"harassment":{"hideAt":0.8}}""",
-        });
-        await schema.SaveChangesAsync();
+        using var policyResponse = await admin.PutAsJsonAsync("/api/admin/moderation/policy",
+            new UpdateModerationPolicy(1, true, true, true, [new("harassment", null, 0.8m)]));
+        policyResponse.EnsureSuccessStatusCode();
+        var published = (await policyResponse.Content.ReadFromJsonAsync<ModerationPolicySettings>())!.Current;
+        Assert.Equal(1, published.PreviousVersionId);
+        Assert.Equal(User(admin), published.CreatedById);
         var entry = await schema.TimelineEntries.Select(item => item.Id).SingleAsync();
         await Expect(HttpStatusCode.Created, author.PostAsJsonAsync($"/api/timeline/entries/{entry}/comments",
             new { text = "Comentario para moderación automática" }));
@@ -95,7 +96,7 @@ public sealed class ModerationResolutionTests
         Assert.Equal(0, await schema.TimelineEntries.Select(item => item.CommentCount).SingleAsync());
         var autoCase = await schema.ModerationCases.AsNoTracking().SingleAsync(item => item.Source == ModerationCaseSource.Ai);
         Assert.Equal(ModerationCaseStatus.Open, autoCase.Status);
-        Assert.Equal(autoCase.Id, await schema.ModerationAnalyses.Where(item => item.PolicyVersionId == 2)
+        Assert.Equal(autoCase.Id, await schema.ModerationAnalyses.Where(item => item.PolicyVersionId == published.Id)
             .Select(item => item.CaseId).SingleAsync());
         Assert.Equal(1, await schema.ModerationDecisions.CountAsync(item => item.Source == ModerationCaseSource.Ai));
         var hiddenComment = Assert.Single((await Mine(author)).Items, item => item.ContentType == "comment");

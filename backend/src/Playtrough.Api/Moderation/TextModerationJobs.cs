@@ -12,12 +12,13 @@ public sealed class TextModerationJobs(AppDbContext db, IOptions<TextModerationO
         if (!options.Value.Enabled) return;
         if (db.Database.CurrentTransaction is null)
             throw new InvalidOperationException("Moderation analysis must be enqueued inside the content transaction.");
+        var policy = await TextModerationPolicies.NewestFirst(db).Select(item => new { item.Id, item.AnalysisEnabled }).FirstAsync(ct);
+        if (!policy.AnalysisEnabled) return;
         // Read the stored values to use the same timestamp and decimal precision as reports and the worker.
         var source = await TextModerationSource.ReadAsync(db, type, id, ct);
         if (source?.Revision is not { } revision || string.IsNullOrWhiteSpace(source.Snapshot.Text)) return;
-        var policy = await db.ModerationPolicyVersions.MaxAsync(item => item.Id, ct);
         if (await db.ModerationAnalyses.AnyAsync(item => item.ContentType == type && item.ContentId == id
-                && item.Revision == revision && item.PolicyVersionId == policy, ct))
+                && item.Revision == revision && item.PolicyVersionId == policy.Id, ct))
             return;
 
         var now = clock.GetUtcNow().UtcDateTime;
@@ -25,7 +26,7 @@ public sealed class TextModerationJobs(AppDbContext db, IOptions<TextModerationO
         {
             ContentType = type, ContentId = id, Revision = revision, RequestedModel = options.Value.Model,
             ContentVersion = source.Snapshot.GetVersion(), ContentHash = TextModerationSource.HashText(source.Snapshot.Text),
-            CreatedAt = now, NextAttemptAt = now, PolicyVersionId = policy,
+            CreatedAt = now, NextAttemptAt = now, PolicyVersionId = policy.Id,
         };
         db.ModerationAnalyses.Add(job);
         try { await db.SaveChangesAsync(ct); }
