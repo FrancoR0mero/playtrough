@@ -13,6 +13,7 @@ const consequences: Record<Decision, string> = {
 export interface ConfirmDecisionData {
   action: Decision;
   confirmExistingHide: boolean;
+  appeal?: 'accept' | 'reject';
 }
 
 @Component({
@@ -23,12 +24,22 @@ export interface ConfirmDecisionData {
 export class ConfirmDecision {
   protected readonly dialog = inject<DialogRef<string>>(DialogRef);
   private readonly data = inject<ConfirmDecisionData>(DIALOG_DATA);
-  protected readonly title = this.data.confirmExistingHide
-    ? ACTIONS.confirmHide
-    : ACTIONS[this.data.action];
-  protected readonly consequence = this.data.confirmExistingHide
-    ? 'La versión seguirá oculta y tu confirmación quedará registrada.'
-    : consequences[this.data.action];
+  protected readonly title =
+    this.data.appeal === 'accept'
+      ? 'Aceptar y restaurar'
+      : this.data.appeal === 'reject'
+        ? 'Rechazar solicitud'
+        : this.data.confirmExistingHide
+          ? ACTIONS.confirmHide
+          : ACTIONS[this.data.action];
+  protected readonly consequence =
+    this.data.appeal === 'accept'
+      ? 'Se restaurará el contenido y se avisará a su autor.'
+      : this.data.appeal === 'reject'
+        ? 'Se mantendrá el ocultamiento y se avisará al autor del resultado.'
+        : this.data.confirmExistingHide
+          ? 'La versión seguirá oculta y tu confirmación quedará registrada.'
+          : consequences[this.data.action];
   protected readonly reason = signal('');
   protected readonly length = computed(() => Array.from(this.reason().trim()).length);
 

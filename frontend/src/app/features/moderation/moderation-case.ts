@@ -10,6 +10,7 @@ import { ConfirmDecision, ConfirmDecisionData } from './confirm-decision';
 import { Decision, ModerationApi, ModerationCaseDetail } from './moderation-api';
 import {
   ACTIONS,
+  APPEAL_STATES,
   ANALYSIS_STATES,
   RECOMMENDATIONS,
   SOURCES,
@@ -49,6 +50,7 @@ export class ModerationCasePage {
   protected readonly reasons = REPORT_REASONS;
   protected readonly analysisStates = ANALYSIS_STATES;
   protected readonly recommendations = RECOMMENDATIONS;
+  protected readonly appealStates = APPEAL_STATES;
   protected readonly sources = SOURCES;
   private readonly actions: Decision[] = ['hide', 'warn', 'dismiss'];
   private readonly automaticHideActions: Decision[] = ['hide'];
@@ -79,14 +81,30 @@ export class ModerationCasePage {
     );
   }
 
-  protected openConfirmation(item: ModerationCaseDetail, action: Decision) {
-    if (this.busy() || this.confirming() || this.detail.isLoading() || !this.ownsAssignment(item))
+  protected canReviewAppeal(item: ModerationCaseDetail) {
+    return (
+      item.appeal?.status === 'pending' &&
+      (item.case.status !== 'inReview' || this.ownsAssignment(item))
+    );
+  }
+
+  protected openConfirmation(
+    item: ModerationCaseDetail,
+    action: Decision,
+    appeal?: 'accept' | 'reject',
+  ) {
+    if (
+      this.busy() ||
+      this.confirming() ||
+      this.detail.isLoading() ||
+      (appeal ? !this.canReviewAppeal(item) : !this.ownsAssignment(item))
+    )
       return;
     this.confirming.set(true);
     this.confirmation = this.dialog.open<string, ConfirmDecisionData, ConfirmDecision>(
       ConfirmDecision,
       {
-        data: { action, confirmExistingHide: action === 'hide' && !!item.hasAutomaticHide },
+        data: { action, confirmExistingHide: action === 'hide' && !!item.hasAutomaticHide, appeal },
         ariaLabelledBy: 'decision-title',
         ariaDescribedBy: 'decision-effect',
         autoFocus: '#decision-reason',
@@ -97,10 +115,17 @@ export class ModerationCasePage {
       this.confirmation = undefined;
       this.confirming.set(false);
       if (reason && this.caseId() === item.case.id) {
-        this.send(
-          this.api.resolve(item.case.id, item.case.concurrencyToken, action, reason),
-          'Guardamos la decisión.',
-        );
+        const { id, concurrencyToken } = item.case;
+        if (appeal)
+          this.send(
+            this.api.reviewAppeal(id, concurrencyToken, appeal === 'accept', reason),
+            'Guardamos el resultado de la solicitud.',
+          );
+        else
+          this.send(
+            this.api.resolve(id, concurrencyToken, action, reason),
+            'Guardamos la decisión.',
+          );
       }
     });
   }

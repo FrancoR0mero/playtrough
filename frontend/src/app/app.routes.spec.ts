@@ -93,6 +93,7 @@ describe('Application route access', () => {
     '/notifications',
     '/notifications/preferences',
     '/account/sanctions',
+    '/account/moderation',
   ])('protects direct navigation to %s', async (path) => {
     await RouterTestingHarness.create(path);
     const router = TestBed.inject(Router);

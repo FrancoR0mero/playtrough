@@ -6,6 +6,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { of } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/services/auth';
+import { AccountModerationPage } from './account-moderation';
 import { ModerationAuditPage } from './moderation-audit';
 import { ModerationCasePage } from './moderation-case';
 import { ModerationCaseDetail } from './moderation-api';
@@ -171,6 +172,90 @@ describe('Páginas de moderación', () => {
     expect(button(view, 'Mantener oculto')).toBeDefined();
     expect(button(view, 'Restaurar')).toBeDefined();
     expect(button(view, 'Descartar')).toBeUndefined();
+  });
+
+  it('sends the owner request and shows its status after refreshing the history', async () => {
+    const fixture = TestBed.createComponent(AccountModerationPage);
+    const view = render(fixture);
+    const own = `${environment.apiUrl}/users/me/moderation`;
+    const decision = {
+      decisionId: '42',
+      contentType: 'review',
+      reason: 'Motivo general',
+      canAppeal: true,
+      restored: false,
+      createdAt: '2026-11-24T15:00:00Z',
+    };
+    const page = { items: [decision], page: 1, pageSize: 20, hasMore: false };
+    http.expectOne(`${own}?page=1`).flush(page);
+    await fixture.whenStable();
+    render(fixture);
+    button(view, 'Solicitar revisión').click();
+    render(fixture);
+    const input = view.querySelector('textarea')!;
+    input.value = 'Revisen el contexto de la reseña';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    render(fixture);
+    button(view, 'Enviar solicitud').click();
+    const submit = http.expectOne({ method: 'POST', url: `${own}/42/appeal` });
+    expect(submit.request.body).toEqual({ reason: input.value });
+    const appeal = {
+      status: 'pending',
+      reason: input.value,
+      createdAt: decision.createdAt,
+      resolvedAt: null,
+    };
+    submit.flush(appeal, { status: 201, statusText: 'Created' });
+    render(fixture);
+    http
+      .expectOne(`${own}?page=1`)
+      .flush({ ...page, items: [{ ...decision, canAppeal: false, appeal }] });
+    await fixture.whenStable();
+    render(fixture);
+    expect(view.textContent).toContain('Solicitud en revisión');
+    expect(button(view, 'Solicitar revisión')).toBeUndefined();
+  });
+
+  it('shows a pending appeal on a closed case and confirms the moderator response', async () => {
+    const fixture = TestBed.createComponent(ModerationCasePage);
+    const view = render(fixture);
+    const url = `${root}/${item.case.id}`;
+    const pending = {
+      ...item,
+      case: { ...item.case, status: 'resolved', assignedModeratorId: 10 },
+      appeal: {
+        status: 'pending',
+        reason: 'Revisen el contexto',
+        createdAt: item.case.createdAt,
+        resolvedAt: null,
+      },
+    };
+    http.expectOne(`${url}?page=1`).flush(pending);
+    await fixture.whenStable();
+    render(fixture);
+    button(view, 'Aceptar y restaurar').click();
+    render(fixture);
+    const dialog = document.querySelector<HTMLElement>('app-confirm-decision')!;
+    const input = dialog.querySelector('textarea')!;
+    input.value = 'El contexto permite restaurarla';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    render(fixture);
+    button(dialog, 'Confirmar decisión').click();
+    const review = http.expectOne({ method: 'POST', url: `${url}/appeal/review` });
+    expect(review.request.body).toEqual({
+      accept: true,
+      reason: input.value,
+      concurrencyToken: item.case.concurrencyToken,
+    });
+    review.flush(null, { status: 204, statusText: 'No Content' });
+    render(fixture);
+    http
+      .expectOne(`${url}?page=1`)
+      .flush({ ...pending, appeal: { ...pending.appeal, status: 'accepted' } });
+    await fixture.whenStable();
+    render(fixture);
+    expect(view.textContent).toContain('Solicitud aceptada');
+    expect(button(view, 'Aceptar y restaurar')).toBeUndefined();
   });
 
   it('renders links only to cases the administrator can open', async () => {

@@ -27,6 +27,7 @@
       >Estado
       <select #status class="ui-input mt-2 min-h-11 w-full border border-slate-600">
         <option value="">Pendientes</option>
+        <option value="appeals">Solicitudes de revisión</option>
         @for (option of states | keyvalue; track option.key) {
           <option [value]="option.key">{{ option.value }}</option>
         }
@@ -87,9 +88,14 @@
               [routerLink]="['/moderation/cases', item.id]"
               class="grid gap-1 rounded px-3 py-4 hover:bg-slate-900 focus-visible:outline-2 focus-visible:outline-accent sm:grid-cols-[1fr_auto]"
             >
-              <span class="font-medium text-white"
-                >{{ label(types, item.contentType) }} · Caso #{{ item.id }}</span
-              >
+              <span class="font-medium text-white">
+                {{ label(types, item.contentType) }} · Caso #{{ item.id }}
+                @if (item.hasPendingAppeal) {
+                  <span class="ml-2 inline-block text-sm text-amber-200"
+                    >Solicitud en revisión</span
+                  >
+                }
+              </span>
               <span
                 [class.text-amber-200]="item.priority === 'high'"
                 class="text-sm text-slate-300 sm:text-right"

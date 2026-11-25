@@ -21,6 +21,25 @@ export interface ModerationCase {
   assignedModeratorId: number | null;
   concurrencyToken: string;
   reportCount: number;
+  hasPendingAppeal?: boolean;
+}
+
+export interface ModerationAppeal {
+  status: 'pending' | 'accepted' | 'rejected';
+  reason: string;
+  createdAt: string;
+  resolvedAt: string | null;
+}
+
+export interface AccountModerationItem {
+  decisionId: string;
+  contentType: string;
+  source: string;
+  createdAt: string;
+  reason: string;
+  canAppeal: boolean;
+  restored: boolean;
+  appeal: ModerationAppeal | null;
 }
 
 export interface ModerationCaseDetail {
@@ -36,6 +55,7 @@ export interface ModerationCaseDetail {
   evidenceExpired: boolean;
   canRestore: boolean;
   hasAutomaticHide?: boolean;
+  appeal?: ModerationAppeal | null;
   analysis?: {
     status: string;
     policyVersion: number;
@@ -71,6 +91,26 @@ export type Decision = 'hide' | 'warn' | 'dismiss' | 'restore';
 export class ModerationApi {
   private readonly http = inject(HttpClient);
   private readonly cases = `${environment.apiUrl}/moderation/cases`;
+  private readonly account = `${environment.apiUrl}/users/me/moderation`;
+
+  mine(page: number) {
+    return this.http.get<ModerationPage<AccountModerationItem>>(this.account, { params: { page } });
+  }
+
+  appeal(decisionId: string, reason: string) {
+    return this.http.post<ModerationAppeal>(
+      `${this.account}/${encodeURIComponent(decisionId)}/appeal`,
+      { reason },
+    );
+  }
+
+  reviewAppeal(id: string, concurrencyToken: string, accept: boolean, reason: string) {
+    return this.http.post<void>(`${this.cases}/${encodeURIComponent(id)}/appeal/review`, {
+      concurrencyToken,
+      accept,
+      reason,
+    });
+  }
 
   list(query: Record<string, string | number>) {
     return this.http.get<ModerationPage<ModerationCase>>(this.cases, {

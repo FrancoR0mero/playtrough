@@ -30,6 +30,42 @@
     @if (detail.hasValue() && detail.value(); as item) {
       <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,22rem)]">
         <div class="min-w-0 space-y-6">
+          @if (item.appeal; as appeal) {
+            <section
+              class="rounded-lg border border-slate-700 bg-slate-900/60 p-5"
+              aria-labelledby="case-appeal-title"
+            >
+              <h2 id="case-appeal-title" class="text-lg font-semibold text-white">
+                Solicitud de revisión
+              </h2>
+              <p class="mt-2 text-sm text-slate-300">{{ label(appealStates, appeal.status) }}</p>
+              <p class="mt-3 whitespace-pre-wrap break-words text-slate-100">{{ appeal.reason }}</p>
+              @if (canReviewAppeal(item)) {
+                <div class="mt-4 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    class="ui-button min-h-11 border border-slate-600 px-4 disabled:opacity-50"
+                    [disabled]="busy() || confirming() || detail.isLoading()"
+                    (click)="openConfirmation(item, 'restore', 'accept')"
+                  >
+                    Aceptar y restaurar
+                  </button>
+                  <button
+                    type="button"
+                    class="ui-button min-h-11 border border-slate-600 px-4 disabled:opacity-50"
+                    [disabled]="busy() || confirming() || detail.isLoading()"
+                    (click)="openConfirmation(item, 'hide', 'reject')"
+                  >
+                    Rechazar solicitud
+                  </button>
+                </div>
+              } @else if (appeal.status === 'pending') {
+                <p class="mt-3 text-sm text-slate-400">
+                  La persona asignada al caso puede resolver esta solicitud.
+                </p>
+              }
+            </section>
+          }
           <article
             class="rounded-lg border border-slate-700 bg-slate-900/60 p-5"
             aria-labelledby="evidence-title"
@@ -185,7 +221,7 @@
             }
           </dl>
           <div class="mt-5 flex flex-wrap gap-2">
-            @if (item.case.status === 'open') {
+            @if (item.case.status === 'open' && item.appeal?.status !== 'pending') {
               <button
                 type="button"
                 class="ui-button min-h-11 bg-accent px-4 text-white disabled:opacity-50"
@@ -195,7 +231,11 @@
                 Reclamar caso
               </button>
             }
-            @if (item.case.status === 'inReview' && ownsAssignment(item)) {
+            @if (
+              item.case.status === 'inReview' &&
+              ownsAssignment(item) &&
+              item.appeal?.status !== 'pending'
+            ) {
               @for (action of availableActions(item); track action) {
                 <button
                   type="button"
@@ -211,7 +251,7 @@
                 </button>
               }
             }
-            @if (item.canRestore) {
+            @if (item.canRestore && item.appeal?.status !== 'pending') {
               <button
                 type="button"
                 class="ui-button min-h-11 border border-slate-600 px-4 disabled:opacity-50"

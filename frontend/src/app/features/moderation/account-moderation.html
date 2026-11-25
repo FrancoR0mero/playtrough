@@ -1,0 +1,129 @@
+<section class="page-container py-8" aria-labelledby="account-moderation-title">
+  <header class="max-w-3xl border-b border-slate-800 pb-5">
+    <a
+      class="inline-flex min-h-11 items-center text-indigo-300 underline"
+      routerLink="/account/sanctions"
+    >
+      Estado de mi cuenta
+    </a>
+    <h1 id="account-moderation-title" class="page-heading text-white">
+      Moderación de mi contenido
+    </h1>
+    <p class="mt-2 text-slate-300">
+      Consultá los ocultamientos de tu contenido y el estado de tus solicitudes de revisión.
+    </p>
+  </header>
+  <div class="mt-6 max-w-3xl" [attr.aria-busy]="result.isLoading() || saving()">
+    @if (message(); as notice) {
+      <p
+        class="mb-4 rounded border border-slate-700 p-3"
+        [attr.role]="notice.error ? 'alert' : 'status'"
+      >
+        {{ notice.text }}
+      </p>
+    }
+    @if (result.isLoading()) {
+      <p role="status" class="text-slate-300">Cargando historial…</p>
+    }
+    @if (result.error()) {
+      <p role="alert" class="text-red-200">No pudimos cargar el historial de moderación.</p>
+      <button
+        type="button"
+        class="ui-button mt-3 min-h-11 border border-slate-600 px-4"
+        (click)="result.reload()"
+      >
+        Reintentar
+      </button>
+    }
+    @if (result.hasValue() && result.value(); as data) {
+      <ul class="divide-y divide-slate-800">
+        @for (item of data.items; track item.decisionId) {
+          <li class="py-5">
+            <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h2 class="text-lg font-semibold text-white">{{ label(types, item.contentType) }}</h2>
+              <time class="text-sm text-slate-400" [attr.datetime]="item.createdAt">{{
+                item.createdAt | date: 'dd/MM/yyyy HH:mm'
+              }}</time>
+            </div>
+            <p class="mt-2 text-slate-200">{{ item.reason }}</p>
+            @if (item.restored) {
+              <p class="mt-2 font-medium text-emerald-200">Contenido restaurado</p>
+            }
+            @if (item.appeal; as appeal) {
+              <div class="mt-4 border-l-2 border-indigo-400/50 pl-4">
+                <p class="font-medium text-white">{{ label(statuses, appeal.status) }}</p>
+                <p class="mt-1 whitespace-pre-wrap break-words text-sm text-slate-300">
+                  {{ appeal.reason }}
+                </p>
+                @if (appeal.resolvedAt; as date) {
+                  <time class="mt-1 block text-sm text-slate-400" [attr.datetime]="date"
+                    >Resuelta el {{ date | date: 'dd/MM/yyyy HH:mm' }}</time
+                  >
+                }
+              </div>
+            } @else if (item.canAppeal) {
+              @if (editing() === item.decisionId) {
+                <form
+                  class="mt-4 max-w-xl"
+                  (submit)="$event.preventDefault(); submit(item.decisionId)"
+                >
+                  <label class="block text-sm text-slate-200">
+                    Motivo de la solicitud
+                    <textarea
+                      #field
+                      class="ui-input mt-2 w-full resize-y border border-slate-600 p-3"
+                      rows="3"
+                      maxlength="1000"
+                      [value]="reason()"
+                      [disabled]="saving()"
+                      [attr.aria-describedby]="'appeal-length-' + item.decisionId"
+                      (input)="reason.set(field.value)"
+                    ></textarea>
+                  </label>
+                  <p class="mt-1 text-sm text-slate-400" [id]="'appeal-length-' + item.decisionId">
+                    {{ length() }} de 500 caracteres
+                  </p>
+                  <div class="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="submit"
+                      class="ui-button min-h-11 bg-accent px-4 text-white disabled:opacity-50"
+                      [disabled]="saving() || !length() || length() > 500"
+                    >
+                      Enviar solicitud
+                    </button>
+                    <button
+                      type="button"
+                      class="ui-button min-h-11 border border-slate-600 px-4"
+                      [disabled]="saving()"
+                      (click)="edit(null)"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </form>
+              } @else {
+                <button
+                  type="button"
+                  class="ui-button mt-4 min-h-11 border border-slate-600 px-4"
+                  [disabled]="saving()"
+                  (click)="edit(item.decisionId)"
+                >
+                  Solicitar revisión
+                </button>
+              }
+            }
+          </li>
+        } @empty {
+          <li class="py-5 text-slate-300">Todavía no hay ocultamientos en tu historial.</li>
+        }
+      </ul>
+      <app-moderation-pager
+        name="Páginas del historial"
+        [page]="data.page"
+        [more]="data.hasMore"
+        [busy]="result.isLoading() || saving()"
+        (changePage)="changePage($event)"
+      />
+    }
+  </div>
+</section>

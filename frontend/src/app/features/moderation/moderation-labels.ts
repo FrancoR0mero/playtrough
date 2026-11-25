@@ -43,3 +43,8 @@ export const REPORT_REASONS = {
 export function label(values: Record<string, string>, key: string) {
   return values[key] ?? key;
 }
+export const APPEAL_STATES = {
+  pending: 'Solicitud en revisión',
+  accepted: 'Solicitud aceptada',
+  rejected: 'Solicitud rechazada',
+};

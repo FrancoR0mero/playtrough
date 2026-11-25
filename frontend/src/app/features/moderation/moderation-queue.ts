@@ -27,6 +27,7 @@ export class ModerationQueuePage {
     priority: '',
     contentType: '',
     source: '',
+    appealsOnly: '',
   });
   protected readonly result = rxResource({
     params: () => this.query(),
@@ -34,7 +35,15 @@ export class ModerationQueuePage {
   });
 
   protected filter(status: string, priority: string, contentType: string, source: string) {
-    this.query.set({ page: 1, status, priority, contentType, source });
+    const appeals = status === 'appeals';
+    this.query.set({
+      page: 1,
+      status: appeals ? '' : status,
+      priority,
+      contentType,
+      source,
+      appealsOnly: appeals ? 'true' : '',
+    });
   }
 
   protected page(page: number) {
