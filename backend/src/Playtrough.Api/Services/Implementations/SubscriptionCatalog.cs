@@ -1,11 +1,13 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Playtrough.Api.Data;
 using Playtrough.Api.Dtos.Subscriptions;
 using Playtrough.Api.Models;
+using Playtrough.Api.Subscriptions;
 
 namespace Playtrough.Api.Services.Implementations;
 
-public sealed class SubscriptionCatalog(AppDbContext db)
+public sealed class SubscriptionCatalog(AppDbContext db, IOptions<SubscriptionCheckoutOptions> options)
 {
     public async Task<IReadOnlyList<SubscriptionPlanDto>> ListAsync(CancellationToken ct)
     {
@@ -15,7 +17,11 @@ public sealed class SubscriptionCatalog(AppDbContext db)
             .Include(plan => plan.Benefits)
             .ToArrayAsync(ct);
 
-        return plans.Select(Describe).ToArray();
+        return plans.Select(plan => Describe(plan) with
+        {
+            CanStartCheckout = options.Value.Enabled && plan.Code == SubscriptionPlanCode.Premium
+                && plan.Price > 0 && plan.Currency == "ARS" && plan.Interval == SubscriptionInterval.Month,
+        }).ToArray();
     }
 
     internal static SubscriptionPlanDto Describe(SubscriptionPlan plan)

@@ -8,6 +8,10 @@ public sealed class UserSubscription
     public int UserId { get; init; }
     public int PlanId { get; init; }
     public SubscriptionPlan Plan { get; init; } = null!;
+    public int? CheckoutOwnerId { get; init; }
+    public string? Provider { get; init; }
+    public string? ExternalSubscriptionId { get; set; }
+    public string? ExternalStatus { get; set; }
     public UserSubscriptionStatus Status { get; set; }
     public DateTime? PaidThrough { get; set; }
     public DateTime? GraceUntil { get; set; }

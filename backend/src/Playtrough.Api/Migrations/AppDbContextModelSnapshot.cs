@@ -2488,6 +2488,55 @@ namespace Playtrough.Api.Migrations
                     b.ToTable("SocialGroups");
                 });
 
+            modelBuilder.Entity("Playtrough.Api.Models.SubscriptionOperation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("CheckoutUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("varchar(2048)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("IdempotencyKey")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("LeaseId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("PayerEmail")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<DateTime?>("RetryAfter")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<long>("SubscriptionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubscriptionId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "IdempotencyKey")
+                        .IsUnique();
+
+                    b.ToTable("SubscriptionOperations");
+                });
+
             modelBuilder.Entity("Playtrough.Api.Models.SubscriptionPlan", b =>
                 {
                     b.Property<int>("Id")
@@ -2825,6 +2874,17 @@ namespace Playtrough.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    b.Property<int?>("CheckoutOwnerId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ExternalStatus")
+                        .HasMaxLength(24)
+                        .HasColumnType("varchar(24)");
+
+                    b.Property<string>("ExternalSubscriptionId")
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
                     b.Property<DateTime?>("GraceUntil")
                         .HasColumnType("datetime(6)");
 
@@ -2837,6 +2897,10 @@ namespace Playtrough.Api.Migrations
                     b.Property<int>("PlanId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Provider")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -2847,7 +2911,13 @@ namespace Playtrough.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CheckoutOwnerId")
+                        .IsUnique();
+
                     b.HasIndex("PlanId");
+
+                    b.HasIndex("Provider", "ExternalSubscriptionId")
+                        .IsUnique();
 
                     b.HasIndex("UserId", "Id");
 
@@ -3264,6 +3334,17 @@ namespace Playtrough.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Genre");
+                });
+
+            modelBuilder.Entity("Playtrough.Api.Models.SubscriptionOperation", b =>
+                {
+                    b.HasOne("Playtrough.Api.Models.UserSubscription", "Subscription")
+                        .WithMany()
+                        .HasForeignKey("SubscriptionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Subscription");
                 });
 
             modelBuilder.Entity("Playtrough.Api.Models.TimelineEntry", b =>

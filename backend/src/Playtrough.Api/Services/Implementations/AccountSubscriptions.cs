@@ -1,12 +1,14 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Playtrough.Api.Data;
 using Playtrough.Api.Dtos.Subscriptions;
 using Playtrough.Api.Models;
+using Playtrough.Api.Subscriptions;
 
 namespace Playtrough.Api.Services.Implementations;
 
-public sealed class AccountSubscriptions(AppDbContext db, TimeProvider clock)
+public sealed class AccountSubscriptions(AppDbContext db, TimeProvider clock, IOptions<SubscriptionCheckoutOptions> options)
 {
     internal async Task<AccountSubscriptionDto> MineAsync(int userId, CancellationToken ct)
     {
@@ -27,7 +29,10 @@ public sealed class AccountSubscriptions(AppDbContext db, TimeProvider clock)
         var plan = SubscriptionCatalog.Describe(item.Plan);
 
         var renewal = status == UserSubscriptionStatus.Active && item.NextRenewalAt > now ? item.NextRenewalAt : null;
+        var canResume = options.Value.Enabled && status == UserSubscriptionStatus.Pending
+            && (item.ExternalStatus is null or "pending")
+            && await db.SubscriptionOperations.AnyAsync(operation => operation.SubscriptionId == item.Id, ct);
         return new(JsonNamingPolicy.CamelCase.ConvertName(status.ToString()), hasAccess ? plan.Code : "free",
-            plan, renewal, accessEndsAt);
+            plan, renewal, accessEndsAt, canResume);
     }
 }

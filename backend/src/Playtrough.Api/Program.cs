@@ -18,6 +18,7 @@ using Microsoft.OpenApi;
 using Playtrough.Api.Data;
 using Playtrough.Api.Models;
 using Playtrough.Api.Moderation;
+using Playtrough.Api.Subscriptions;
 using Playtrough.Api.OpenApi;
 using Playtrough.Api.Repositories.Implementations;
 using Playtrough.Api.Repositories.Interfaces;
@@ -467,6 +468,7 @@ builder.Services.AddScoped<UserSanctions>();
 builder.Services.AddScoped<ModerationAudit>();
 builder.Services.AddScoped<SubscriptionCatalog>();
 builder.Services.AddScoped<AccountSubscriptions>();
+builder.Services.AddSubscriptionCheckout(builder.Configuration, builder.Environment);
 builder.Services.AddScoped<ModerationEvidenceRetention>();
 if (!builder.Environment.IsEnvironment("Testing"))
     builder.Services.AddHostedService<ModerationEvidenceWorker>();

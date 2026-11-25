@@ -1,0 +1,112 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Options;
+
+namespace Playtrough.Api.Subscriptions;
+
+internal sealed class MercadoPagoSubscriptionGateway(HttpClient http, IOptions<SubscriptionCheckoutOptions> options)
+    : ISubscriptionPaymentGateway
+{
+    internal const string Provider = "mercadopago";
+    private const string Endpoint = "https://api.mercadopago.com/preapproval";
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        NumberHandling = JsonNumberHandling.AllowReadingFromString,
+    };
+
+    public async Task<ProviderSubscription> CreateAsync(SubscriptionCheckoutTerms terms, CancellationToken ct)
+    {
+        using var request = Request(HttpMethod.Post, Endpoint);
+        request.Content = JsonContent.Create(new
+        {
+            reason = "Playtrough Premium mensual",
+            external_reference = terms.Reference,
+            payer_email = terms.PayerEmail,
+            back_url = options.Value.ReturnUrl,
+            auto_recurring = new { frequency = 1, frequency_type = "months", transaction_amount = terms.Price, currency_id = terms.Currency },
+            status = "pending",
+        });
+        var item = await SendAsync<Preapproval>(request, ct);
+        return Validate(item, terms);
+    }
+
+    public async Task<ProviderSubscription?> FindAsync(SubscriptionCheckoutTerms terms, CancellationToken ct)
+    {
+        const int pageSize = 20;
+        for (var offset = 0; offset < 100; offset += pageSize)
+        {
+            var url = QueryHelpers.AddQueryString(Endpoint + "/search", new Dictionary<string, string?>
+            {
+                ["payer_email"] = terms.PayerEmail, ["offset"] = offset.ToString(CultureInfo.InvariantCulture),
+                ["limit"] = pageSize.ToString(CultureInfo.InvariantCulture),
+            });
+            using var request = Request(HttpMethod.Get, url);
+            var page = await SendAsync<SearchPage>(request, ct);
+            if (page.Results is null || page.Paging is null || page.Paging.Offset != offset) throw new SubscriptionGatewayException();
+            var matches = page.Results.Where(item => item?.ExternalReference == terms.Reference).Take(2).ToArray();
+            if (matches.Length > 1) throw new SubscriptionGatewayException();
+            if (matches.Length == 1) return Validate(matches[0]!, terms);
+            if (offset + pageSize >= page.Paging.Total) break;
+        }
+        return null;
+    }
+
+    private HttpRequestMessage Request(HttpMethod method, string url)
+    {
+        if (!options.Value.Enabled || !options.Value.HasTestToken()) throw new SubscriptionGatewayException();
+        var request = new HttpRequestMessage(method, url);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.Value.AccessToken);
+        request.Headers.Add("X-scope", "stage");
+        return request;
+    }
+
+    private async Task<T> SendAsync<T>(HttpRequestMessage request, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await http.SendAsync(request, ct);
+            if (!response.IsSuccessStatusCode)
+                throw new SubscriptionGatewayException(request.Method == HttpMethod.Post
+                    && response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity);
+            return await response.Content.ReadFromJsonAsync<T>(Json, ct) ?? throw new SubscriptionGatewayException();
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new SubscriptionGatewayException(); }
+        catch (Exception error) when (error is HttpRequestException or JsonException or IOException or NotSupportedException)
+        { throw new SubscriptionGatewayException(); }
+    }
+
+    private static ProviderSubscription Validate(Preapproval item, SubscriptionCheckoutTerms terms)
+    {
+        if (item.Id is not { Length: > 0 and <= 128 } id
+            || !id.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_')
+            || item.ExternalReference != terms.Reference
+            || item.Status is not ("pending" or "authorized" or "paused" or "cancelled" or "canceled")
+            || item.AutoRecurring is not { Frequency: 1, FrequencyType: "months" } recurrence
+            || recurrence.CurrencyId != terms.Currency || recurrence.TransactionAmount != terms.Price)
+            throw new SubscriptionGatewayException();
+
+        return new(id, item.Status, item.Status == "pending" ? CheckoutUrl(item.InitPoint, id) : null);
+    }
+
+    private static string CheckoutUrl(string? value, string id)
+    {
+        if (value is not { Length: <= 2048 } || !Uri.TryCreate(value, UriKind.Absolute, out var url)
+            || url.Scheme != Uri.UriSchemeHttps || !url.IsDefaultPort || url.UserInfo.Length != 0
+            || url.Host is not ("www.mercadopago.com.ar" or "sandbox.mercadopago.com.ar" or "sandbox.mercadopago.com")
+            || url.AbsolutePath != "/subscriptions/checkout" || url.Fragment.Length != 0
+            || !QueryHelpers.ParseQuery(url.Query).TryGetValue("preapproval_id", out var ids) || ids.Count != 1 || ids[0] != id)
+            throw new SubscriptionGatewayException();
+        return url.AbsoluteUri;
+    }
+
+    private sealed record Preapproval(string? Id, string? ExternalReference, string? Status, string? InitPoint, Recurrence? AutoRecurring);
+    private sealed record Recurrence(int Frequency, string? FrequencyType, decimal? TransactionAmount, string? CurrencyId);
+    private sealed record SearchPage(Paging? Paging, Preapproval?[]? Results);
+    private sealed record Paging(int Offset, int Total);
+}
