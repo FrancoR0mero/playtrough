@@ -1,0 +1,112 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { environment } from '../../../environments/environment';
+import { AuthService } from '../auth/services/auth';
+import { AccountSubscriptionPage } from './account-subscription';
+import { PlansPage } from './plans';
+import { AccountSubscription, SubscriptionPlan } from './subscriptions-api';
+
+describe('Pantallas de suscripción', () => {
+  const premium: SubscriptionPlan = {
+    code: 'premium',
+    version: 2,
+    price: 8500,
+    currency: 'ARS',
+    interval: 'month',
+    benefits: [{ key: 'recommendationsPerDay', value: 15, isAvailable: false }],
+  };
+  const free: SubscriptionPlan = {
+    code: 'free',
+    version: 1,
+    price: 0,
+    currency: 'ARS',
+    interval: null,
+    benefits: [],
+  };
+  const date = '2026-12-12T15:00:00Z';
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: { isAuthenticated: () => false } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  function render<T>(fixture: ComponentFixture<T>): HTMLElement {
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('renders the server price and hides benefits that are still unavailable', async () => {
+    const fixture = TestBed.createComponent(PlansPage);
+    const view = render(fixture);
+    http.expectOne(`${environment.apiUrl}/plans`).flush([free, premium]);
+    await fixture.whenStable();
+    render(fixture);
+    expect(view.textContent).toContain('Gratis');
+    expect(view.textContent).toContain('8.500');
+    expect(view.textContent).toContain('ARS por mes');
+    expect(view.textContent).not.toContain('15 recomendaciones');
+    expect(view.querySelector('a[href="/subscription"]')?.textContent).toContain('Iniciar sesión');
+  });
+
+  it('can retry a failed catalog request and show an empty catalog', async () => {
+    const fixture = TestBed.createComponent(PlansPage);
+    const view = render(fixture);
+    const url = `${environment.apiUrl}/plans`;
+    http.expectOne(url).flush(null, { status: 500, statusText: 'Server error' });
+    await fixture.whenStable();
+    render(fixture);
+    expect(view.querySelector('[role="alert"]')?.textContent).toContain('No pudimos cargar');
+    view.querySelector('button')!.click();
+    render(fixture);
+    http.expectOne(url).flush([]);
+    await fixture.whenStable();
+    render(fixture);
+    expect(view.textContent).toContain('Todavía no hay planes disponibles');
+  });
+
+  it.each([
+    ['none', 'free', 'Sin suscripción', null, null, null],
+    ['pending', 'free', 'Pendiente de confirmación', null, null, null],
+    ['active', 'premium', 'Activa', date, date, 'Próxima renovación'],
+    ['pastDue', 'premium', 'Pago pendiente', null, date, 'Fin del acceso'],
+    ['canceled', 'premium', 'Renovación cancelada', null, date, 'Fin del acceso'],
+    ['expired', 'free', 'Vencida', null, date, 'El acceso terminó el'],
+  ] as const)(
+    'shows account status %s with the correct date',
+    async (status, effectivePlan, label, nextRenewalAt, accessEndsAt, dateLabel) => {
+      const fixture = TestBed.createComponent(AccountSubscriptionPage);
+      const view = render(fixture);
+      const account: AccountSubscription = {
+        status,
+        effectivePlan,
+        nextRenewalAt,
+        accessEndsAt,
+        plan: status === 'none' ? null : premium,
+      };
+      http.expectOne(`${environment.apiUrl}/subscriptions/me`).flush(account);
+      await fixture.whenStable();
+      render(fixture);
+      const values = Array.from(view.querySelectorAll('dd'), (node) => node.textContent?.trim());
+      expect(values.slice(0, 2)).toEqual([effectivePlan === 'free' ? 'Free' : 'Premium', label]);
+      if (dateLabel) {
+        expect(view.textContent).toContain(dateLabel);
+        expect(view.querySelector('time')?.dateTime).toBe(date);
+        expect(view.querySelector('time')?.textContent).toContain('12/12/2026');
+      } else expect(view.querySelector('time')).toBeNull();
+    },
+  );
+});

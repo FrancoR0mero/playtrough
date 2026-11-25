@@ -94,11 +94,20 @@ describe('Application route access', () => {
     '/notifications/preferences',
     '/account/sanctions',
     '/account/moderation',
+    '/subscription',
   ])('protects direct navigation to %s', async (path) => {
     await RouterTestingHarness.create(path);
     const router = TestBed.inject(Router);
     expect(router.url.split('?')[0]).toBe('/auth/login');
     expect(router.parseUrl(router.url).queryParams['returnUrl']).toBe(path);
+  });
+
+  it('opens public plans as a guest', async () => {
+    const harness = await RouterTestingHarness.create('/plans');
+    httpMock.expectOne(`${environment.apiUrl}/plans`).flush([]);
+    harness.detectChanges();
+    expect(TestBed.inject(Router).url).toBe('/plans');
+    expect(harness.routeNativeElement?.textContent).toContain('Planes de Playtrough');
   });
 
   it.each([

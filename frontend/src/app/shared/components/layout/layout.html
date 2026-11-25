@@ -95,6 +95,12 @@
         </div>
       } @else {
         <a
+          routerLink="/plans"
+          (click)="closeMenu()"
+          class="flex min-h-11 items-center rounded px-3 py-2 text-sm text-slate-300 hover:text-white focus-visible:outline-2 focus-visible:outline-accent"
+          >Planes</a
+        >
+        <a
           routerLink="/auth/login"
           (click)="closeMenu()"
           class="flex min-h-11 items-center rounded px-3 py-2 text-sm text-slate-300 hover:text-white focus-visible:outline-2 focus-visible:outline-accent"

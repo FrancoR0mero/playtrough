@@ -23,6 +23,16 @@ export const routes: Routes = [
   // /feed could become the authenticated home; keep the existing default for now.
   { path: '', pathMatch: 'full', redirectTo: 'library' },
   {
+    path: 'plans',
+    loadComponent: () => import('./features/subscriptions/plans').then((m) => m.PlansPage),
+  },
+  {
+    path: 'subscription',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/subscriptions/account-subscription').then((m) => m.AccountSubscriptionPage),
+  },
+  {
     path: 'feed',
     canActivate: [authGuard],
     loadComponent: () => import('./features/feed/feed').then((m) => m.FeedComponent),

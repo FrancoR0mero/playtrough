@@ -1,0 +1,70 @@
+<section class="page-container py-8 sm:py-12" aria-labelledby="subscription-title">
+  <div class="mx-auto max-w-3xl">
+    <header class="mb-7 border-b border-slate-800 pb-6">
+      <a
+        routerLink="/plans"
+        class="inline-flex min-h-11 items-center text-sm text-indigo-300 underline"
+        >Ver planes</a
+      >
+      <h1 id="subscription-title" class="page-heading text-white">Mi suscripción</h1>
+    </header>
+
+    <div [attr.aria-busy]="result.isLoading()">
+      @if (result.isLoading()) {
+        <p role="status" class="text-slate-300">Cargando suscripción…</p>
+      } @else if (result.error()) {
+        <p role="alert" class="text-red-200">No pudimos cargar tu suscripción.</p>
+        <button
+          type="button"
+          class="ui-button mt-3 min-h-11 border border-slate-600 px-4"
+          (click)="result.reload()"
+        >
+          Reintentar
+        </button>
+      } @else if (result.hasValue()) {
+        @let account = result.value();
+        <div class="rounded-xl border border-slate-700 bg-slate-900/40 p-5 sm:p-7">
+          <dl class="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+            <div>
+              <dt class="text-sm text-slate-400">Plan actual</dt>
+              <dd class="mt-1 text-2xl font-semibold text-white">
+                {{ names[account.effectivePlan] }}
+              </dd>
+            </div>
+            <div>
+              <dt class="text-sm text-slate-400">Estado</dt>
+              <dd class="mt-1 font-medium text-white">{{ states[account.status] }}</dd>
+            </div>
+            @if (account.plan; as plan) {
+              @if (plan.price !== null && plan.interval === 'month') {
+                <div>
+                  <dt class="text-sm text-slate-400">Cuota de {{ names[plan.code] }}</dt>
+                  <dd class="mt-1 text-slate-100">
+                    {{ amount(plan.price) }} {{ plan.currency }} por mes
+                  </dd>
+                </div>
+              }
+            }
+            @if (account.nextRenewalAt; as date) {
+              <div>
+                <dt class="text-sm text-slate-400">Próxima renovación</dt>
+                <dd class="mt-1 text-slate-100">
+                  <time [attr.datetime]="date">{{ date | date: 'dd/MM/yyyy HH:mm' }}</time>
+                </dd>
+              </div>
+            } @else if (account.accessEndsAt; as date) {
+              <div>
+                <dt class="text-sm text-slate-400">
+                  {{ account.status === 'expired' ? 'El acceso terminó el' : 'Fin del acceso' }}
+                </dt>
+                <dd class="mt-1 text-slate-100">
+                  <time [attr.datetime]="date">{{ date | date: 'dd/MM/yyyy HH:mm' }}</time>
+                </dd>
+              </div>
+            }
+          </dl>
+        </div>
+      }
+    </div>
+  </div>
+</section>

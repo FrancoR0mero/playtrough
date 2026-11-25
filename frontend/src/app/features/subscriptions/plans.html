@@ -1,0 +1,72 @@
+<section class="page-container py-8 sm:py-12" aria-labelledby="plans-title">
+  <div class="mx-auto max-w-4xl">
+    <header class="mb-8 border-b border-slate-800 pb-6">
+      <h1 id="plans-title" class="page-heading text-white">Planes de Playtrough</h1>
+    </header>
+
+    <div [attr.aria-busy]="result.isLoading()">
+      @if (result.isLoading()) {
+        <p role="status" class="text-slate-300">Cargando planes…</p>
+      } @else if (result.error()) {
+        <p role="alert" class="text-red-200">No pudimos cargar los planes.</p>
+        <button
+          type="button"
+          class="ui-button mt-3 min-h-11 border border-slate-600 px-4"
+          (click)="result.reload()"
+        >
+          Reintentar
+        </button>
+      } @else if (result.hasValue()) {
+        <div class="grid gap-4 sm:grid-cols-2">
+          @for (plan of result.value(); track plan.code) {
+            <article
+              class="rounded-xl border bg-slate-900/40 p-5 sm:p-7"
+              [class.border-slate-700]="plan.code === 'free'"
+              [class.border-indigo-400]="plan.code === 'premium'"
+              [attr.aria-labelledby]="'plan-' + plan.code"
+            >
+              <h2 [id]="'plan-' + plan.code" class="text-xl font-semibold text-white">
+                {{ names[plan.code] }}
+              </h2>
+              @if (plan.price === null) {
+                <p class="mt-3 text-lg font-medium text-slate-100">Precio por confirmar</p>
+              } @else if (plan.price === 0 && !plan.interval) {
+                <p class="mt-3 text-3xl font-semibold text-white">Gratis</p>
+              } @else {
+                <p class="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-white">
+                  <span class="text-3xl font-semibold tabular-nums sm:text-4xl">{{
+                    amount(plan.price)
+                  }}</span>
+                  <span class="text-base text-slate-300"
+                    >{{ plan.currency }}{{ plan.interval === 'month' ? ' por mes' : '' }}</span
+                  >
+                </p>
+              }
+              @if (plan.code === 'premium') {
+                <p class="mt-4 text-sm text-slate-300">
+                  La contratación estará disponible próximamente.
+                </p>
+              }
+              @for (benefit of plan.benefits; track benefit.key) {
+                @if (benefit.isAvailable && benefit.key === 'recommendationsPerDay') {
+                  <p class="mt-4 border-t border-slate-700 pt-3 text-sm text-slate-200">
+                    {{ benefit.value }} recomendaciones de juegos por día
+                  </p>
+                }
+              }
+            </article>
+          } @empty {
+            <p class="text-slate-300">Todavía no hay planes disponibles.</p>
+          }
+        </div>
+      }
+    </div>
+
+    <a
+      routerLink="/subscription"
+      class="mt-6 inline-flex min-h-11 items-center text-sm font-medium text-indigo-300 underline"
+    >
+      {{ auth.isAuthenticated() ? 'Ver mi suscripción' : 'Iniciar sesión para ver mi suscripción' }}
+    </a>
+  </div>
+</section>
