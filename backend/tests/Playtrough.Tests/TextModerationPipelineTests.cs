@@ -158,13 +158,19 @@ public sealed class TextModerationPipelineTests
         Assert.Equal(ModerationAnalysisStatus.Failed, job.Status);
         Assert.Equal("Timeout", job.LastFailure);
         Assert.Null(job.ResultJson);
+        Assert.False(await db.Reviews.Select(review => review.HiddenByModeration).SingleAsync());
+        Assert.Empty(await db.ModerationDecisions.ToArrayAsync());
 
         await Expect(HttpStatusCode.Forbidden, moderator.GetAsync(Operations));
         await Expect(HttpStatusCode.Forbidden, moderator.PostAsync($"{Operations}/{job.Id}/requeue", null));
         var json = await admin.GetStringAsync(Operations + "?status=failed");
         Assert.DoesNotContain("Análisis con cuota limitada", json);
         var list = (await admin.GetFromJsonAsync<ModerationPage<ModerationAnalysisItem>>(Operations + "?status=failed"))!;
-        Assert.Equal("failed", Assert.Single(list.Items).Status);
+        var failed = Assert.Single(list.Items);
+        Assert.Equal("failed", failed.Status);
+        Assert.Equal(job.PolicyVersionId, failed.PolicyVersion);
+        Assert.Null(failed.Recommendation);
+        Assert.Null(failed.LeaseUntil);
 
         await Expect(HttpStatusCode.NoContent, admin.PostAsync($"{Operations}/{job.Id}/requeue", null));
         await Expect(HttpStatusCode.Conflict, admin.PostAsync($"{Operations}/{job.Id}/requeue", null));
@@ -178,6 +184,51 @@ public sealed class TextModerationPipelineTests
         Assert.Equal(1, completed.RequeueCount);
         Assert.NotNull(completed.LastRequeuedById);
         Assert.Equal(5, provider.Calls.Count);
+        Assert.Single(await db.ModerationCases.ToArrayAsync());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AResultFromAnExpiredLeaseCannotApplyBeforeRecovery(bool hide)
+    {
+        var clock = new CatalogPersistenceClock { UtcNow = DateTimeOffset.UtcNow };
+        var provider = new SimulatedTextModerationProvider();
+        provider.OnAnalyze = (_, _) =>
+        {
+            if (provider.Calls.Count == 1) clock.UtcNow += TextModerationProcessor.LeaseDuration;
+            return Task.FromResult(SimulatedTextModerationProvider.Result);
+        };
+        using var context = CreateContext(provider, clock);
+        using var author = await context.AuthenticatedClientAsync();
+        await using var scope = context.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var processor = scope.ServiceProvider.GetRequiredService<TextModerationProcessor>();
+        db.ModerationPolicyVersions.Add(new ModerationPolicyVersion
+        {
+            Id = 2, AutomaticHideEnabled = hide, RulesJson = hide ? """{"harassment":{"hideAt":0.8}}""" : "{}",
+        });
+        var game = await AddGame(db);
+        await Expect(HttpStatusCode.Created, author.PutAsJsonAsync($"/api/games/{game.Id}/reviews/me",
+            new { rating = 4m, text = "El proveedor tarda más que la reserva." }));
+        await processor.ProcessBatchAsync(default);
+
+        var abandoned = await db.ModerationAnalyses.AsNoTracking().SingleAsync();
+        Assert.Equal(ModerationAnalysisStatus.Processing, abandoned.Status);
+        Assert.Null(abandoned.ResultJson);
+        Assert.Empty(await db.ModerationCases.ToArrayAsync());
+        Assert.False(await db.Reviews.Select(review => review.HiddenByModeration).SingleAsync());
+
+        await processor.ProcessBatchAsync(default);
+        await processor.ProcessBatchAsync(default);
+        var recovered = await db.ModerationAnalyses.AsNoTracking().SingleAsync();
+        Assert.Equal(ModerationAnalysisStatus.Completed, recovered.Status);
+        Assert.Equal(hide ? ModerationRecommendation.Hide : ModerationRecommendation.Allow, recovered.Recommendation);
+        Assert.Equal(2, recovered.Attempts);
+        Assert.Equal(2, provider.Calls.Count);
+        Assert.Equal(hide ? 1 : 0, await db.ModerationDecisions.CountAsync());
+        Assert.Equal(hide ? 1 : 0, await db.OutboxMessages.CountAsync(item => item.Type == "ModerationDecisionApplied"));
+        Assert.Equal(hide, await db.Reviews.Select(review => review.HiddenByModeration).SingleAsync());
     }
 
     [Fact]

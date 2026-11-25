@@ -17,14 +17,16 @@ internal sealed class TextModerationApplication(AppDbContext db, IDataProtection
     internal async Task CompleteAsync(ModerationAnalysis job, Guid lease, TextModerationSource source,
         TextModerationResult result, CancellationToken ct)
     {
-        var owned = db.ModerationAnalyses.Where(item => item.Id == job.Id && item.LeaseId == lease);
+        var owned = db.ModerationAnalyses.Where(item => item.Id == job.Id && item.LeaseId == lease
+            && item.Status == ModerationAnalysisStatus.Processing);
         var policy = await db.ModerationPolicyVersions.AsNoTracking().SingleAsync(item => item.Id == job.PolicyVersionId, ct);
         ModerationRecommendation recommendation;
         try { recommendation = TextModerationPolicy.Evaluate(policy, result); }
         catch (Exception error) when (error is JsonException or InvalidOperationException)
         {
             var now = Now();
-            await owned.ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, ModerationAnalysisStatus.Failed)
+            await owned.Where(item => item.LeaseUntil > now)
+                .ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, ModerationAnalysisStatus.Failed)
                 .SetProperty(item => item.LastFailure, "InvalidPolicy").SetProperty(item => item.FinishedAt, now)
                 .SetProperty(item => item.LeaseId, (Guid?)null).SetProperty(item => item.LeaseUntil, (DateTime?)null), ct);
             return;
@@ -34,7 +36,7 @@ internal sealed class TextModerationApplication(AppDbContext db, IDataProtection
         if (recommendation == ModerationRecommendation.Allow)
         {
             if (await FinishAsync(TextModerationSource.ForCurrentRevision(db, owned, job), recommendation, result.Model, payload, null, ct) == 0)
-                await SupersedeAsync(owned, ct);
+                await TextModerationSource.MarkSupersededAsync(owned, Now(), ct);
             return;
         }
 
@@ -46,7 +48,7 @@ internal sealed class TextModerationApplication(AppDbContext db, IDataProtection
             {
                 var applied = await db.Database.CreateExecutionStrategy().ExecuteAsync(
                     token => ApplyCaseAsync(owned, cases, job, source, recommendation, result.Model, payload, token), ct);
-                if (!applied) await SupersedeAsync(owned, ct);
+                if (!applied) await TextModerationSource.MarkSupersededAsync(owned, Now(), ct);
                 return;
             }
             catch (DbUpdateException) when (attempt == 0 && !ct.IsCancellationRequested)
@@ -64,7 +66,8 @@ internal sealed class TextModerationApplication(AppDbContext db, IDataProtection
             ? await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct)
             : await db.Database.BeginTransactionAsync(ct);
         await owned.ExecuteUpdateAsync(set => set.SetProperty(item => item.LeaseUntil, item => item.LeaseUntil), ct);
-        if (!await owned.AnyAsync(ct)) return false;
+        var lockedAt = Now();
+        if (!await owned.AnyAsync(item => item.LeaseUntil > lockedAt, ct)) return false;
 
         // Match the human resolution lock order: case before content.
         await cases.ExecuteUpdateAsync(set => set.SetProperty(item => item.Priority, item => item.Priority), ct);
@@ -127,16 +130,15 @@ internal sealed class TextModerationApplication(AppDbContext db, IDataProtection
 
     private Task<int> FinishAsync(IQueryable<ModerationAnalysis> owned, ModerationRecommendation recommendation,
         string model, string payload, long? caseId, CancellationToken ct)
-        => owned.ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, ModerationAnalysisStatus.Completed)
+    {
+        var now = Now();
+        return owned.Where(item => item.LeaseUntil > now)
+            .ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, ModerationAnalysisStatus.Completed)
             .SetProperty(item => item.Recommendation, recommendation).SetProperty(item => item.CaseId, caseId)
             .SetProperty(item => item.Model, model).SetProperty(item => item.ResultJson, payload)
-            .SetProperty(item => item.FinishedAt, Now()).SetProperty(item => item.LeaseId, (Guid?)null)
+            .SetProperty(item => item.FinishedAt, now).SetProperty(item => item.LeaseId, (Guid?)null)
             .SetProperty(item => item.LeaseUntil, (DateTime?)null), ct);
-
-    private Task<int> SupersedeAsync(IQueryable<ModerationAnalysis> owned, CancellationToken ct)
-        => owned.ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, ModerationAnalysisStatus.Superseded)
-            .SetProperty(item => item.FinishedAt, Now()).SetProperty(item => item.LeaseId, (Guid?)null)
-            .SetProperty(item => item.LeaseUntil, (DateTime?)null), ct);
+    }
 
     private DateTime Now() => clock.GetUtcNow().UtcDateTime;
 }

@@ -91,13 +91,20 @@ public sealed class ModerationResolutionTests
         var entry = await schema.TimelineEntries.Select(item => item.Id).SingleAsync();
         await Expect(HttpStatusCode.Created, author.PostAsJsonAsync($"/api/timeline/entries/{entry}/comments",
             new { text = "Comentario para moderación automática" }));
+        var expired = DateTime.UtcNow.AddMinutes(-2);
+        var abandonedLease = Guid.NewGuid();
+        await schema.ModerationAnalyses.Where(item => item.PolicyVersionId == published.Id).ExecuteUpdateAsync(set => set
+            .SetProperty(item => item.Status, ModerationAnalysisStatus.Processing)
+            .SetProperty(item => item.Attempts, 1).SetProperty(item => item.TotalAttempts, 1)
+            .SetProperty(item => item.LeaseId, abandonedLease).SetProperty(item => item.LeaseUntil, expired));
         await using (var scope = factory.Services.CreateAsyncScope())
             await scope.ServiceProvider.GetRequiredService<TextModerationProcessor>().ProcessBatchAsync(default);
         Assert.Equal(0, await schema.TimelineEntries.Select(item => item.CommentCount).SingleAsync());
         var autoCase = await schema.ModerationCases.AsNoTracking().SingleAsync(item => item.Source == ModerationCaseSource.Ai);
         Assert.Equal(ModerationCaseStatus.Open, autoCase.Status);
-        Assert.Equal(autoCase.Id, await schema.ModerationAnalyses.Where(item => item.PolicyVersionId == published.Id)
-            .Select(item => item.CaseId).SingleAsync());
+        var recovered = await schema.ModerationAnalyses.AsNoTracking().SingleAsync(item => item.PolicyVersionId == published.Id);
+        Assert.Equal(autoCase.Id, recovered.CaseId);
+        Assert.Equal(2, recovered.Attempts);
         Assert.Equal(1, await schema.ModerationDecisions.CountAsync(item => item.Source == ModerationCaseSource.Ai));
         var hiddenComment = Assert.Single((await Mine(author)).Items, item => item.ContentType == "comment");
         Assert.Equal("ai", hiddenComment.Source);

@@ -44,13 +44,14 @@ internal sealed class TextModerationProcessor(AppDbContext db, ITextModerationPr
                 .SetProperty(item => item.LeaseUntil, until), ct) != 1)
             return;
 
-        var owned = db.ModerationAnalyses.Where(item => item.Id == id && item.LeaseId == lease);
+        var owned = db.ModerationAnalyses.Where(item => item.Id == id && item.LeaseId == lease
+            && item.Status == ModerationAnalysisStatus.Processing);
         var job = await owned.AsNoTracking().SingleOrDefaultAsync(ct);
         if (job is null) return;
         var source = await TextModerationSource.ReadAsync(db, job.ContentType, job.ContentId, ct);
         if (source is null || !source.Matches(job))
         {
-            await SupersedeAsync(owned, Now(), ct);
+            await TextModerationSource.MarkSupersededAsync(owned, Now(), ct);
             return;
         }
 
@@ -64,7 +65,7 @@ internal sealed class TextModerationProcessor(AppDbContext db, ITextModerationPr
         now = Now();
         if (current is null || !current.Matches(job))
         {
-            await SupersedeAsync(owned, now, ct);
+            await TextModerationSource.MarkSupersededAsync(owned, now, ct);
             return;
         }
 
@@ -81,22 +82,17 @@ internal sealed class TextModerationProcessor(AppDbContext db, ITextModerationPr
         DateTime? finished = retry ? null : now;
         var errors = failure!.Failure.ToString();
         var currentLease = TextModerationSource.ForCurrentRevision(db, owned, job);
-        var changed = await currentLease.ExecuteUpdateAsync(set => set
+        var changed = await currentLease.Where(item => item.LeaseUntil > now).ExecuteUpdateAsync(set => set
             .SetProperty(item => item.Status, status).SetProperty(item => item.LastFailure, errors)
             .SetProperty(item => item.FinishedAt, finished).SetProperty(item => item.NextAttemptAt, next)
             .SetProperty(item => item.LeaseId, (Guid?)null).SetProperty(item => item.LeaseUntil, (DateTime?)null), ct);
-        if (changed == 0) await SupersedeAsync(owned, now, ct);
+        if (changed == 0) await TextModerationSource.MarkSupersededAsync(owned, Now(), ct);
     }
 
     private IQueryable<ModerationAnalysis> Due(DateTime now) => db.ModerationAnalyses
         .Where(item => (item.Status == ModerationAnalysisStatus.Pending || item.Status == ModerationAnalysisStatus.RetryScheduled)
                 && item.NextAttemptAt <= now
-            || item.Status == ModerationAnalysisStatus.Processing && item.LeaseUntil <= now);
-
-    private static Task<int> SupersedeAsync(IQueryable<ModerationAnalysis> owned, DateTime now, CancellationToken ct)
-        => owned.ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, ModerationAnalysisStatus.Superseded)
-            .SetProperty(item => item.FinishedAt, now)
-            .SetProperty(item => item.LeaseId, (Guid?)null).SetProperty(item => item.LeaseUntil, (DateTime?)null), ct);
+            || item.Status == ModerationAnalysisStatus.Processing && (item.LeaseUntil == null || item.LeaseUntil <= now));
 
     private static TimeSpan Backoff(int attempts, TimeSpan? retryAfter)
     {

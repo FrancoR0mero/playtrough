@@ -38,7 +38,7 @@ La publicación responde al terminar el guardado. El proceso de análisis consul
 | Estado | Significado |
 | --- | --- |
 | `pending` | Guardado y pendiente de procesamiento. |
-| `processing` | Reclamado por un proceso de trabajo. Otro proceso puede recuperarlo cuando vence la reserva de un minuto. |
+| `processing` | Reclamado por un proceso de trabajo durante un minuto. Al vencer, el trabajo queda disponible para otro intento y la respuesta de la reserva anterior se descarta. |
 | `retryScheduled` | Fallo temporal con próximo intento programado. |
 | `failed` | Fallo permanente o cinco intentos consumidos. |
 | `completed` | Señales guardadas para la versión analizada. |
@@ -46,7 +46,9 @@ La publicación responde al terminar el guardado. El proceso de análisis consul
 
 Cuota, fallas temporales y tiempos de espera se reintentan con demoras crecientes desde cinco segundos. Si el proveedor pide más tiempo, se respeta hasta un día. Errores de credenciales, formato o entrada agotan el trabajo de forma inmediata. Se conservan el último fallo, los intentos del ciclo y los intentos acumulados. Un intento se cuenta cuando un proceso reclama el trabajo. Los fallos quedan separados de los resultados completados.
 
-`GET /api/admin/moderation/analyses` lista trabajos con `status`, `page` y `pageSize` opcionales. `POST /api/admin/moderation/analyses/{id}/requeue` reencola un trabajo fallido si sigue vigente la revisión del contenido. Guarda el administrador y la fecha del reencolado. Estas operaciones requieren el rol Admin. La respuesta operativa devuelve metadatos como estado, intentos y fechas.
+En **Cola de moderación → Análisis de IA**, Admin puede filtrar por estado, consultar el último fallo y ver la fecha del próximo intento. También puede reencolar un análisis fallido de la revisión vigente. El reencolado inicia un ciclo nuevo de intentos y conserva el acumulado, la política original, la cuenta de Admin y la fecha del último reencolado.
+
+`GET /api/admin/moderation/analyses` admite `status`, `page` y `pageSize`. Devuelve metadatos del trabajo, incluidos `policyVersion`, `recommendation` y `leaseUntil`, sin texto ni señales sin procesar. `POST /api/admin/moderation/analyses/{id}/requeue` devuelve `204`, `404` si el trabajo no existe, o `409` si cambió el estado o la versión del contenido. Ambas rutas requieren Admin.
 
 Para probar el flujo con el proveedor simulado:
 
@@ -93,3 +95,23 @@ Antes de habilitar ocultación automática, la calibración debe incluir ejemplo
 1. Ingresá como Admin y abrí **Política de IA** desde la cola. Publicá un cambio y comprobá el número de versión, la fecha y la cuenta.
 2. Abrí la pantalla en dos pestañas con la misma versión. Guardá en la primera y comprobá que la segunda pide cargar la versión vigente al intentar guardar. Con cuenta Moderator, la ruta queda restringida.
 3. Con el proveedor habilitado en tu entorno de prueba, pausá el análisis y publicá una reseña o comentario. Comprobá que se guarda normalmente. Reanudá el análisis y comprobá que una edición nueva encola un trabajo. Consultá los pendientes mediante `GET /api/admin/moderation/analyses`.
+
+## Prueba local de punta a punta
+
+Desde la raíz, con MySQL de desarrollo disponible:
+
+```powershell
+dotnet ef database update --project backend/src/Playtrough.Api -- --environment Development
+dotnet run --project backend/src/Playtrough.Api --launch-profile http
+```
+
+En otra terminal:
+
+```powershell
+npm --prefix frontend start
+```
+
+1. Abrí la app con cuentas Autor, Moderator y Admin en sesiones distintas. Con el proveedor habilitado y su credencial configurada en el servidor, verificá que la política vigente permita el análisis. Publicá una reseña o comentario desde Autor y buscá su análisis desde **Análisis de IA** con Admin.
+2. Comprobá el estado y la recomendación. Si el resultado abre una revisión, abrí su caso como Moderator. Si un caso termina oculto, completá el [flujo manual de apelación](#prueba-manual) para verificar el aviso, el estado y la restauración.
+3. Si hay un trabajo fallido del contenido vigente, filtrá por **Fallido** y elegí **Reencolar análisis**. Verificá que sale de ese filtro, vuelve a la cola y conserva el total de intentos.
+4. Para reproducir cuota, timeout, vencimiento de reserva y recuperación en forma determinista, ejecutá las pruebas de `OpenAiModerationProviderTests` y `TextModerationPipelineTests`. La suite de MySQL verifica recuperar un trabajo abandonado, aplicar una sola ocultación y restaurar el comentario al aceptar la apelación.

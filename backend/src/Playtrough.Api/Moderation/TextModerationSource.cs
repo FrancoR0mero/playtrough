@@ -41,6 +41,12 @@ internal sealed record TextModerationSource(Guid? Revision, ContentReportSnapsho
 
     internal static string HashText(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
+    internal static Task<int> MarkSupersededAsync(IQueryable<ModerationAnalysis> owned, DateTime now, CancellationToken ct)
+        => owned.Where(item => item.LeaseUntil > now)
+            .ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, ModerationAnalysisStatus.Superseded)
+                .SetProperty(item => item.FinishedAt, now).SetProperty(item => item.LeaseId, (Guid?)null)
+                .SetProperty(item => item.LeaseUntil, (DateTime?)null), ct);
+
     internal bool Matches(ModerationAnalysis item) => Revision == item.Revision && Snapshot.Text is { } text
         && HashText(text) == item.ContentHash && Snapshot.GetVersion() == item.ContentVersion;
 }

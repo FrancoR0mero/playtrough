@@ -18,7 +18,8 @@ public sealed class TextModerationOperations(AppDbContext db, TimeProvider clock
         return new(rows.Take(request.PageSize).Select(item => new ModerationAnalysisItem(
             Id(item.Id), Name(item.ContentType), Id(item.ContentId), item.ContentVersion, Name(item.Status),
             item.Attempts, item.TotalAttempts, item.RequestedModel, item.Model, item.LastFailure, item.CreatedAt,
-            item.NextAttemptAt, item.FinishedAt, item.RequeueCount, item.LastRequeuedById, item.LastRequeuedAt)).ToArray(),
+            item.NextAttemptAt, item.FinishedAt, item.RequeueCount, item.LastRequeuedById, item.LastRequeuedAt,
+            item.PolicyVersionId, item.Recommendation is { } recommendation ? Name(recommendation) : null, item.LeaseUntil)).ToArray(),
             request.Page, request.PageSize, rows.Count > request.PageSize);
     }
 
