@@ -2231,6 +2231,40 @@ namespace Playtrough.Api.Migrations
                     b.ToTable("NotificationPreferences");
                 });
 
+            modelBuilder.Entity("Playtrough.Api.Models.PlanBenefit", b =>
+                {
+                    b.Property<int>("PlanId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("Value")
+                        .HasColumnType("int");
+
+                    b.HasKey("PlanId", "Key");
+
+                    b.ToTable("PlanBenefits", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PlanBenefits_Value", "`Value` >= 0");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            PlanId = 1,
+                            Key = "recommendationsPerDay",
+                            Value = 3
+                        },
+                        new
+                        {
+                            PlanId = 2,
+                            Key = "recommendationsPerDay",
+                            Value = 15
+                        });
+                });
+
             modelBuilder.Entity("Playtrough.Api.Models.RefreshToken", b =>
                 {
                     b.Property<int>("Id")
@@ -2452,6 +2486,69 @@ namespace Playtrough.Api.Migrations
                     b.HasIndex("DeletedAt", "GenreId", "Id");
 
                     b.ToTable("SocialGroups");
+                });
+
+            modelBuilder.Entity("Playtrough.Api.Models.SubscriptionPlan", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("varchar(3)");
+
+                    b.Property<string>("Interval")
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<decimal?>("Price")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code", "Version")
+                        .IsUnique();
+
+                    b.ToTable("SubscriptionPlans", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SubscriptionPlans_Terms", "(`Code` = 'Free' AND `Price` IS NOT NULL AND `Price` = 0 AND `Interval` IS NULL)\nOR (`Code` = 'Premium' AND `Interval` IS NOT NULL AND `Interval` = 'Month' AND (`Price` IS NULL OR `Price` > 0))");
+
+                            t.HasCheckConstraint("CK_SubscriptionPlans_Version", "`Version` > 0");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Code = "Free",
+                            Currency = "ARS",
+                            IsActive = true,
+                            Price = 0m,
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Code = "Premium",
+                            Currency = "ARS",
+                            Interval = "Month",
+                            IsActive = true,
+                            Version = 1
+                        });
                 });
 
             modelBuilder.Entity("Playtrough.Api.Models.TimelineEntry", b =>
@@ -3054,6 +3151,15 @@ namespace Playtrough.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Playtrough.Api.Models.PlanBenefit", b =>
+                {
+                    b.HasOne("Playtrough.Api.Models.SubscriptionPlan", null)
+                        .WithMany("Benefits")
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Playtrough.Api.Models.RefreshToken", b =>
                 {
                     b.HasOne("Playtrough.Api.Models.ApplicationUser", null)
@@ -3251,6 +3357,11 @@ namespace Playtrough.Api.Migrations
                     b.Navigation("Subgenres");
 
                     b.Navigation("Tags");
+                });
+
+            modelBuilder.Entity("Playtrough.Api.Models.SubscriptionPlan", b =>
+                {
+                    b.Navigation("Benefits");
                 });
 #pragma warning restore 612, 618
         }
