@@ -22,6 +22,8 @@ export interface AccountSubscription {
   nextRenewalAt: string | null;
   accessEndsAt: string | null;
   canResumeCheckout?: boolean;
+  canCancel?: boolean;
+  cancellationStatus?: 'pending' | 'confirmed' | 'rejected' | null;
 }
 
 export interface SubscriptionCheckout {
@@ -46,5 +48,12 @@ export class SubscriptionsApi {
 
   mine() {
     return this.http.get<AccountSubscription>(`${environment.apiUrl}/subscriptions/me`);
+  }
+
+  cancel() {
+    return this.http.post<{ status: 'pending' | 'confirmed' }>(
+      `${environment.apiUrl}/subscriptions/me/cancel`,
+      null,
+    );
   }
 }

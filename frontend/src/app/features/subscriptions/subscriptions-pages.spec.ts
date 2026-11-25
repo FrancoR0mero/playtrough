@@ -106,6 +106,56 @@ describe('Pantallas de suscripción', () => {
     expect(view.textContent).toContain('Todavía no hay planes disponibles');
   });
 
+  it('waits for confirmed cancellation and keeps the paid access date', async () => {
+    const fixture = TestBed.createComponent(AccountSubscriptionPage);
+    const view = render(fixture);
+    const url = `${environment.apiUrl}/subscriptions/me`;
+    const active: AccountSubscription = {
+      status: 'active',
+      effectivePlan: 'premium',
+      plan: premium,
+      nextRenewalAt: date,
+      accessEndsAt: date,
+      canCancel: true,
+    };
+    const button = (label: string) =>
+      [...view.querySelectorAll('button')].find((item) => item.textContent?.trim() === label)!;
+    http.expectOne(url).flush(active);
+    await fixture.whenStable();
+    render(fixture);
+    button('Cancelar renovación').click();
+    render(fixture);
+    http.expectNone(`${url}/cancel`);
+    const confirm = button('Confirmar cancelación');
+    confirm.click();
+    confirm.click();
+    render(fixture);
+    http
+      .expectOne({ method: 'POST', url: `${url}/cancel` })
+      .flush({ status: 'pending' }, { status: 202, statusText: 'Accepted' });
+    render(fixture);
+    http.expectOne(url).flush({ ...active, canCancel: false, cancellationStatus: 'pending' });
+    await fixture.whenStable();
+    render(fixture);
+    expect(view.textContent).toContain('Cancelación pendiente de confirmación');
+    expect(view.textContent).toContain('Próxima renovación');
+
+    button('Actualizar estado').click();
+    render(fixture);
+    http.expectOne(url).flush({
+      ...active,
+      status: 'canceled',
+      nextRenewalAt: null,
+      canCancel: false,
+      cancellationStatus: 'confirmed',
+    });
+    await fixture.whenStable();
+    render(fixture);
+    expect(view.textContent).toContain('Renovación cancelada');
+    expect(view.textContent).toContain('Fin del acceso');
+    expect(view.querySelector('time')?.dateTime).toBe(date);
+  });
+
   it.each([
     ['none', 'free', 'Sin suscripción', null, null, null],
     ['pending', 'free', 'Pendiente de confirmación', null, null, null],

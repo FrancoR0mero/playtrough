@@ -77,6 +77,66 @@
               </div>
             }
           }
+          @if (account.status === 'pastDue') {
+            <p class="mt-5 text-sm text-slate-300">
+              Mercado Pago rechazó el último intento de cobro. Revisá tu medio de pago en Mercado
+              Pago.
+            </p>
+          }
+          @if (account.cancellationStatus === 'pending' || account.canCancel) {
+            <section class="mt-6 border-t border-slate-700 pt-5" aria-label="Renovación">
+              @if (account.cancellationStatus === 'pending') {
+                <p role="status" class="text-sm text-slate-300">
+                  Cancelación pendiente de confirmación por Mercado Pago.
+                </p>
+                <button
+                  type="button"
+                  class="ui-button mt-3 min-h-11 border border-slate-600 px-4"
+                  (click)="result.reload()"
+                >
+                  Actualizar estado
+                </button>
+              } @else if (confirmCancellation()) {
+                <p class="text-sm text-slate-300">
+                  ¿Querés cancelar los próximos cobros?
+                  @if (account.effectivePlan === 'premium') {
+                    Conservás Premium hasta el fin del período pagado.
+                  }
+                </p>
+                @if (cancellationError() || account.cancellationStatus === 'rejected') {
+                  <p role="alert" class="mt-2 text-sm text-red-200">
+                    No pudimos confirmar la cancelación. Podés volver a intentarlo.
+                  </p>
+                }
+                <div class="mt-3 flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    class="ui-button min-h-11 border border-red-400/60 px-4 text-red-200"
+                    [disabled]="canceling()"
+                    (click)="cancel()"
+                  >
+                    {{ canceling() ? 'Solicitando cancelación…' : 'Confirmar cancelación' }}
+                  </button>
+                  <button
+                    type="button"
+                    class="ui-button min-h-11 border border-slate-600 px-4"
+                    [disabled]="canceling()"
+                    (click)="confirmCancellation.set(false)"
+                  >
+                    Volver
+                  </button>
+                </div>
+              } @else {
+                <button
+                  type="button"
+                  class="ui-button min-h-11 border border-slate-600 px-4"
+                  (click)="confirmCancellation.set(true)"
+                >
+                  Cancelar renovación
+                </button>
+              }
+            </section>
+          }
         </div>
       }
     </div>
