@@ -148,6 +148,31 @@ describe('Páginas de moderación', () => {
     expect(button(view, 'Ocultar')).toBeUndefined();
   });
 
+  it('shows classifier signals and the review actions for an automatic hide', async () => {
+    const fixture = TestBed.createComponent(ModerationCasePage);
+    const view = render(fixture);
+    http.expectOne(`${root}/${item.case.id}?page=1`).flush({
+      ...item,
+      hasAutomaticHide: true,
+      canRestore: true,
+      analysis: {
+        status: 'completed',
+        model: 'fixture-model',
+        policyVersion: 2,
+        recommendation: 'hide',
+        flagged: true,
+        signals: [{ category: 'harassment', flagged: true, score: 0.8 }],
+      },
+    });
+    await fixture.whenStable();
+    render(fixture);
+    expect(view.querySelector('#case-analysis-title')?.textContent).toContain('Análisis de IA');
+    expect(view.textContent).toContain('Puntaje 0.8');
+    expect(button(view, 'Mantener oculto')).toBeDefined();
+    expect(button(view, 'Restaurar')).toBeDefined();
+    expect(button(view, 'Descartar')).toBeUndefined();
+  });
+
   it('renders links only to cases the administrator can open', async () => {
     const fixture = TestBed.createComponent(ModerationAuditPage);
     const view = render(fixture);
@@ -170,14 +195,12 @@ describe('Páginas de moderación', () => {
       contentVersion: 'v1',
       createdAt: '2026-11-24T15:00:00Z',
     };
-    http
-      .expectOne(url)
-      .flush({
-        items: [row, { ...row, id: '2', caseId: '12', canOpenCase: true }],
-        page: 1,
-        pageSize: 20,
-        hasMore: false,
-      });
+    http.expectOne(url).flush({
+      items: [row, { ...row, id: '2', caseId: '12', canOpenCase: true }],
+      page: 1,
+      pageSize: 20,
+      hasMore: false,
+    });
     await fixture.whenStable();
     render(fixture);
     expect(view.textContent).toContain('Razón interna');

@@ -35,13 +35,22 @@ export interface ModerationCaseDetail {
   } | null;
   evidenceExpired: boolean;
   canRestore: boolean;
+  hasAutomaticHide?: boolean;
+  analysis?: {
+    status: string;
+    policyVersion: number;
+    model: string;
+    recommendation: string | null;
+    flagged: boolean | null;
+    signals: { category: string; flagged: boolean; score: number }[];
+  } | null;
 }
 
 export interface ModerationAuditItem {
   id: string;
   caseId: string;
   canOpenCase: boolean;
-  actorId: number;
+  actorId: number | null;
   actorUsername: string | null;
   action: string;
   reason: string;

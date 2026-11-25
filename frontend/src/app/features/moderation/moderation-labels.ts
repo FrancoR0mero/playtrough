@@ -16,7 +16,17 @@ export const ACTIONS = {
   warn: 'Advertir',
   dismiss: 'Descartar',
   restore: 'Restaurar',
+  confirmHide: 'Mantener oculto',
 };
+export const ANALYSIS_STATES = {
+  pending: 'Pendiente',
+  processing: 'En análisis',
+  retryScheduled: 'Reintento programado',
+  failed: 'Fallido',
+  completed: 'Completado',
+  superseded: 'Versión sustituida',
+};
+export const RECOMMENDATIONS = { allow: 'Permitir', review: 'Revisar', hide: 'Ocultar' };
 export const SOURCES = { human: 'Humano', ai: 'IA' };
 export const VISIBILITY = {
   visible: 'Visible',

@@ -18,8 +18,10 @@
   </header>
 
   <form
-    class="mt-6 grid gap-4 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end"
-    (submit)="$event.preventDefault(); filter(status.value, priority.value, type.value)"
+    class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto] sm:items-end"
+    (submit)="
+      $event.preventDefault(); filter(status.value, priority.value, type.value, source.value)
+    "
   >
     <label class="block text-sm text-slate-200"
       >Estado
@@ -44,6 +46,16 @@
       <select #type class="ui-input mt-2 min-h-11 w-full border border-slate-600">
         <option value="">Todos</option>
         @for (option of types | keyvalue; track option.key) {
+          <option [value]="option.key">{{ option.value }}</option>
+        }
+      </select>
+    </label>
+
+    <label class="block text-sm text-slate-200"
+      >Origen del caso
+      <select #source class="ui-input mt-2 min-h-11 w-full border border-slate-600">
+        <option value="">Todos</option>
+        @for (option of sources | keyvalue; track option.key) {
           <option [value]="option.key">{{ option.value }}</option>
         }
       </select>
@@ -85,7 +97,8 @@
               >
               <span class="text-sm text-slate-400"
                 >{{ label(states, item.status) }} · {{ item.reportCount }}
-                {{ item.reportCount === 1 ? 'reporte' : 'reportes' }}</span
+                {{ item.reportCount === 1 ? 'reporte' : 'reportes' }} ·
+                {{ label(sources, item.source) }}</span
               >
               <time [attr.datetime]="item.createdAt" class="text-sm text-slate-400 sm:text-right">{{
                 item.createdAt | date: 'short'

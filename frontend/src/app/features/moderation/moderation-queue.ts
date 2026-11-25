@@ -4,7 +4,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../auth/services/auth';
 import { ModerationApi } from './moderation-api';
-import { CASE_STATES, CONTENT_TYPES, PRIORITIES, label } from './moderation-labels';
+import { CASE_STATES, CONTENT_TYPES, PRIORITIES, SOURCES, label } from './moderation-labels';
 import { ModerationPager } from './moderation-pager';
 
 @Component({
@@ -19,15 +19,22 @@ export class ModerationQueuePage {
   protected readonly states = CASE_STATES;
   protected readonly types = CONTENT_TYPES;
   protected readonly priorities = PRIORITIES;
+  protected readonly sources = SOURCES;
   protected readonly label = label;
-  protected readonly query = signal({ page: 1, status: '', priority: '', contentType: '' });
+  protected readonly query = signal({
+    page: 1,
+    status: '',
+    priority: '',
+    contentType: '',
+    source: '',
+  });
   protected readonly result = rxResource({
     params: () => this.query(),
     stream: ({ params }) => this.api.list(params),
   });
 
-  protected filter(status: string, priority: string, contentType: string) {
-    this.query.set({ page: 1, status, priority, contentType });
+  protected filter(status: string, priority: string, contentType: string, source: string) {
+    this.query.set({ page: 1, status, priority, contentType, source });
   }
 
   protected page(page: number) {

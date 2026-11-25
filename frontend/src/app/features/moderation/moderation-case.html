@@ -34,9 +34,7 @@
             class="rounded-lg border border-slate-700 bg-slate-900/60 p-5"
             aria-labelledby="evidence-title"
           >
-            <h2 id="evidence-title" class="text-lg font-semibold text-white">
-              Evidencia del reporte
-            </h2>
+            <h2 id="evidence-title" class="text-lg font-semibold text-white">Evidencia del caso</h2>
             @if (item.evidence; as evidence) {
               @if (evidence.username) {
                 <p class="mt-3 text-slate-200">{{ evidence.username }}</p>
@@ -70,6 +68,49 @@
               </p>
             }
           </article>
+
+          @if (item.analysis; as analysis) {
+            <section
+              class="rounded-lg border border-slate-700 bg-slate-900/40 p-5"
+              aria-labelledby="case-analysis-title"
+            >
+              <h2 id="case-analysis-title" class="text-lg font-semibold text-white">
+                Análisis de IA
+              </h2>
+              <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+                <div>
+                  <dt class="text-slate-400">Estado</dt>
+                  <dd>{{ label(analysisStates, analysis.status) }}</dd>
+                </div>
+                <div>
+                  <dt class="text-slate-400">Modelo y política</dt>
+                  <dd class="break-words">{{ analysis.model }} · v{{ analysis.policyVersion }}</dd>
+                </div>
+                @if (analysis.recommendation) {
+                  <div>
+                    <dt class="text-slate-400">Recomendación</dt>
+                    <dd>{{ label(recommendations, analysis.recommendation) }}</dd>
+                  </div>
+                }
+              </dl>
+              @if (analysis.signals.length) {
+                <ul
+                  class="mt-4 divide-y divide-slate-800 text-sm"
+                  aria-label="Señales de clasificación"
+                >
+                  @for (signal of analysis.signals; track signal.category) {
+                    <li class="flex flex-wrap justify-between gap-2 py-2">
+                      <span class="break-all text-slate-200">{{ signal.category }}</span>
+                      <span [class.text-amber-200]="signal.flagged"
+                        >Puntaje {{ signal.score | number: '1.0-3'
+                        }}{{ signal.flagged ? ' · Marcada' : '' }}</span
+                      >
+                    </li>
+                  }
+                </ul>
+              }
+            </section>
+          }
           <section aria-labelledby="reports-title">
             <h2 id="reports-title" class="text-lg font-semibold text-white">
               Reportes ({{ item.case.reportCount }})
@@ -100,10 +141,21 @@
 
         <aside class="self-start rounded-lg border border-slate-700 p-5">
           <h2 class="text-lg font-semibold text-white">Caso #{{ item.case.id }}</h2>
+          @if (item.hasAutomaticHide) {
+            <p
+              class="mt-3 rounded border border-amber-300/30 bg-amber-950/20 p-3 text-sm text-amber-100"
+            >
+              Contenido oculto automáticamente.
+            </p>
+          }
           <dl class="mt-4 space-y-3 text-sm">
             <div>
               <dt class="text-slate-400">Estado</dt>
               <dd>{{ label(states, item.case.status) }}</dd>
+            </div>
+            <div>
+              <dt class="text-slate-400">Origen del caso</dt>
+              <dd>{{ label(sources, item.case.source) }}</dd>
             </div>
             <div>
               <dt class="text-slate-400">Contenido</dt>
@@ -144,14 +196,18 @@
               </button>
             }
             @if (item.case.status === 'inReview' && ownsAssignment(item)) {
-              @for (action of actions; track action) {
+              @for (action of availableActions(item); track action) {
                 <button
                   type="button"
                   class="ui-button min-h-11 border border-slate-600 px-4 disabled:opacity-50"
                   [disabled]="busy() || confirming() || detail.isLoading()"
                   (click)="openConfirmation(item, action)"
                 >
-                  {{ actionLabels[action] }}
+                  {{
+                    item.hasAutomaticHide && action === 'hide'
+                      ? actionLabels.confirmHide
+                      : actionLabels[action]
+                  }}
                 </button>
               }
             }

@@ -10,6 +10,11 @@ const consequences: Record<Decision, string> = {
   restore: 'El contenido volverá a mostrarse según su configuración de privacidad.',
 };
 
+export interface ConfirmDecisionData {
+  action: Decision;
+  confirmExistingHide: boolean;
+}
+
 @Component({
   selector: 'app-confirm-decision',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -17,9 +22,13 @@ const consequences: Record<Decision, string> = {
 })
 export class ConfirmDecision {
   protected readonly dialog = inject<DialogRef<string>>(DialogRef);
-  private readonly action = inject<Decision>(DIALOG_DATA);
-  protected readonly title = ACTIONS[this.action];
-  protected readonly consequence = consequences[this.action];
+  private readonly data = inject<ConfirmDecisionData>(DIALOG_DATA);
+  protected readonly title = this.data.confirmExistingHide
+    ? ACTIONS.confirmHide
+    : ACTIONS[this.data.action];
+  protected readonly consequence = this.data.confirmExistingHide
+    ? 'La versión seguirá oculta y tu confirmación quedará registrada.'
+    : consequences[this.data.action];
   protected readonly reason = signal('');
   protected readonly length = computed(() => Array.from(this.reason().trim()).length);
 

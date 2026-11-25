@@ -1,15 +1,18 @@
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable, finalize, map } from 'rxjs';
 import { AuthService } from '../auth/services/auth';
-import { ConfirmDecision } from './confirm-decision';
+import { ConfirmDecision, ConfirmDecisionData } from './confirm-decision';
 import { Decision, ModerationApi, ModerationCaseDetail } from './moderation-api';
 import {
   ACTIONS,
+  ANALYSIS_STATES,
+  RECOMMENDATIONS,
+  SOURCES,
   CASE_STATES,
   CONTENT_TYPES,
   PRIORITIES,
@@ -20,7 +23,7 @@ import { ModerationPager } from './moderation-pager';
 
 @Component({
   selector: 'app-moderation-case',
-  imports: [DatePipe, RouterLink, ModerationPager],
+  imports: [DatePipe, DecimalPipe, RouterLink, ModerationPager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './moderation-case.html',
 })
@@ -44,7 +47,11 @@ export class ModerationCasePage {
   protected readonly priorities = PRIORITIES;
   protected readonly types = CONTENT_TYPES;
   protected readonly reasons = REPORT_REASONS;
-  protected readonly actions: Decision[] = ['hide', 'warn', 'dismiss'];
+  protected readonly analysisStates = ANALYSIS_STATES;
+  protected readonly recommendations = RECOMMENDATIONS;
+  protected readonly sources = SOURCES;
+  private readonly actions: Decision[] = ['hide', 'warn', 'dismiss'];
+  private readonly automaticHideActions: Decision[] = ['hide'];
   protected readonly actionLabels = ACTIONS;
   protected readonly label = label;
   protected readonly detail = rxResource({
@@ -60,6 +67,10 @@ export class ModerationCasePage {
     return item.case.assignedModeratorId === this.auth.currentUser()?.id;
   }
 
+  protected availableActions(item: ModerationCaseDetail): Decision[] {
+    return item.hasAutomaticHide ? this.automaticHideActions : this.actions;
+  }
+
   protected claim(item: ModerationCaseDetail) {
     if (this.busy() || this.confirming() || this.detail.isLoading()) return;
     this.send(
@@ -72,13 +83,16 @@ export class ModerationCasePage {
     if (this.busy() || this.confirming() || this.detail.isLoading() || !this.ownsAssignment(item))
       return;
     this.confirming.set(true);
-    this.confirmation = this.dialog.open<string, Decision, ConfirmDecision>(ConfirmDecision, {
-      data: action,
-      ariaLabelledBy: 'decision-title',
-      ariaDescribedBy: 'decision-effect',
-      autoFocus: '#decision-reason',
-      width: 'min(30rem, calc(100vw - 2rem))',
-    });
+    this.confirmation = this.dialog.open<string, ConfirmDecisionData, ConfirmDecision>(
+      ConfirmDecision,
+      {
+        data: { action, confirmExistingHide: action === 'hide' && !!item.hasAutomaticHide },
+        ariaLabelledBy: 'decision-title',
+        ariaDescribedBy: 'decision-effect',
+        autoFocus: '#decision-reason',
+        width: 'min(30rem, calc(100vw - 2rem))',
+      },
+    );
     this.confirmation.closed.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((reason) => {
       this.confirmation = undefined;
       this.confirming.set(false);
