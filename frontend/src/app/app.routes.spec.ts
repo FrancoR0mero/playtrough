@@ -99,6 +99,27 @@ describe('Application route access', () => {
     expect(router.parseUrl(router.url).queryParams['returnUrl']).toBe(path);
   });
 
+  it.each([
+    ['moderation', 'Moderator'],
+    ['moderation/cases/:id', 'Moderator'],
+    ['admin/moderation/decisions', 'Admin'],
+  ])('protects %s with both guards and %s as the minimum role', (path, role) => {
+    const route = routes.find((entry) => entry.path === path);
+    expect(route?.canActivate).toEqual([authGuard, roleGuard]);
+    expect(route?.data?.['minRole']).toBe(role);
+  });
+
+  it.each([
+    ['/moderation', 'User'],
+    ['/moderation/cases/15', 'User'],
+    ['/admin/moderation/decisions', 'Moderator'],
+  ])('denies direct navigation to %s for %s', async (path, role) => {
+    storage.save({ ...createSession(), user: { ...createSession().user, role } });
+    await RouterTestingHarness.create(path);
+    expect(TestBed.inject(Router).url).toBe('/access-denied');
+    httpMock.expectNone((request) => request.url.includes('/moderation/'));
+  });
+
   it('protects role administration with both guards and Admin as the minimum role', () => {
     const route = routes.find((route) => route.path === 'admin/roles');
     expect(route?.canActivate).toEqual([authGuard, roleGuard]);

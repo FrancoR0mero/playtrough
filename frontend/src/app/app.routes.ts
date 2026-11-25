@@ -148,6 +148,27 @@ export const routes: Routes = [
     loadComponent: () => import('./features/profile/profile').then((m) => m.ProfileComponent),
   },
   {
+    path: 'moderation',
+    canActivate: [authGuard, roleGuard],
+    data: { minRole: 'Moderator' },
+    loadComponent: () =>
+      import('./features/moderation/moderation-queue').then((m) => m.ModerationQueuePage),
+  },
+  {
+    path: 'moderation/cases/:id',
+    canActivate: [authGuard, roleGuard],
+    data: { minRole: 'Moderator' },
+    loadComponent: () =>
+      import('./features/moderation/moderation-case').then((m) => m.ModerationCasePage),
+  },
+  {
+    path: 'admin/moderation/decisions',
+    canActivate: [authGuard, roleGuard],
+    data: { minRole: 'Admin' },
+    loadComponent: () =>
+      import('./features/moderation/moderation-audit').then((m) => m.ModerationAuditPage),
+  },
+  {
     path: 'admin/roles',
     canActivate: [authGuard, roleGuard],
     data: { minRole: 'Admin' },

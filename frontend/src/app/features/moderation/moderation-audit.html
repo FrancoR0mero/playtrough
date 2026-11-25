@@ -1,0 +1,163 @@
+<section class="page-container py-8" aria-labelledby="audit-title">
+  <a
+    routerLink="/moderation"
+    class="inline-flex min-h-11 items-center rounded text-sm text-indigo-300 underline focus-visible:outline-2 focus-visible:outline-accent"
+    >Volver a moderación</a
+  >
+  <h1 id="audit-title" class="page-heading border-b border-slate-800 pb-5 text-white">
+    Auditoría de moderación
+  </h1>
+  <form
+    class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+    (submit)="
+      $event.preventDefault();
+      filter(action.value, actor.value, caseId.value, from.value, to.value, source.value)
+    "
+  >
+    <label class="text-sm text-slate-200"
+      >Acción
+      <select #action class="ui-input mt-2 min-h-11 w-full border border-slate-600">
+        <option value="">Todas</option>
+        @for (option of actions | keyvalue; track option.key) {
+          <option [value]="option.key">{{ option.value }}</option>
+        }
+      </select>
+    </label>
+    <label class="text-sm text-slate-200"
+      >Cuenta moderadora
+      <input
+        #actor
+        inputmode="numeric"
+        pattern="[1-9][0-9]{0,9}"
+        maxlength="10"
+        placeholder="ID de cuenta"
+        class="ui-input mt-2 min-h-11 w-full border border-slate-600"
+      />
+    </label>
+    <label class="text-sm text-slate-200"
+      >Número de caso
+      <input
+        #caseId
+        inputmode="numeric"
+        pattern="[1-9][0-9]{0,18}"
+        maxlength="19"
+        class="ui-input mt-2 min-h-11 w-full border border-slate-600"
+      />
+    </label>
+    <label class="text-sm text-slate-200"
+      >Desde (UTC)
+      <input #from type="date" class="ui-input mt-2 min-h-11 w-full border border-slate-600" />
+    </label>
+    <label class="text-sm text-slate-200"
+      >Hasta (UTC)
+      <input #to type="date" class="ui-input mt-2 min-h-11 w-full border border-slate-600" />
+    </label>
+    <label class="text-sm text-slate-200"
+      >Origen
+      <select #source class="ui-input mt-2 min-h-11 w-full border border-slate-600">
+        <option value="">Todos</option>
+        @for (option of sources | keyvalue; track option.key) {
+          <option [value]="option.key">{{ option.value }}</option>
+        }
+      </select>
+    </label>
+    @if (invalidRange()) {
+      <p role="alert" class="text-sm text-red-200 sm:col-span-2 lg:col-span-3">
+        La fecha final debe ser igual o posterior a la inicial.
+      </p>
+    }
+    <button
+      type="submit"
+      class="ui-button min-h-11 justify-self-start border border-slate-600 px-4"
+    >
+      Aplicar filtros
+    </button>
+  </form>
+
+  <div class="mt-6" [attr.aria-busy]="result.isLoading()">
+    @if (result.isLoading()) {
+      <p role="status" class="text-slate-300">Cargando decisiones…</p>
+    }
+    @if (result.error()) {
+      <p role="alert" class="text-red-200">No pudimos cargar la auditoría.</p>
+      <button
+        type="button"
+        class="ui-button mt-3 min-h-11 border border-slate-600 px-4"
+        (click)="result.reload()"
+      >
+        Reintentar
+      </button>
+    }
+    @if (result.hasValue() && result.value(); as list) {
+      <ul
+        aria-label="Decisiones de moderación"
+        class="divide-y divide-slate-800 border-y border-slate-800"
+      >
+        @for (item of list.items; track item.id) {
+          <li class="grid gap-4 px-1 py-5 lg:grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)]">
+            <div>
+              <h2 class="font-semibold text-white">
+                {{ label(actions, item.action) }} · {{ label(types, item.contentType) }} #{{
+                  item.contentId
+                }}
+              </h2>
+              <time [attr.datetime]="item.createdAt" class="mt-1 block text-sm text-slate-400"
+                >{{ item.createdAt | date: 'short' : 'UTC' }} UTC</time
+              >
+              @if (item.canOpenCase) {
+                <a
+                  [routerLink]="['/moderation/cases', item.caseId]"
+                  class="inline-flex min-h-11 items-center rounded text-sm text-indigo-300 underline focus-visible:outline-2 focus-visible:outline-accent"
+                  >Abrir caso #{{ item.caseId }}</a
+                >
+              } @else {
+                <p class="mt-2 text-sm text-slate-400">Caso #{{ item.caseId }}</p>
+              }
+            </div>
+            <dl class="grid min-w-0 gap-3 text-sm sm:grid-cols-2">
+              <div>
+                <dt class="text-slate-400">Actor</dt>
+                <dd>{{ item.actorUsername ?? 'Cuenta' }} (#{{ item.actorId }})</dd>
+              </div>
+              <div>
+                <dt class="text-slate-400">Origen</dt>
+                <dd>{{ label(sources, item.source) }}</dd>
+              </div>
+              <div>
+                <dt class="text-slate-400">Estado</dt>
+                <dd>
+                  {{ label(states, item.previousStatus) }} →
+                  {{ label(states, item.resultingStatus) }}
+                </dd>
+              </div>
+              <div>
+                <dt class="text-slate-400">Visibilidad</dt>
+                <dd>
+                  {{ label(visibility, item.previousVisibility) }} →
+                  {{ label(visibility, item.resultingVisibility) }}
+                </dd>
+              </div>
+              <div class="sm:col-span-2">
+                <dt class="text-slate-400">Motivo</dt>
+                <dd class="whitespace-pre-wrap break-words">{{ item.reason }}</dd>
+              </div>
+              <div class="sm:col-span-2">
+                <dt class="text-slate-400">Versión</dt>
+                <dd class="break-all font-mono text-xs">{{ item.contentVersion }}</dd>
+              </div>
+            </dl>
+          </li>
+        } @empty {
+          <li class="py-6 text-slate-400">No hay decisiones con estos filtros.</li>
+        }
+      </ul>
+      <app-moderation-pager
+        name="Páginas de auditoría"
+        [page]="list.page"
+        [more]="list.hasMore"
+        [busy]="result.isLoading()"
+        (changePage)="page($event)"
+      />
+    }
+  </div>
+</section>

@@ -1,0 +1,187 @@
+import { DialogModule } from '@angular/cdk/dialog';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { AuthService } from '../auth/services/auth';
+import { ModerationAuditPage } from './moderation-audit';
+import { ModerationCasePage } from './moderation-case';
+import { ModerationCaseDetail } from './moderation-api';
+import { ModerationQueuePage } from './moderation-queue';
+
+const root = `${environment.apiUrl}/moderation/cases`;
+const item: ModerationCaseDetail = {
+  case: {
+    id: '9007199254740993',
+    contentType: 'review',
+    contentId: '2',
+    contentVersion: 'v1',
+    status: 'inReview',
+    priority: 'high',
+    source: 'human',
+    createdAt: '2026-11-24T15:00:00Z',
+    assignedModeratorId: 9,
+    concurrencyToken: 'revision-one',
+    reportCount: 1,
+  },
+  contentOwnerId: 5,
+  evidence: {
+    text: '<strong>Evidencia privada</strong>',
+    rating: 2,
+    username: null,
+    avatarReference: null,
+  },
+  reports: { items: [], page: 1, pageSize: 20, hasMore: false },
+  evidenceExpired: false,
+  canRestore: false,
+};
+
+describe('Páginas de moderación', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    const params = convertToParamMap({ id: item.case.id });
+    TestBed.configureTestingModule({
+      imports: [DialogModule],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: AuthService, useValue: { currentUser: () => ({ id: 9 }), hasRole: () => true } },
+        {
+          provide: ActivatedRoute,
+          useValue: { paramMap: of(params), snapshot: { paramMap: params } },
+        },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  function render<T>(fixture: ComponentFixture<T>): HTMLElement {
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function button(view: ParentNode, text: string) {
+    return Array.from(view.querySelectorAll('button')).find(
+      (el) => el.textContent?.trim() === text,
+    )!;
+  }
+
+  it('loads filters, allows retry, and shows an empty queue', async () => {
+    const fixture = TestBed.createComponent(ModerationQueuePage);
+    const view = render(fixture);
+    http.expectOne(`${root}?page=1`).flush({ items: [], page: 1, pageSize: 20, hasMore: false });
+    await fixture.whenStable();
+    render(fixture);
+    expect(view.textContent).toContain('No hay casos con estos filtros');
+    view.querySelectorAll('select')[1].value = 'high';
+    view.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    render(fixture);
+    http.expectOne(`${root}?page=1&priority=high`).flush({}, { status: 500, statusText: 'Error' });
+    await fixture.whenStable();
+    render(fixture);
+    expect(view.querySelector('[role="alert"]')?.textContent).toContain('No pudimos cargar');
+    button(view, 'Reintentar').click();
+    render(fixture);
+    http
+      .expectOne(`${root}?page=1&priority=high`)
+      .flush({ items: [item.case], page: 1, pageSize: 20, hasMore: false });
+    await fixture.whenStable();
+    render(fixture);
+    expect(view.textContent).toContain(item.case.id);
+  });
+
+  it('focuses the reason, dismisses with Escape and reloads the current case after conflict', async () => {
+    const fixture = TestBed.createComponent(ModerationCasePage);
+    const view = render(fixture);
+    http.expectOne(`${root}/${item.case.id}?page=1`).flush(item);
+    await fixture.whenStable();
+    render(fixture);
+    expect(view.textContent).toContain('<strong>Evidencia privada</strong>');
+    expect(view.querySelector('article strong')).toBeNull();
+
+    button(view, 'Ocultar').click();
+    render(fixture);
+    await fixture.whenStable();
+    let dialog = document.querySelector<HTMLElement>('app-confirm-decision')!;
+    expect(dialog).not.toBeNull();
+    expect(document.activeElement).toBe(dialog.querySelector('textarea'));
+    expect(button(dialog, 'Confirmar decisión').disabled).toBe(true);
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true });
+    dialog.querySelector('textarea')!.dispatchEvent(escape);
+    render(fixture);
+    expect(document.querySelector('app-confirm-decision')).toBeNull();
+    http.expectNone((request) => request.method === 'POST');
+
+    button(view, 'Ocultar').click();
+    render(fixture);
+    dialog = document.querySelector<HTMLElement>('app-confirm-decision')!;
+    const reason = dialog.querySelector('textarea')!;
+    reason.value = 'Motivo de prueba';
+    reason.dispatchEvent(new Event('input', { bubbles: true }));
+    render(fixture);
+    button(dialog, 'Confirmar decisión').click();
+    render(fixture);
+    expect(button(view, 'Ocultar').disabled).toBe(true);
+    const decision = http.expectOne({ method: 'POST', url: `${root}/${item.case.id}/resolve` });
+    expect(decision.request.body).toEqual({
+      action: 'hide',
+      reason: 'Motivo de prueba',
+      concurrencyToken: 'revision-one',
+    });
+    decision.flush({ code: 'moderation_case_conflict' }, { status: 409, statusText: 'Conflict' });
+    render(fixture);
+    http.expectOne(`${root}/${item.case.id}?page=1`).flush({
+      ...item,
+      case: { ...item.case, status: 'resolved', assignedModeratorId: 10 },
+    });
+    await fixture.whenStable();
+    render(fixture);
+    expect(view.querySelector('[role="alert"]')?.textContent).toContain('El caso cambió');
+    expect(button(view, 'Ocultar')).toBeUndefined();
+  });
+
+  it('renders links only to cases the administrator can open', async () => {
+    const fixture = TestBed.createComponent(ModerationAuditPage);
+    const view = render(fixture);
+    const url = `${environment.apiUrl}/admin/moderation/decisions?page=1`;
+    const row = {
+      id: '1',
+      caseId: '11',
+      canOpenCase: false,
+      action: 'warn',
+      contentType: 'review',
+      contentId: '2',
+      reason: 'Razón interna',
+      actorId: 3,
+      actorUsername: 'mod',
+      source: 'human',
+      previousStatus: 'inReview',
+      resultingStatus: 'resolved',
+      previousVisibility: 'visible',
+      resultingVisibility: 'visible',
+      contentVersion: 'v1',
+      createdAt: '2026-11-24T15:00:00Z',
+    };
+    http
+      .expectOne(url)
+      .flush({
+        items: [row, { ...row, id: '2', caseId: '12', canOpenCase: true }],
+        page: 1,
+        pageSize: 20,
+        hasMore: false,
+      });
+    await fixture.whenStable();
+    render(fixture);
+    expect(view.textContent).toContain('Razón interna');
+    expect(view.querySelector('a[href="/moderation/cases/11"]')).toBeNull();
+    expect(view.querySelector('a[href="/moderation/cases/12"]')).not.toBeNull();
+  });
+});

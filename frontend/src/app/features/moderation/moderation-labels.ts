@@ -1,0 +1,35 @@
+export const CONTENT_TYPES = {
+  review: 'Reseña',
+  comment: 'Comentario',
+  message: 'Mensaje',
+  profile: 'Perfil',
+};
+export const CASE_STATES = {
+  open: 'Abierto',
+  inReview: 'En revisión',
+  resolved: 'Resuelto',
+  dismissed: 'Descartado',
+};
+export const PRIORITIES = { normal: 'Normal', high: 'Alta' };
+export const ACTIONS = {
+  hide: 'Ocultar',
+  warn: 'Advertir',
+  dismiss: 'Descartar',
+  restore: 'Restaurar',
+};
+export const SOURCES = { human: 'Humano', ai: 'IA' };
+export const VISIBILITY = {
+  visible: 'Visible',
+  hiddenByModeration: 'Oculto por moderación',
+  unavailable: 'No disponible',
+};
+export const REPORT_REASONS = {
+  harassment: 'Acoso o insultos',
+  hate: 'Discriminación u odio',
+  spam: 'Spam',
+  other: 'Otro',
+};
+
+export function label(values: Record<string, string>, key: string) {
+  return values[key] ?? key;
+}

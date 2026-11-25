@@ -1,0 +1,34 @@
+<form class="dialog-card p-5 sm:p-7" (submit)="$event.preventDefault(); confirm()">
+  <h2 id="decision-title" class="text-xl font-semibold text-white">{{ title }}</h2>
+  <p id="decision-effect" class="mt-2 text-sm text-slate-300">{{ consequence }}</p>
+  <label for="decision-reason" class="mt-5 block text-sm font-medium text-white"
+    >Motivo de la decisión</label
+  >
+  <textarea
+    id="decision-reason"
+    #input
+    rows="4"
+    maxlength="1000"
+    required
+    aria-describedby="decision-length"
+    class="ui-input mt-2 w-full rounded border border-slate-600 p-3 text-white"
+    (input)="reason.set(input.value)"
+  ></textarea>
+  <p id="decision-length" class="mt-1 text-sm text-slate-400">{{ length() }} / 500 caracteres</p>
+  <div class="mt-5 flex flex-wrap justify-end gap-3">
+    <button
+      type="button"
+      class="ui-button min-h-11 border border-slate-600 px-4"
+      (click)="dialog.close()"
+    >
+      Cancelar
+    </button>
+    <button
+      type="submit"
+      class="ui-button min-h-11 bg-accent px-4 text-white disabled:opacity-50"
+      [disabled]="!length() || length() > 500"
+    >
+      Confirmar decisión
+    </button>
+  </div>
+</form>

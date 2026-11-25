@@ -1,0 +1,173 @@
+<section class="page-container py-8" aria-labelledby="case-title">
+  <a
+    routerLink="/moderation"
+    class="inline-flex min-h-11 items-center rounded text-sm text-indigo-300 underline focus-visible:outline-2 focus-visible:outline-accent"
+    >Volver a la cola</a
+  >
+  <h1 id="case-title" class="page-heading mb-5 text-white">Detalle del caso</h1>
+  @if (notice(); as message) {
+    <p
+      [attr.role]="message.error ? 'alert' : 'status'"
+      class="my-4 rounded border border-slate-700 bg-slate-900 p-4 text-slate-100"
+    >
+      {{ message.text }}
+    </p>
+  }
+  <div [attr.aria-busy]="detail.isLoading() || busy()">
+    @if (detail.isLoading()) {
+      <p role="status" class="text-slate-300">Cargando caso…</p>
+    }
+    @if (detail.error(); as error) {
+      <p role="alert" class="text-red-200">{{ loadError(error) }}</p>
+      <button
+        type="button"
+        class="ui-button mt-3 min-h-11 border border-slate-600 px-4"
+        (click)="detail.reload()"
+      >
+        Reintentar
+      </button>
+    }
+    @if (detail.hasValue() && detail.value(); as item) {
+      <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,22rem)]">
+        <div class="min-w-0 space-y-6">
+          <article
+            class="rounded-lg border border-slate-700 bg-slate-900/60 p-5"
+            aria-labelledby="evidence-title"
+          >
+            <h2 id="evidence-title" class="text-lg font-semibold text-white">
+              Evidencia del reporte
+            </h2>
+            @if (item.evidence; as evidence) {
+              @if (evidence.username) {
+                <p class="mt-3 text-slate-200">{{ evidence.username }}</p>
+              }
+              @if (evidence.rating !== null) {
+                <p class="mt-3 text-slate-200">Puntuación {{ evidence.rating }} / 5</p>
+              }
+              @if (evidence.text; as text) {
+                <p class="mt-3 whitespace-pre-wrap break-words text-slate-100">{{ text }}</p>
+              }
+              @if (evidence.avatarReference) {
+                <p class="mt-3 text-sm text-slate-400">
+                  El reporte incluye una referencia al avatar.
+                </p>
+              }
+              @if (
+                !evidence.username &&
+                evidence.rating === null &&
+                !evidence.text &&
+                !evidence.avatarReference
+              ) {
+                <p class="mt-3 text-slate-400">La evidencia no contiene texto ni archivos.</p>
+              }
+            } @else {
+              <p class="mt-3 text-slate-400">
+                {{
+                  item.evidenceExpired
+                    ? 'Venció el plazo de conservación de la evidencia.'
+                    : 'La evidencia no está disponible.'
+                }}
+              </p>
+            }
+          </article>
+          <section aria-labelledby="reports-title">
+            <h2 id="reports-title" class="text-lg font-semibold text-white">
+              Reportes ({{ item.case.reportCount }})
+            </h2>
+            <ul class="mt-3 divide-y divide-slate-800 border-y border-slate-800">
+              @for (report of item.reports.items; track report.id) {
+                <li class="grid gap-1 py-3 sm:grid-cols-[1fr_auto]">
+                  <span class="text-slate-100"
+                    >{{ label(reasons, report.reason) }} · Cuenta #{{ report.reporterId }}</span
+                  >
+                  <time [attr.datetime]="report.createdAt" class="text-sm text-slate-400">{{
+                    report.createdAt | date: 'short'
+                  }}</time>
+                </li>
+              } @empty {
+                <li class="py-3 text-slate-400">No hay reportes en esta página.</li>
+              }
+            </ul>
+            <app-moderation-pager
+              name="Páginas de reportes"
+              [page]="item.reports.page"
+              [more]="item.reports.hasMore"
+              [busy]="detail.isLoading() || busy() || confirming()"
+              (changePage)="page.set($event)"
+            />
+          </section>
+        </div>
+
+        <aside class="self-start rounded-lg border border-slate-700 p-5">
+          <h2 class="text-lg font-semibold text-white">Caso #{{ item.case.id }}</h2>
+          <dl class="mt-4 space-y-3 text-sm">
+            <div>
+              <dt class="text-slate-400">Estado</dt>
+              <dd>{{ label(states, item.case.status) }}</dd>
+            </div>
+            <div>
+              <dt class="text-slate-400">Contenido</dt>
+              <dd>{{ label(types, item.case.contentType) }} #{{ item.case.contentId }}</dd>
+            </div>
+            <div>
+              <dt class="text-slate-400">Prioridad</dt>
+              <dd>{{ label(priorities, item.case.priority) }}</dd>
+            </div>
+            <div>
+              <dt class="text-slate-400">Cuenta autora</dt>
+              <dd>#{{ item.contentOwnerId }}</dd>
+            </div>
+            <div>
+              <dt class="text-slate-400">Versión</dt>
+              <dd class="break-all font-mono text-xs">{{ item.case.contentVersion }}</dd>
+            </div>
+            @if (item.case.assignedModeratorId !== null) {
+              <div>
+                <dt class="text-slate-400">Asignación</dt>
+                <dd>
+                  {{
+                    ownsAssignment(item) ? 'Tu cuenta' : 'Cuenta #' + item.case.assignedModeratorId
+                  }}
+                </dd>
+              </div>
+            }
+          </dl>
+          <div class="mt-5 flex flex-wrap gap-2">
+            @if (item.case.status === 'open') {
+              <button
+                type="button"
+                class="ui-button min-h-11 bg-accent px-4 text-white disabled:opacity-50"
+                [disabled]="busy() || detail.isLoading()"
+                (click)="claim(item)"
+              >
+                Reclamar caso
+              </button>
+            }
+            @if (item.case.status === 'inReview' && ownsAssignment(item)) {
+              @for (action of actions; track action) {
+                <button
+                  type="button"
+                  class="ui-button min-h-11 border border-slate-600 px-4 disabled:opacity-50"
+                  [disabled]="busy() || confirming() || detail.isLoading()"
+                  (click)="openConfirmation(item, action)"
+                >
+                  {{ actionLabels[action] }}
+                </button>
+              }
+            }
+            @if (item.canRestore) {
+              <button
+                type="button"
+                class="ui-button min-h-11 border border-slate-600 px-4 disabled:opacity-50"
+                [disabled]="busy() || confirming() || detail.isLoading()"
+                (click)="openConfirmation(item, 'restore')"
+              >
+                Restaurar
+              </button>
+            }
+          </div>
+        </aside>
+      </div>
+    }
+  </div>
+</section>

@@ -1,0 +1,29 @@
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Decision } from './moderation-api';
+import { ACTIONS } from './moderation-labels';
+
+const consequences: Record<Decision, string> = {
+  hide: 'Se ocultará la versión reportada y se avisará al autor.',
+  warn: 'Se enviará una advertencia al autor.',
+  dismiss: 'Se cerrará el caso y se avisará a quienes lo reportaron.',
+  restore: 'El contenido volverá a mostrarse según su configuración de privacidad.',
+};
+
+@Component({
+  selector: 'app-confirm-decision',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './confirm-decision.html',
+})
+export class ConfirmDecision {
+  protected readonly dialog = inject<DialogRef<string>>(DialogRef);
+  private readonly action = inject<Decision>(DIALOG_DATA);
+  protected readonly title = ACTIONS[this.action];
+  protected readonly consequence = consequences[this.action];
+  protected readonly reason = signal('');
+  protected readonly length = computed(() => Array.from(this.reason().trim()).length);
+
+  protected confirm() {
+    if (this.length() >= 1 && this.length() <= 500) this.dialog.close(this.reason().trim());
+  }
+}

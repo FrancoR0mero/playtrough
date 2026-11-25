@@ -1,0 +1,100 @@
+<section class="page-container py-8" aria-labelledby="moderation-title">
+  <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
+    <h1 id="moderation-title" class="page-heading text-white">Cola de moderación</h1>
+    @if (auth.hasRole('Admin')) {
+      <a
+        routerLink="/admin/moderation/decisions"
+        class="ui-button inline-flex min-h-11 items-center border border-slate-600 px-4"
+        >Ver auditoría</a
+      >
+    }
+  </header>
+
+  <form
+    class="mt-6 grid gap-4 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end"
+    (submit)="$event.preventDefault(); filter(status.value, priority.value, type.value)"
+  >
+    <label class="block text-sm text-slate-200"
+      >Estado
+      <select #status class="ui-input mt-2 min-h-11 w-full border border-slate-600">
+        <option value="">Pendientes</option>
+        @for (option of states | keyvalue; track option.key) {
+          <option [value]="option.key">{{ option.value }}</option>
+        }
+      </select>
+    </label>
+    <label class="block text-sm text-slate-200"
+      >Prioridad
+      <select #priority class="ui-input mt-2 min-h-11 w-full border border-slate-600">
+        <option value="">Todas</option>
+        @for (option of priorities | keyvalue; track option.key) {
+          <option [value]="option.key">{{ option.value }}</option>
+        }
+      </select>
+    </label>
+    <label class="block text-sm text-slate-200"
+      >Tipo de contenido
+      <select #type class="ui-input mt-2 min-h-11 w-full border border-slate-600">
+        <option value="">Todos</option>
+        @for (option of types | keyvalue; track option.key) {
+          <option [value]="option.key">{{ option.value }}</option>
+        }
+      </select>
+    </label>
+    <button type="submit" class="ui-button min-h-11 border border-slate-600 px-4">
+      Aplicar filtros
+    </button>
+  </form>
+
+  <div class="mt-6" [attr.aria-busy]="result.isLoading()">
+    @if (result.isLoading()) {
+      <p role="status" class="text-slate-300">Cargando casos…</p>
+    }
+    @if (result.error()) {
+      <p role="alert" class="text-red-200">No pudimos cargar los casos.</p>
+      <button
+        type="button"
+        class="ui-button mt-3 min-h-11 border border-slate-600 px-4"
+        (click)="result.reload()"
+      >
+        Reintentar
+      </button>
+    }
+    @if (result.hasValue() && result.value(); as list) {
+      <ul class="divide-y divide-slate-800 border-y border-slate-800">
+        @for (item of list.items; track item.id) {
+          <li>
+            <a
+              [routerLink]="['/moderation/cases', item.id]"
+              class="grid gap-1 rounded px-3 py-4 hover:bg-slate-900 focus-visible:outline-2 focus-visible:outline-accent sm:grid-cols-[1fr_auto]"
+            >
+              <span class="font-medium text-white"
+                >{{ label(types, item.contentType) }} · Caso #{{ item.id }}</span
+              >
+              <span
+                [class.text-amber-200]="item.priority === 'high'"
+                class="text-sm text-slate-300 sm:text-right"
+                >Prioridad {{ label(priorities, item.priority).toLowerCase() }}</span
+              >
+              <span class="text-sm text-slate-400"
+                >{{ label(states, item.status) }} · {{ item.reportCount }} {{ item.reportCount === 1 ? 'reporte' : 'reportes' }}</span
+              >
+              <time [attr.datetime]="item.createdAt" class="text-sm text-slate-400 sm:text-right">{{
+                item.createdAt | date: 'short'
+              }}</time>
+            </a>
+          </li>
+        } @empty {
+          <li class="py-6 text-slate-400">No hay casos con estos filtros.</li>
+        }
+      </ul>
+      <app-moderation-pager
+        name="Páginas de casos"
+        [page]="list.page"
+        [more]="list.hasMore"
+        [busy]="result.isLoading()"
+        (changePage)="page($event)"
+      />
+    }
+  </div>
+</section>
