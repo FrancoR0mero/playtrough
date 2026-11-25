@@ -11,8 +11,7 @@ public sealed class SubscriptionCatalog(AppDbContext db, IOptions<SubscriptionCh
 {
     public async Task<IReadOnlyList<SubscriptionPlanDto>> ListAsync(CancellationToken ct)
     {
-        var plans = await db.SubscriptionPlans.AsNoTracking()
-            .Where(plan => plan.IsActive && !db.SubscriptionPlans.Any(newer => newer.Code == plan.Code && newer.Version > plan.Version))
+        var plans = await CurrentPlans(db)
             .OrderBy(plan => plan.Code)
             .Include(plan => plan.Benefits)
             .ToArrayAsync(ct);
@@ -24,10 +23,16 @@ public sealed class SubscriptionCatalog(AppDbContext db, IOptions<SubscriptionCh
         }).ToArray();
     }
 
+    internal static IQueryable<SubscriptionPlan> CurrentPlans(AppDbContext db)
+        => db.SubscriptionPlans.AsNoTracking().Where(plan => plan.IsActive
+            && !db.SubscriptionPlans.Any(newer => newer.Code == plan.Code && newer.Version > plan.Version));
+
     internal static SubscriptionPlanDto Describe(SubscriptionPlan plan)
         => new(plan.Code.ToString().ToLowerInvariant(), plan.Version,
-            plan.Price, plan.Currency, plan.Interval?.ToString().ToLowerInvariant(),
-            // The catalog stores quotas ahead of their rollout. Expose availability explicitly for clients.
-            plan.Benefits.OrderBy(benefit => benefit.Key, StringComparer.Ordinal)
-                .Select(benefit => new PlanBenefitDto(benefit.Key, benefit.Value, IsAvailable: false)).ToArray());
+            plan.Price, plan.Currency, plan.Interval?.ToString().ToLowerInvariant(), DescribeBenefits(plan));
+
+    internal static IReadOnlyList<PlanBenefitDto> DescribeBenefits(SubscriptionPlan plan)
+        // The catalog stores quotas ahead of their rollout. Expose availability explicitly for clients.
+        => plan.Benefits.OrderBy(benefit => benefit.Key, StringComparer.Ordinal)
+            .Select(benefit => new PlanBenefitDto(benefit.Key, benefit.Value, IsAvailable: false)).ToArray();
 }

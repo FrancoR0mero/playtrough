@@ -41,8 +41,13 @@ public sealed class AccountSubscriptionsTests
         Assert.Equal(8500m, owns.Plan!.Price);
         Assert.Equal(2, owns.Plan.Version);
 
-        var empty = await other.GetFromJsonAsync<AccountSubscriptionDto>($"{Route}?userId={ownerId}");
-        Assert.Equal(new AccountSubscriptionDto("none", "free", null, null, null), empty);
+        var empty = (await other.GetFromJsonAsync<AccountSubscriptionDto>($"{Route}?userId={ownerId}"))!;
+        Assert.Equal("none", empty.Status);
+        Assert.Equal("free", empty.EffectivePlan);
+        Assert.Null(empty.Plan);
+        Assert.Null(empty.AccessEndsAt);
+        Assert.Null(empty.NextRenewalAt);
+        Assert.Equal(new PlanBenefitDto("recommendationsPerDay", 3, false), Assert.Single(empty.Benefits));
     }
 
     [Theory]
@@ -80,6 +85,56 @@ public sealed class AccountSubscriptionsTests
         Assert.Equal(expectedPlan, response.EffectivePlan);
         Assert.Equal(endDays is { } end ? now.AddDays(end) : (DateTime?)null, response.AccessEndsAt);
         Assert.Equal(renews ? now.AddDays(3) : (DateTime?)null, response.NextRenewalAt);
+        var benefit = Assert.Single(response.Benefits);
+        Assert.Equal(expectedPlan == "premium" ? 15 : 3, benefit.Value);
+        Assert.False(benefit.IsAvailable);
+    }
+
+    [Fact]
+    public async Task EffectiveBenefitsFollowARefundAndExpirationWithTheSameSession()
+    {
+        var clock = new CatalogPersistenceClock { UtcNow = DateTimeOffset.UtcNow };
+        using var context = new GamesApiTestContext(clock: clock);
+        using var owner = await context.AuthenticatedClientAsync();
+        await using var scope = context.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var now = clock.UtcNow.UtcDateTime;
+        var subscription = new UserSubscription
+        {
+            UserId = await OwnerId(db), Status = UserSubscriptionStatus.Canceled,
+            CurrentPeriodStart = now.AddDays(-2), PaidThrough = now.AddMinutes(1),
+            Plan = new SubscriptionPlan
+            {
+                Code = SubscriptionPlanCode.Premium, Version = 2, Price = 8500m, Currency = "ARS",
+                Interval = SubscriptionInterval.Month, IsActive = false,
+                Benefits = { new PlanBenefit { Key = "recommendationsPerDay", Value = 17 } },
+            },
+        };
+        db.UserSubscriptions.Add(subscription);
+        await db.SaveChangesAsync();
+
+        await Expect("premium", 17);
+        subscription.PaidThrough = null;
+        subscription.CurrentPeriodStart = null;
+        await db.SaveChangesAsync();
+        await Expect("free", 3);
+
+        subscription.Status = UserSubscriptionStatus.PastDue;
+        subscription.PaidThrough = now;
+        subscription.CurrentPeriodStart = now.AddDays(-2);
+        subscription.GraceUntil = now.AddMinutes(1);
+        await db.SaveChangesAsync();
+        await Expect("premium", 17);
+        clock.UtcNow = clock.UtcNow.AddMinutes(1);
+        await Expect("free", 3);
+
+        async Task Expect(string plan, int limit)
+        {
+            var account = (await owner.GetFromJsonAsync<AccountSubscriptionDto>(Route))!;
+            Assert.Equal(plan, account.EffectivePlan);
+            Assert.Equal(new PlanBenefitDto("recommendationsPerDay", limit, false), Assert.Single(account.Benefits));
+            Assert.Equal(2, account.Plan!.Version);
+        }
     }
 
     private static Task<int> OwnerId(AppDbContext db)

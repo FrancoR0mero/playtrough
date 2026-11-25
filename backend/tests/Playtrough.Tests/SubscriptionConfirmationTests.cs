@@ -131,6 +131,13 @@ public sealed class SubscriptionConfirmationTests
             item => item.Destination == "/subscription");
         Assert.Empty((await other.GetFromJsonAsync<NotificationPageDto>("/api/notifications"))!.Items);
 
+        var history = (await author.GetFromJsonAsync<PaymentHistoryPageDto>("/api/payments/me?status=approved&limit=1"))!;
+        Assert.Equal("301", Assert.Single(history.Items).Reference);
+        var cursor = Uri.EscapeDataString(history.NextCursor!);
+        var next = (await author.GetFromJsonAsync<PaymentHistoryPageDto>($"/api/payments/me?status=approved&cursor={cursor}"))!;
+        Assert.Equal("300", Assert.Single(next.Items).Reference);
+        Assert.Empty((await other.GetFromJsonAsync<PaymentHistoryPageDto>("/api/payments/me"))!.Items);
+
         async Task Deliver(int id, string topic, string resource)
         {
             using var response = await Send(provider, clock.UtcNow, id, topic, resource);

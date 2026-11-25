@@ -61,6 +61,26 @@ Una tarea periódica revisa las suscripciones habilitadas aunque falte el webhoo
 1. Con la integración de prueba habilitada y un período pagado, abrí **Mi suscripción**, elegí **Cancelar renovación** y confirmá. Si la operación demora, usá **Actualizar estado**. Cuando se confirme, verificá que figure **Renovación cancelada** y que **Fin del acceso** conserve la fecha pagada.
 2. Con un cobro rechazado en el entorno de prueba, revisá el aviso de pago y el plan efectivo. Si existía un período pagado, verificá el corte al vencer el período o la gracia configurada. Podés reproducir el corte, el reintento y las devoluciones con los casos de `SubscriptionConfirmationTests`, que fijan el reloj y simulan las respuestas del proveedor.
 
+## Historial de pagos
+
+`GET /api/payments/me` usa el titular del JWT y devuelve los pagos registrados de todas sus suscripciones. Cada fila muestra el inicio del período en UTC, el estado actual, el importe decimal original, la moneda, el proveedor y la referencia del pago. La API devuelve únicamente esos campos por operación.
+
+Los filtros opcionales son `status` (`approved`, `rejected`, `refunded` o `charged_back`), `from` y `to` (fechas UTC inclusivas del inicio del período). El límite predeterminado es 10 y admite de 1 a 50. El orden es del período más reciente al más antiguo, con desempate por ID descendente. Cuando hay otra página, reenviá `nextCursor` como `cursor` con los mismos filtros. El cursor está vinculado a la cuenta y los filtros.
+
+En **Mi suscripción**, abrí **Historial de pagos** para cargar la primera página. Podés filtrar por estado y elegir **Cargar más pagos**. Un pago reembolsado conserva en el historial el importe original en su moneda.
+
+## Beneficios vigentes
+
+`GET /api/subscriptions/me` incluye `benefits` del plan efectivo en el nivel principal. `plan` sigue mostrando las condiciones de la suscripción asociada. `EntitlementService` lee la suscripción en cada consulta, aplica el inicio del período, el fin pagado y la gracia, y usa la versión vigente de Free si el acceso expiró. Una cancelación confirmada conserva el acceso hasta el fin pagado. Un cambio en los pagos se refleja con la misma sesión.
+
+Los límites reservados para recomendaciones aparecen con `isAvailable: false` hasta que esa función esté habilitada. Los futuros endpoints de recomendaciones y estadísticas avanzadas deberán resolver el beneficio en el servidor en cada solicitud. Angular vuelve a consultar el estado al regresar a la pestaña y muestra los beneficios disponibles que devuelve el servidor.
+
+### Prueba de historial y beneficios
+
+1. Iniciá el backend y Angular según la guía de abajo. Entrá a `/subscription` con una cuenta que tenga cobros registrados, abrí **Historial de pagos** y probá el selector de estado.
+2. Con el JWT de esa cuenta, consultá `GET /api/payments/me?limit=1`. Si hay más filas, enviá el cursor de la respuesta en otra consulta. Repetí la consulta con el JWT de otra cuenta y comprobá que cada cuenta reciba solo sus propios cobros.
+3. Consultá `GET /api/subscriptions/me` antes y después del corte de un período de prueba usando el mismo JWT. Verificá `effectivePlan` y `benefits`. Los casos de `AccountSubscriptionsTests` prueban el vencimiento al instante exacto, la cancelación dentro del período pagado y el efecto de una reversión sobre el plan efectivo.
+
 ## Verificación local
 
 Con MySQL de desarrollo disponible, ejecutá desde la raíz:

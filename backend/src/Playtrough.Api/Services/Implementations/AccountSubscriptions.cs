@@ -8,24 +8,22 @@ using Playtrough.Api.Subscriptions;
 
 namespace Playtrough.Api.Services.Implementations;
 
-public sealed class AccountSubscriptions(AppDbContext db, TimeProvider clock, IOptions<SubscriptionCheckoutOptions> options)
+public sealed class AccountSubscriptions(AppDbContext db, EntitlementService entitlements, IOptions<SubscriptionCheckoutOptions> options)
 {
     internal async Task<AccountSubscriptionDto> MineAsync(int userId, CancellationToken ct)
     {
-        var item = await db.UserSubscriptions.AsNoTracking().Where(item => item.UserId == userId)
-            .OrderByDescending(item => item.Id).Include(item => item.Plan).ThenInclude(plan => plan.Benefits)
-            .FirstOrDefaultAsync(ct);
-        if (item is null) return new("none", "free", null, null, null);
+        var access = await entitlements.ResolveAsync(userId, ct);
+        var item = access.Subscription;
+        if (item is null) return new("none", access.PlanCode, null, null, null, access.Benefits);
 
-        var now = clock.GetUtcNow().UtcDateTime;
-        var accessEndsAt = item.AccessEndsAt();
+        var now = access.Now;
+        var accessEndsAt = access.AccessEndsAt;
         var status = item.Status switch
         {
             UserSubscriptionStatus.Active when item.PaidThrough is null => UserSubscriptionStatus.Pending,
             _ when accessEndsAt is { } end && end <= now => UserSubscriptionStatus.Expired,
             _ => item.Status,
         };
-        var hasAccess = status is not UserSubscriptionStatus.Expired && accessEndsAt is { } until && until > now;
         var plan = SubscriptionCatalog.Describe(item.Plan);
 
         var renewal = status == UserSubscriptionStatus.Active && item.NextRenewalAt > now ? item.NextRenewalAt : null;
@@ -38,7 +36,7 @@ public sealed class AccountSubscriptions(AppDbContext db, TimeProvider clock, IO
             && item.CancellationStatus is not (SubscriptionCancellationStatus.Pending or SubscriptionCancellationStatus.Confirmed);
         var cancellationStatus = item.CancellationStatus is { } cancellation
             ? JsonNamingPolicy.CamelCase.ConvertName(cancellation.ToString()) : null;
-        return new(JsonNamingPolicy.CamelCase.ConvertName(status.ToString()), hasAccess ? plan.Code : "free",
-            plan, renewal, accessEndsAt, canResume, canCancel, cancellationStatus);
+        return new(JsonNamingPolicy.CamelCase.ConvertName(status.ToString()), access.PlanCode,
+            plan, renewal, accessEndsAt, access.Benefits, canResume, canCancel, cancellationStatus);
     }
 }
