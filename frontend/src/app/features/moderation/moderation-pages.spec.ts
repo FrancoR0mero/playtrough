@@ -9,6 +9,7 @@ import { AuthService } from '../auth/services/auth';
 import { AccountModerationPage } from './account-moderation';
 import { ModerationAuditPage } from './moderation-audit';
 import { ModerationCasePage } from './moderation-case';
+import { ModerationPolicyPage } from './moderation-policy';
 import { ModerationCaseDetail } from './moderation-api';
 import { ModerationQueuePage } from './moderation-queue';
 
@@ -97,6 +98,49 @@ describe('Páginas de moderación', () => {
     await fixture.whenStable();
     render(fixture);
     expect(view.textContent).toContain(item.case.id);
+  });
+
+  it('validates policy thresholds and requires reloading after a conflicting publication', () => {
+    const fixture = TestBed.createComponent(ModerationPolicyPage);
+    const view = render(fixture);
+    const url = `${environment.apiUrl}/admin/moderation/policy`;
+    const data = {
+      deploymentEnabled: true,
+      current: {
+        id: 1,
+        createdAt: null,
+        analysisEnabled: true,
+        flaggedForReview: true,
+        automaticHideEnabled: false,
+        thresholds: [{ category: 'harassment', reviewAt: 0.4, hideAt: 0.8 }],
+      },
+    };
+    http.expectOne(url).flush(data);
+    render(fixture);
+    const review = view.querySelector<HTMLInputElement>('[formControlName="reviewAt"]')!;
+    review.value = '0.9';
+    review.dispatchEvent(new Event('input', { bubbles: true }));
+    button(view, 'Publicar nueva versión').click();
+    render(fixture);
+    expect(view.querySelector('[role="alert"]')?.textContent).toContain('mayor o igual');
+    http.expectNone((request) => request.method === 'PUT');
+    review.value = '0.6';
+    review.dispatchEvent(new Event('input', { bubbles: true }));
+    button(view, 'Publicar nueva versión').click();
+    const save = http.expectOne({ method: 'PUT', url });
+    expect(save.request.body.expectedVersionId).toBe(1);
+    expect(save.request.body.thresholds[0].reviewAt).toBe(0.6);
+    save.flush({}, { status: 409, statusText: 'Conflict' });
+    render(fixture);
+    expect(view.querySelector('fieldset')?.disabled).toBe(true);
+    button(view, 'Cargar versión vigente').click();
+    http
+      .expectOne({ method: 'GET', url })
+      .flush({ ...data, current: { ...data.current, id: 2, analysisEnabled: false } });
+    render(fixture);
+    expect(view.textContent).toContain('v2');
+    expect(view.textContent).toContain('En pausa');
+    expect(view.querySelector('fieldset')?.disabled).toBe(false);
   });
 
   it('focuses the reason, dismisses with Escape and reloads the current case after conflict', async () => {

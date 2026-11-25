@@ -1,0 +1,190 @@
+<section class="page-container py-8" aria-labelledby="policy-title">
+  <header class="max-w-4xl border-b border-slate-800 pb-5">
+    <a
+      routerLink="/moderation"
+      class="inline-flex min-h-11 items-center text-sm text-indigo-300 underline"
+      >Volver a la cola</a
+    >
+    <h1 id="policy-title" class="page-heading text-white">Política de moderación por IA</h1>
+  </header>
+  <div class="mt-5 max-w-4xl" [attr.aria-busy]="busy()">
+    @if (notice(); as message) {
+      <p
+        [attr.role]="message.error ? 'alert' : 'status'"
+        class="mb-4 rounded border border-slate-700 p-3"
+        [class.text-red-200]="message.error"
+      >
+        {{ message.text }}
+      </p>
+    }
+    @if (!settings()) {
+      @if (busy()) {
+        <p role="status">Cargando política…</p>
+      } @else {
+        <button
+          type="button"
+          class="ui-button min-h-11 border border-slate-600 px-4"
+          (click)="load()"
+        >
+          Reintentar
+        </button>
+      }
+    }
+    @if (settings(); as data) {
+      <dl class="mb-6 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+        <div>
+          <dt class="text-slate-400">Versión vigente</dt>
+          <dd class="font-semibold text-white">v{{ data.current.id }}</dd>
+        </div>
+        <div>
+          <dt class="text-slate-400">Análisis de texto</dt>
+          <dd class="font-semibold text-white">
+            {{
+              !data.deploymentEnabled
+                ? 'Sin habilitar en el servidor'
+                : data.current.analysisEnabled
+                  ? 'Activo'
+                  : 'En pausa'
+            }}
+          </dd>
+        </div>
+        @if (data.current.createdAt; as date) {
+          <div>
+            <dt class="text-slate-400">Publicada</dt>
+            <dd>
+              <time [attr.datetime]="date">{{ date | date: 'dd/MM/yyyy HH:mm' }}</time> · Cuenta #{{
+                data.current.createdById
+              }}
+            </dd>
+          </div>
+        }
+      </dl>
+      @if (!data.deploymentEnabled) {
+        <p class="mb-5 border-l-2 border-amber-300/50 pl-3 text-sm text-amber-100">
+          Podés guardar la política. El servidor debe habilitar el análisis para que empiece a
+          procesar contenido.
+        </p>
+      }
+      @if (conflict()) {
+        <button
+          type="button"
+          class="ui-button mb-5 min-h-11 border border-slate-600 px-4"
+          [disabled]="busy()"
+          (click)="load()"
+        >
+          Cargar versión vigente
+        </button>
+      }
+      <form [formGroup]="form" (ngSubmit)="save()">
+        <fieldset [disabled]="busy() || conflict()" class="space-y-6">
+          <section
+            aria-labelledby="policy-behavior"
+            class="rounded-lg border border-slate-700 bg-slate-900/40 p-4 sm:p-5"
+          >
+            <h2 id="policy-behavior" class="text-lg font-semibold text-white">Comportamiento</h2>
+            <label class="mt-3 flex min-h-11 items-center gap-3">
+              <input
+                type="checkbox"
+                class="size-4 shrink-0 accent-accent"
+                formControlName="analysisEnabled"
+              />
+              Analizar reseñas y comentarios nuevos o editados
+            </label>
+            <p class="ml-7 text-sm text-slate-400">
+              Al pausar, los trabajos pendientes conservan su versión de política.
+            </p>
+            <label class="flex min-h-11 items-center gap-3">
+              <input
+                type="checkbox"
+                class="size-4 shrink-0 accent-accent"
+                formControlName="flaggedForReview"
+              />
+              Enviar a revisión los resultados marcados por el clasificador
+            </label>
+            <label class="flex min-h-11 items-center gap-3">
+              <input
+                type="checkbox"
+                class="size-4 shrink-0 accent-accent"
+                formControlName="automaticHideEnabled"
+              />
+              Permitir la ocultación automática al alcanzar su umbral
+            </label>
+          </section>
+          <section aria-labelledby="policy-thresholds">
+            <h2 id="policy-thresholds" class="text-lg font-semibold text-white">
+              Umbrales por categoría
+            </h2>
+            <p class="mt-1 text-sm text-slate-300">
+              Usá puntajes de 0 a 1. Si dejás un umbral vacío, esa regla no se aplica a la
+              categoría.
+            </p>
+            <div formArrayName="thresholds" class="mt-4 divide-y divide-slate-800">
+              @for (row of thresholds.controls; track row; let i = $index) {
+                <div
+                  [formGroupName]="i"
+                  class="grid gap-3 py-3 md:grid-cols-[minmax(9rem,1fr)_8rem_8rem_auto] md:items-end"
+                >
+                  <label class="block text-sm"
+                    >Categoría
+                    <input
+                      formControlName="category"
+                      maxlength="64"
+                      placeholder="harassment"
+                      class="ui-input mt-1 min-h-11 w-full border border-slate-600 px-3"
+                    />
+                  </label>
+                  <label class="block text-sm"
+                    >Revisión
+                    <input
+                      formControlName="reviewAt"
+                      type="number"
+                      min="0"
+                      max="1"
+                      step="any"
+                      class="ui-input mt-1 min-h-11 w-full border border-slate-600 px-3"
+                    />
+                  </label>
+                  <label class="block text-sm"
+                    >Ocultamiento
+                    <input
+                      formControlName="hideAt"
+                      type="number"
+                      min="0"
+                      max="1"
+                      step="any"
+                      class="ui-input mt-1 min-h-11 w-full border border-slate-600 px-3"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    class="ui-button min-h-11 justify-self-start border border-slate-600 px-3"
+                    [attr.aria-label]="'Quitar regla ' + (i + 1)"
+                    (click)="thresholds.removeAt(i)"
+                  >
+                    Quitar
+                  </button>
+                </div>
+              }
+            </div>
+            <button
+              type="button"
+              class="ui-button mt-2 min-h-11 border border-slate-600 px-4"
+              [disabled]="thresholds.length >= 32"
+              (click)="addRule()"
+            >
+              Agregar categoría
+            </button>
+          </section>
+          <div class="border-t border-slate-800 pt-5">
+            <button
+              type="submit"
+              class="ui-button min-h-11 bg-accent px-4 text-white disabled:opacity-50"
+            >
+              Publicar nueva versión
+            </button>
+          </div>
+        </fieldset>
+      </form>
+    }
+  </div>
+</section>

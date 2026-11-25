@@ -181,6 +181,13 @@ export const routes: Routes = [
       import('./features/moderation/moderation-case').then((m) => m.ModerationCasePage),
   },
   {
+    path: 'admin/moderation/policy',
+    canActivate: [authGuard, roleGuard],
+    data: { minRole: 'Admin' },
+    loadComponent: () =>
+      import('./features/moderation/moderation-policy').then((m) => m.ModerationPolicyPage),
+  },
+  {
     path: 'admin/moderation/decisions',
     canActivate: [authGuard, roleGuard],
     data: { minRole: 'Admin' },

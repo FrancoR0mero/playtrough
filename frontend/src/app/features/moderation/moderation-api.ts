@@ -9,6 +9,29 @@ export interface ModerationPage<T> {
   hasMore: boolean;
 }
 
+export interface ModerationThreshold {
+  category: string;
+  reviewAt: number | null;
+  hideAt: number | null;
+}
+
+export interface ModerationPolicyParameters {
+  analysisEnabled: boolean;
+  flaggedForReview: boolean;
+  automaticHideEnabled: boolean;
+  thresholds: ModerationThreshold[];
+}
+
+export interface ModerationPolicySettings {
+  deploymentEnabled: boolean;
+  current: ModerationPolicyParameters & {
+    id: number;
+    previousVersionId: number | null;
+    createdById: number | null;
+    createdAt: string | null;
+  };
+}
+
 export interface ModerationCase {
   id: string;
   contentType: string;
@@ -90,6 +113,18 @@ export type Decision = 'hide' | 'warn' | 'dismiss' | 'restore';
 @Injectable({ providedIn: 'root' })
 export class ModerationApi {
   private readonly http = inject(HttpClient);
+  private readonly policy = `${environment.apiUrl}/admin/moderation/policy`;
+
+  policySettings() {
+    return this.http.get<ModerationPolicySettings>(this.policy);
+  }
+
+  publishPolicy(expectedVersionId: number, parameters: ModerationPolicyParameters) {
+    return this.http.put<ModerationPolicySettings>(this.policy, {
+      expectedVersionId,
+      ...parameters,
+    });
+  }
   private readonly cases = `${environment.apiUrl}/moderation/cases`;
   private readonly account = `${environment.apiUrl}/users/me/moderation`;
 
