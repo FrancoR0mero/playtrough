@@ -156,6 +156,105 @@ describe('Pantallas de suscripción', () => {
     expect(view.querySelector('time')?.dateTime).toBe(date);
   });
 
+  it('loads private payments on request, appends pages and resets the cursor when filtering', async () => {
+    const fixture = TestBed.createComponent(AccountSubscriptionPage);
+    const view = render(fixture);
+    const url = `${environment.apiUrl}/payments/me`;
+    http.expectOne(`${environment.apiUrl}/subscriptions/me`).flush({
+      status: 'none',
+      effectivePlan: 'free',
+      plan: null,
+      nextRenewalAt: null,
+      accessEndsAt: null,
+      benefits: [],
+    });
+    await fixture.whenStable();
+    render(fixture);
+    http.expectNone(url);
+    const panel = view.querySelector('details')!;
+    panel.open = true;
+    panel.dispatchEvent(new Event('toggle'));
+    render(fixture);
+    const refunded = {
+      periodStart: date,
+      amount: 12.34,
+      currency: 'USD',
+      status: 'refunded',
+      provider: 'mercadopago',
+      reference: 'first',
+    };
+    http.expectOne(url).flush({ items: [refunded], nextCursor: 'after-first' });
+    await fixture.whenStable();
+    render(fixture);
+    expect(panel.textContent).toContain('12,34 USD');
+    expect(panel.textContent).toContain('Reembolsado');
+    expect(panel.textContent).toContain('first');
+
+    panel.querySelector('button')!.click();
+    render(fixture);
+    http
+      .expectOne(`${url}?cursor=after-first`)
+      .flush({
+        items: [
+          { ...refunded, amount: 8500, currency: 'ARS', status: 'approved', reference: 'second' },
+        ],
+        nextCursor: null,
+      });
+    await fixture.whenStable();
+    render(fixture);
+    expect(panel.querySelectorAll('li')).toHaveLength(2);
+    expect(panel.textContent).toContain('8.500,00 ARS');
+
+    const filter = panel.querySelector('select')!;
+    filter.value = 'charged_back';
+    filter.dispatchEvent(new Event('change'));
+    render(fixture);
+    http
+      .expectOne(`${url}?status=charged_back`)
+      .flush(null, { status: 500, statusText: 'Server error' });
+    await fixture.whenStable();
+    render(fixture);
+    expect(panel.querySelectorAll('li')).toHaveLength(0);
+    expect(panel.querySelector('[role="alert"]')?.textContent).toContain('No pudimos cargar');
+    panel.querySelector('button')!.click();
+    render(fixture);
+    http.expectOne(`${url}?status=charged_back`).flush({ items: [], nextCursor: null });
+    await fixture.whenStable();
+    render(fixture);
+    expect(panel.textContent).toContain('No hay pagos con este estado.');
+  });
+
+  it('refreshes effective capabilities from the server when the account regains focus', async () => {
+    const fixture = TestBed.createComponent(AccountSubscriptionPage);
+    const view = render(fixture);
+    const url = `${environment.apiUrl}/subscriptions/me`;
+    const account: AccountSubscription = {
+      status: 'canceled',
+      effectivePlan: 'premium',
+      plan: premium,
+      nextRenewalAt: null,
+      accessEndsAt: date,
+      benefits: [{ key: 'recommendationsPerDay', value: 15, isAvailable: true }],
+    };
+    http.expectOne(url).flush(account);
+    await fixture.whenStable();
+    render(fixture);
+    expect(view.textContent).toContain('15 recomendaciones diarias');
+
+    window.dispatchEvent(new Event('focus'));
+    render(fixture);
+    http.expectOne(url).flush({
+      ...account,
+      status: 'expired',
+      effectivePlan: 'free',
+      benefits: [{ key: 'recommendationsPerDay', value: 3, isAvailable: false }],
+    });
+    await fixture.whenStable();
+    render(fixture);
+    expect(view.textContent).toContain('Free');
+    expect(view.textContent).not.toContain('recomendaciones diarias');
+  });
+
   it.each([
     ['none', 'free', 'Sin suscripción', null, null, null],
     ['pending', 'free', 'Pendiente de confirmación', null, null, null],

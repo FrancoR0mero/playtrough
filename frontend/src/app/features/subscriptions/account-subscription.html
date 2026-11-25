@@ -63,6 +63,13 @@
               </div>
             }
           </dl>
+          @for (benefit of account.benefits ?? []; track benefit.key) {
+            @if (benefit.isAvailable && benefit.key === 'recommendationsPerDay') {
+              <p class="mt-5 text-sm text-slate-300">
+                {{ benefit.value }} recomendaciones diarias de juegos
+              </p>
+            }
+          }
           @if (account.status === 'pending') {
             <p class="mt-5 text-sm text-slate-300">
               Tu plan se actualiza cuando se confirma el pago.
@@ -140,5 +147,6 @@
         </div>
       }
     </div>
+    <app-payment-history />
   </div>
 </section>

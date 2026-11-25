@@ -4,13 +4,15 @@ import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { CheckoutAction } from './checkout-action';
+import { PaymentHistory } from './payment-history';
 import { PLAN_NAMES, SUBSCRIPTION_STATUS, formatPlanAmount } from './subscription-display';
 import { SubscriptionsApi } from './subscriptions-api';
 
 @Component({
   selector: 'app-account-subscription',
-  imports: [DatePipe, RouterLink, CheckoutAction],
+  imports: [DatePipe, RouterLink, CheckoutAction, PaymentHistory],
   templateUrl: './account-subscription.html',
+  host: { '(window:focus)': 'result.reload()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AccountSubscriptionPage {

@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../../environments/environment';
 
@@ -11,8 +11,14 @@ export interface SubscriptionPlan {
   price: number | null;
   currency: string;
   interval: 'month' | null;
-  benefits: { key: string; value: number; isAvailable: boolean }[];
+  benefits: PlanBenefit[];
   canStartCheckout?: boolean;
+}
+
+export interface PlanBenefit {
+  key: string;
+  value: number;
+  isAvailable: boolean;
 }
 
 export interface AccountSubscription {
@@ -24,6 +30,23 @@ export interface AccountSubscription {
   canResumeCheckout?: boolean;
   canCancel?: boolean;
   cancellationStatus?: 'pending' | 'confirmed' | 'rejected' | null;
+  benefits?: PlanBenefit[];
+}
+
+export type PaymentStatus = 'approved' | 'rejected' | 'refunded' | 'charged_back';
+
+export interface PaymentHistoryItem {
+  periodStart: string;
+  status: PaymentStatus;
+  amount: number;
+  currency: string;
+  provider: string;
+  reference: string;
+}
+
+export interface PaymentHistoryPage {
+  items: PaymentHistoryItem[];
+  nextCursor: string | null;
 }
 
 export interface SubscriptionCheckout {
@@ -48,6 +71,13 @@ export class SubscriptionsApi {
 
   mine() {
     return this.http.get<AccountSubscription>(`${environment.apiUrl}/subscriptions/me`);
+  }
+
+  payments(status: PaymentStatus | '', cursor: string | null) {
+    let params = new HttpParams();
+    if (status) params = params.set('status', status);
+    if (cursor) params = params.set('cursor', cursor);
+    return this.http.get<PaymentHistoryPage>(`${environment.apiUrl}/payments/me`, { params });
   }
 
   cancel() {
