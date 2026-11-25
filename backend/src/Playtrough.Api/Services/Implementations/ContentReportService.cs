@@ -77,6 +77,10 @@ public sealed class ContentReportService(AppDbContext db, TimelineEntryAccess ti
                         && (item.Status == ModerationCaseStatus.Open || item.Status == ModerationCaseStatus.InReview)
                         ? ModerationPriority.High : item.Priority), ct);
 
+            if (newCase is null && await db.ModerationCases.AnyAsync(item => item.Id == report.CaseId
+                    && item.EvidenceExpiresAt <= clock.GetUtcNow().UtcDateTime, ct))
+                report.Evidence = null;
+
             db.ContentReports.Add(report);
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);

@@ -34,6 +34,7 @@ public sealed class ContentReportTests
         Assert.Equal(4, reports.Count);
         Assert.All(reports, row => Assert.Equal(User(reporter), row.ReporterId));
         var saved = Assert.Single(reports, row => row.ContentType == ReportContentType.Review);
+        Assert.NotNull(saved.Evidence);
         Assert.DoesNotContain(review.Text!, saved.Evidence);
         var protector = scope.ServiceProvider.GetRequiredService<IDataProtectionProvider>()
             .CreateProtector(ContentReportService.EvidencePurpose);

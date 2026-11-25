@@ -25,17 +25,20 @@ public sealed class ModerationResolution(AppDbContext db, ContentModerationVisib
             var before = restore ? ModerationCaseStatus.Resolved : ModerationCaseStatus.InReview;
             var after = action == ModerationAction.Dismiss ? ModerationCaseStatus.Dismissed : ModerationCaseStatus.Resolved;
             var nextToken = Guid.NewGuid();
+            var now = clock.GetUtcNow().UtcDateTime;
+            var expiry = now.AddDays(ModerationEvidenceRetention.Days);
 
             // Reserve the decision before reading the case or touching the target.
             var updated = await cases.Where(item => item.AssignedModeratorId == actor && item.Status == before
                     && item.ConcurrencyToken == expectedToken)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Status, after)
-                    .SetProperty(item => item.ConcurrencyToken, nextToken), token);
+                    .SetProperty(item => item.ConcurrencyToken, nextToken)
+                    .SetProperty(item => item.EvidenceExpiresAt, item => item.EvidenceExpiresAt ?? expiry), token);
             if (updated != 1)
                 return (null, await cases.AnyAsync(token) ? "moderation_case_conflict" : null);
 
             var item = await cases.SingleAsync(token);
-            if (restore && !await CanRestoreAsync(caseId, token))
+            if (restore && !await CanRestoreAsync(db, caseId, token))
                 return (null, "moderation_case_conflict");
 
             bool? hidden = action switch { ModerationAction.Hide => true, ModerationAction.Restore => false, _ => null };
@@ -48,7 +51,6 @@ public sealed class ModerationResolution(AppDbContext db, ContentModerationVisib
             if (restore && change.Result != ModerationVisibilityResult.Changed)
                 return (null, "moderation_case_conflict");
 
-            var now = clock.GetUtcNow().UtcDateTime;
             var decision = new ModerationDecision
             {
                 CaseId = caseId, ActorId = actor, Action = action, Reason = reason, ContentVersion = item.ContentVersion,
@@ -72,7 +74,7 @@ public sealed class ModerationResolution(AppDbContext db, ContentModerationVisib
         }, ct);
     }
 
-    private async Task<bool> CanRestoreAsync(long id, CancellationToken ct)
+    internal static async Task<bool> CanRestoreAsync(AppDbContext db, long id, CancellationToken ct)
     {
         var decisions = db.ModerationDecisions.Where(item => item.CaseId == id);
         return await decisions.AnyAsync(item => item.Action == ModerationAction.Hide &&

@@ -29,7 +29,7 @@ public sealed record ModerationEvidence(string? Text, decimal? Rating, string? U
     DateTime? CreatedAt, DateTime? EditedAt);
 
 public sealed record ModerationCaseDetail(ModerationCaseSummary Case, int ContentOwnerId,
-    ModerationPage<ModerationReportSummary> Reports, ModerationEvidence? Evidence);
+    ModerationPage<ModerationReportSummary> Reports, ModerationEvidence? Evidence, bool EvidenceExpired, bool CanRestore);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ClaimModerationCaseRequest(Guid ConcurrencyToken);

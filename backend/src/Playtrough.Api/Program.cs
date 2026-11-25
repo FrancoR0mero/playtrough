@@ -453,6 +453,10 @@ builder.Services.AddScoped<NotificationPreferences>();
 builder.Services.AddScoped<ContentReportService>();
 builder.Services.AddScoped<ModerationQueue>();
 builder.Services.AddScoped<ModerationResolution>();
+builder.Services.AddScoped<ModerationAudit>();
+builder.Services.AddScoped<ModerationEvidenceRetention>();
+if (!builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddHostedService<ModerationEvidenceWorker>();
 builder.Services.AddScoped<ContentModerationVisibility>();
 builder.Services.AddScoped<SocialNotifications>();
 builder.Services.AddScoped<IOutboxHandler, SocialNotificationHandler<FriendRequestSent>>();

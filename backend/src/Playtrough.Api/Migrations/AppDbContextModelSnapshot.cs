@@ -339,7 +339,6 @@ namespace Playtrough.Api.Migrations
                         .HasColumnType("datetime(6)");
 
                     b.Property<string>("Evidence")
-                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<string>("Reason")
@@ -1857,6 +1856,9 @@ namespace Playtrough.Api.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("EvidenceExpiresAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<int>("Priority")
                         .HasColumnType("int");
 
@@ -1873,6 +1875,8 @@ namespace Playtrough.Api.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AssignedModeratorId");
+
+                    b.HasIndex("EvidenceExpiresAt");
 
                     b.HasIndex("ContentType", "ContentId", "ContentVersion")
                         .IsUnique()

@@ -19,6 +19,7 @@ using Playtrough.Api.Dtos.Reviews;
 using Playtrough.Api.Dtos.Timeline;
 using Playtrough.Api.Events;
 using Playtrough.Api.Models;
+using Playtrough.Api.Services.Implementations;
 using Xunit;
 
 namespace Playtrough.Tests;
@@ -65,6 +66,11 @@ public sealed class ModerationResolutionTests
         using var moderator = await MySqlAccountAsync(factory, "case_moderator", "Moderator");
         using var admin = await MySqlAccountAsync(factory, "case_admin", "Admin");
         await VerifyConcurrentReviewAsync(schema, author, reporter, moderator, admin);
+        await schema.ModerationCases.ExecuteUpdateAsync(setters =>
+            setters.SetProperty(item => item.EvidenceExpiresAt, DateTime.UtcNow.AddMinutes(-1)));
+        await new ModerationEvidenceRetention(schema, TimeProvider.System).ClearExpiredAsync(default);
+        Assert.Null(await schema.ContentReports.Select(item => item.Evidence).SingleAsync());
+        Assert.Equal(2, await schema.ModerationDecisions.CountAsync());
     }
 
     private static async Task VerifyConcurrentReviewAsync(AppDbContext db, HttpClient author, HttpClient reporter, HttpClient moderator, HttpClient admin)

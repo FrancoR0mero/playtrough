@@ -2,7 +2,7 @@ namespace Playtrough.Api.Models;
 
 public enum ModerationCaseStatus { Open, InReview, Resolved, Dismissed }
 public enum ModerationPriority { Normal, High }
-public enum ModerationCaseSource { Human }
+public enum ModerationCaseSource { Human, Ai }
 
 public sealed class ModerationCase
 {
@@ -15,6 +15,7 @@ public sealed class ModerationCase
     public ModerationPriority Priority { get; set; }
     public ModerationCaseSource Source { get; init; }
     public DateTime CreatedAt { get; init; }
+    public DateTime? EvidenceExpiresAt { get; set; }
     public int? AssignedModeratorId { get; set; }
     public Guid ConcurrencyToken { get; set; } = Guid.NewGuid();
     public ICollection<ContentReport> Reports { get; } = [];

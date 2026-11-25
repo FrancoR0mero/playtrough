@@ -9,7 +9,7 @@ using Playtrough.Api.Models;
 
 namespace Playtrough.Api.Services.Implementations;
 
-public sealed class ModerationQueue(AppDbContext db, IDataProtectionProvider protection, ILogger<ModerationQueue> logger)
+public sealed class ModerationQueue(AppDbContext db, IDataProtectionProvider protection, ILogger<ModerationQueue> logger, TimeProvider clock)
 {
     internal async Task<ModerationPage<ModerationCaseSummary>> ListAsync(int moderator, ModerationCaseListRequest request, CancellationToken ct)
     {
@@ -33,11 +33,15 @@ public sealed class ModerationQueue(AppDbContext db, IDataProtectionProvider pro
         var rows = await reports.OrderBy(item => item.Id).Skip(request.Offset).Take(request.PageSize + 1)
             .Select(item => new ReportRow(item.Id, item.ReporterId, item.Reason, item.CreatedAt)).ToListAsync(ct);
         // All reports of one version share a snapshot. Decrypt one stored copy only for an authorized detail request.
-        var protectedEvidence = await reports.OrderBy(item => item.Id).Select(item => item.Evidence).FirstOrDefaultAsync(ct);
+        var expired = row.Case.EvidenceExpiresAt is { } expiry && expiry <= clock.GetUtcNow().UtcDateTime;
+        var protectedEvidence = expired ? null : await reports.Where(item => item.Evidence != null)
+            .OrderBy(item => item.Id).Select(item => item.Evidence).FirstOrDefaultAsync(ct);
         var evidence = protectedEvidence is null ? null : ReadEvidence(id, protectedEvidence);
+        var canRestore = row.Case.Status == ModerationCaseStatus.Resolved && row.Case.AssignedModeratorId == moderator
+            && await ModerationResolution.CanRestoreAsync(db, id, ct);
         return new(Summary(row), row.Case.ContentOwnerId, Page(rows, request, item =>
             new ModerationReportSummary(TextId(item.Id), item.ReporterId, item.Reason.ToString().ToLowerInvariant(), item.CreatedAt)),
-            evidence);
+            evidence, expired, canRestore);
     }
 
     internal async Task<(ModerationCaseClaim? Claim, bool Exists)> ClaimAsync(int moderator, long id, Guid expectedToken, CancellationToken ct)
