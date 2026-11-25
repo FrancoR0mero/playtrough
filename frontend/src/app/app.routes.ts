@@ -148,6 +148,19 @@ export const routes: Routes = [
     loadComponent: () => import('./features/profile/profile').then((m) => m.ProfileComponent),
   },
   {
+    path: 'account/sanctions',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/moderation/account-sanctions').then((m) => m.AccountSanctionsPage),
+  },
+  {
+    path: 'admin/moderation/sanctions',
+    canActivate: [authGuard, roleGuard],
+    data: { minRole: 'Admin' },
+    loadComponent: () =>
+      import('./features/moderation/manage-sanctions').then((m) => m.ManageSanctionsPage),
+  },
+  {
     path: 'moderation',
     canActivate: [authGuard, roleGuard],
     data: { minRole: 'Moderator' },

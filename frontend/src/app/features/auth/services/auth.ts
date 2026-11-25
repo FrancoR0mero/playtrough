@@ -340,6 +340,15 @@ export class AuthService {
     if (error.status === 401) return new LoginError({}, 'Credenciales incorrectas');
     const problemDetails = error.error as ProblemDetails | null;
     const code = problemDetails?.code ?? problemDetails?.extensions?.code;
+    if (error.status === 403 && code === 'account_suspended') {
+      const { reason, endsAt } = error.error as { reason?: unknown; endsAt?: unknown };
+      const end = typeof endsAt === 'string' ? new Date(endsAt) : null;
+      const date = end && Number.isFinite(end.getTime())
+        ? ' Hasta el ' + new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeStyle: 'short' }).format(end) + '.'
+        : '';
+      return new LoginError({}, 'Tu cuenta está suspendida temporalmente.' + date +
+        (typeof reason === 'string' ? ' Motivo: ' + reason : ''), code);
+    }
     if (error.status === 403 && code === 'email_not_confirmed')
       return new LoginError({}, 'Tenés que confirmar tu email antes de entrar', code);
     if (error.status === 423)

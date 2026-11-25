@@ -1,0 +1,178 @@
+<section class="page-container py-8" aria-labelledby="sanctions-title">
+  <a routerLink="/moderation" class="inline-flex min-h-11 items-center text-indigo-300 underline"
+    >Volver a moderación</a
+  >
+  <h1 id="sanctions-title" class="page-heading border-b border-slate-800 pb-5 text-white">
+    Sanciones de usuarios
+  </h1>
+
+  <form
+    class="mt-6 max-w-3xl rounded-lg border border-slate-700 bg-slate-900/50 p-5"
+    (submit)="$event.preventDefault(); issue(username.value, reason.value, hours.value)"
+  >
+    <h2 class="text-lg font-semibold text-white">Aplicar sanción</h2>
+    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+      <label class="block text-sm"
+        >Nombre de usuario
+        <input
+          #username
+          required
+          maxlength="64"
+          class="ui-input mt-2 min-h-11 w-full border border-slate-600"
+        />
+      </label>
+      <label class="block text-sm"
+        >Tipo
+        <select
+          #type
+          class="ui-input mt-2 min-h-11 w-full border border-slate-600"
+          (change)="kind.set(type.value)"
+        >
+          <option value="warning">Advertencia</option>
+          <option value="suspension">Suspensión temporal</option>
+        </select>
+      </label>
+      <label class="text-sm" [class.hidden]="kind() !== 'suspension'"
+        >Duración en horas (máximo 720)
+        <input
+          #hours
+          type="number"
+          min="1"
+          max="720"
+          [required]="kind() === 'suspension'"
+          [disabled]="kind() !== 'suspension'"
+          class="ui-input mt-2 min-h-11 w-full border border-slate-600"
+        />
+      </label>
+      <label class="block text-sm sm:col-span-2"
+        >Motivo visible para la cuenta
+        <textarea
+          #reason
+          required
+          maxlength="1000"
+          rows="3"
+          class="ui-input mt-2 w-full border border-slate-600 p-3"
+        ></textarea>
+      </label>
+    </div>
+    <button
+      type="submit"
+      [disabled]="busy()"
+      class="ui-button mt-4 min-h-11 bg-accent px-4 text-white disabled:opacity-50"
+    >
+      Aplicar sanción
+    </button>
+  </form>
+
+  @if (message(); as notice) {
+    <p [attr.role]="notice.error ? 'alert' : 'status'" class="mt-5 text-slate-100">
+      {{ notice.text }}
+    </p>
+  }
+
+  <h2 class="mt-8 text-lg font-semibold text-white">Historial</h2>
+  <form
+    class="mt-3 flex flex-wrap items-end gap-3"
+    (submit)="$event.preventDefault(); filters.set({ page: 1, username: filter.value.trim() })"
+  >
+    <label class="text-sm"
+      >Nombre de usuario
+      <input #filter maxlength="64" class="ui-input mt-2 block min-h-11 border border-slate-600" />
+    </label>
+    <button type="submit" class="ui-button min-h-11 border border-slate-600 px-4">
+      Filtrar historial
+    </button>
+  </form>
+  <div class="mt-4" [attr.aria-busy]="result.isLoading() || busy()">
+    @if (result.isLoading()) {
+      <p role="status">Cargando sanciones…</p>
+    }
+    @if (result.error()) {
+      <p role="alert" class="text-red-200">No pudimos cargar el historial.</p>
+      <button
+        type="button"
+        class="ui-button mt-2 min-h-11 border border-slate-600 px-4"
+        (click)="result.reload()"
+      >
+        Reintentar
+      </button>
+    }
+    @if (result.hasValue() && result.value(); as data) {
+      <ul class="divide-y divide-slate-800 border-y border-slate-800">
+        @for (row of data.items; track row.sanction.id) {
+          <li class="py-4">
+            <h3 class="font-semibold text-white">
+              {{ row.username ?? 'Cuenta #' + row.userId }} · {{ types[row.sanction.kind] }} ·
+              {{ states[row.sanction.status] }}
+            </h3>
+            <p class="mt-1 text-sm text-slate-400">
+              Emitida {{ row.sanction.startsAt | date: 'dd/MM/yyyy HH:mm' }} · Responsable #{{
+                row.actorId
+              }}
+            </p>
+            @if (row.sanction.endsAt; as end) {
+              <p class="mt-1 text-sm">Vencimiento {{ end | date: 'dd/MM/yyyy HH:mm' }}</p>
+            }
+            <p class="my-2 whitespace-pre-wrap break-words">{{ row.sanction.reason }}</p>
+            @if (row.reviewReason) {
+              <p class="whitespace-pre-wrap break-words text-slate-400">
+                Revisión: {{ row.reviewReason }} · Cuenta #{{ row.reviewedById }}
+              </p>
+            }
+            @if (!row.sanction.reviewedAt && reviewing() !== row.sanction.id) {
+              <button
+                type="button"
+                [disabled]="busy()"
+                class="ui-button min-h-11 border border-slate-600 px-4"
+                (click)="reviewing.set(row.sanction.id)"
+              >
+                {{ row.sanction.status === 'active' ? 'Revisar y levantar' : 'Revisar' }}
+              </button>
+            }
+            @if (reviewing() === row.sanction.id) {
+              <form
+                class="max-w-xl"
+                (submit)="$event.preventDefault(); review(row, reviewReason.value)"
+              >
+                <label class="block text-sm"
+                  >Motivo de la revisión
+                  <textarea
+                    #reviewReason
+                    rows="2"
+                    required
+                    maxlength="1000"
+                    class="ui-input mt-2 w-full border border-slate-600 p-3"
+                  ></textarea>
+                </label>
+                <button
+                  type="button"
+                  [disabled]="busy()"
+                  class="ui-button mr-2 min-h-11 border border-slate-600 px-4"
+                  (click)="reviewing.set(null)"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  [disabled]="busy()"
+                  class="ui-button min-h-11 bg-accent px-4 text-white"
+                >
+                  Confirmar revisión
+                </button>
+              </form>
+            }
+          </li>
+        } @empty {
+          <li class="py-5 text-slate-400">No hay sanciones con este filtro.</li>
+        }
+      </ul>
+      <app-moderation-pager
+        name="Páginas de sanciones"
+        [page]="data.page"
+        [more]="data.hasMore"
+        [busy]="result.isLoading() || busy()"
+        (changePage)="filters.set({ page: $event, username: filters().username })"
+      />
+    }
+  </div>
+</section>

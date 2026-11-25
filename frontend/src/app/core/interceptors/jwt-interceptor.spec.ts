@@ -63,6 +63,18 @@ describe('JWT interceptor', () => {
     request.flush({ ...createSession(), accessToken: 'access-new', refreshToken: 'refresh-new' });
   }
 
+  it('opens the account status screen on a suspension without refreshing or discarding the JWT', () => {
+    const failure = vi.fn();
+    http.get(privateUrl).subscribe({ error: failure });
+    httpMock
+      .expectOne(privateUrl)
+      .flush({ code: 'account_suspended' }, { status: 403, statusText: 'Forbidden' });
+    expect(failure).toHaveBeenCalledOnce();
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/account/sanctions', { replaceUrl: true });
+    expect(storage.read()?.accessToken).toBe('access');
+    httpMock.expectNone(refreshUrl);
+  });
+
   it('attaches the stored token to protected API requests', () => {
     http.get(privateUrl).subscribe();
     const request = httpMock.expectOne(privateUrl);

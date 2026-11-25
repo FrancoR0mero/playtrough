@@ -1,5 +1,6 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
+import { Router } from '@angular/router';
 import { catchError, of, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../features/auth/services/auth';
@@ -28,6 +29,7 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
   if (PUBLIC_API_ENDPOINTS.includes(path)) return next(req).pipe(catchError(propagateRateLimit));
 
   const auth = inject(AuthService);
+  const router = inject(Router, { optional: true });
   const storage = inject(TokenStorageService);
   const token = auth.getAccessToken();
   const withToken = (accessToken: string | null) =>
@@ -60,6 +62,16 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
         ),
       );
     }),
-    catchError(propagateRateLimit),
+    catchError((error: unknown) => {
+      if (
+        error instanceof HttpErrorResponse &&
+        error.status === 403 &&
+        (error.error?.code ?? error.error?.extensions?.code) === 'account_suspended' &&
+        router &&
+        router.url !== '/account/sanctions'
+      )
+        void router.navigateByUrl('/account/sanctions', { replaceUrl: true });
+      return propagateRateLimit(error);
+    }),
   );
 };

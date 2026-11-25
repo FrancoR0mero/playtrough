@@ -92,6 +92,7 @@ describe('Application route access', () => {
     '/profile/jugador/library',
     '/notifications',
     '/notifications/preferences',
+    '/account/sanctions',
   ])('protects direct navigation to %s', async (path) => {
     await RouterTestingHarness.create(path);
     const router = TestBed.inject(Router);
@@ -113,6 +114,7 @@ describe('Application route access', () => {
     ['/moderation', 'User'],
     ['/moderation/cases/15', 'User'],
     ['/admin/moderation/decisions', 'Moderator'],
+    ['/admin/moderation/sanctions', 'Moderator'],
   ])('denies direct navigation to %s for %s', async (path, role) => {
     storage.save({ ...createSession(), user: { ...createSession().user, role } });
     await RouterTestingHarness.create(path);

@@ -35,6 +35,25 @@ describe('AuthService login and session', () => {
     }
   });
 
+  it('shows the suspension reason and expiry returned after valid credentials', () => {
+    const auth = TestBed.inject(AuthService);
+    const failure = vi.fn();
+    auth.login('ana', 'password').subscribe({ error: failure });
+    http.expectOne(`${environment.apiUrl}/auth/login`).flush(
+      {
+        code: 'account_suspended',
+        reason: 'Aviso de moderación',
+        endsAt: '2026-11-26T16:00:00Z',
+      },
+      { status: 403, statusText: 'Forbidden' },
+    );
+    const error = failure.mock.calls[0][0] as LoginError;
+    expect(error.code).toBe('account_suspended');
+    expect(error.formError).toContain('Hasta el');
+    expect(error.formError).toContain('Aviso de moderación');
+    expect(storage.read()).toBeNull();
+  });
+
   it('posts a typed login, trims identifier only, persists it and updates reactive state', () => {
     const auth = TestBed.inject(AuthService);
     const value = session();
