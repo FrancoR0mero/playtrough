@@ -203,6 +203,7 @@ public class SwaggerDocumentationTests
                     path.Name.StartsWith("/api/friends", StringComparison.OrdinalIgnoreCase) ? "Friends" :
                     path.Name.StartsWith("/api/notifications", StringComparison.OrdinalIgnoreCase) ? "Notifications" :
                     (path.Name.Equals("/api/plans", StringComparison.OrdinalIgnoreCase) ||
+                     path.Name.Equals("/api/webhooks/mercadopago", StringComparison.OrdinalIgnoreCase) ||
                      path.Name.Equals("/api/subscriptions", StringComparison.OrdinalIgnoreCase) ||
                      path.Name.StartsWith("/api/subscriptions/", StringComparison.OrdinalIgnoreCase)) ? "Subscriptions" :
                     (path.Name.StartsWith("/api/reports", StringComparison.OrdinalIgnoreCase) ||

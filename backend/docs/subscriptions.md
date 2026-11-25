@@ -24,7 +24,7 @@ La lectura distingue `pending`, `active`, `pastDue`, `canceled` y `expired`. El 
 
 Se guarda una intención por clave y cuenta y se reserva un solo checkout en curso por cuenta, incluso entre pestañas. El alta se confirma localmente antes de llamar a `POST /preapproval` con estado `pending`. Se conserva la referencia externa propia y la versión exacta del plan. Si el resultado se pierde, un nuevo intento consulta `/preapproval/search` por el correo original y verifica la referencia, moneda, importe y período. Una búsqueda vacía deja el alta pendiente y permite volver a consultar. El reintento conserva la referencia original y evita enviar otro alta mientras el resultado sea incierto. [Alta pendiente](https://www.mercadopago.com.ar/developers/es/docs/subscriptions/integration-configuration/subscription-no-associated-plan/pending-payments) y [búsqueda de suscripciones](https://www.mercadopago.com.ar/developers/es/reference/online-payments/subscriptions/search-preapproval/get).
 
-El retorno va a `/subscription`. La página consulta el estado de la cuenta al backend. Esta fase deja el plan efectivo en Free hasta incorporar la confirmación de pagos en la fase 4. Los tests usan un proveedor y un transporte simulados.
+El retorno va a `/subscription`. La página consulta el estado de la cuenta al backend. El plan efectivo permanece en Free mientras no haya un período pagado vigente. Los tests usan un proveedor y un transporte simulados.
 
 ### Configuración y prueba del checkout
 
@@ -33,6 +33,22 @@ El checkout empieza deshabilitado. En Development se puede habilitar `Subscripti
 1. Abrí `/plans` con sesión. Elegí **Contratar en modo de prueba** y luego **Ir a Mercado Pago**.
 2. Volvé a `/subscription` y verificá **Pendiente de confirmación** con plan efectivo **Free**.
 3. Si se pierde la respuesta del alta, usá **Recuperar checkout** en la cuenta para buscar la intención existente. Las pruebas automatizadas cubren el caso en que el proveedor ya creó el alta y una primera búsqueda todavía no la devuelve.
+
+## Confirmación y renovación
+
+`POST /api/webhooks/mercadopago` valida `x-signature` con el secreto del webhook, `x-request-id` y `data.id` de la URL, con tolerancia de cinco minutos. La URL y el cuerpo deben referirse al mismo recurso. Los tópicos admitidos son `subscription_preapproval`, `subscription_authorized_payment` y `payment`. El servidor responde `200` tras confirmar en MySQL el recibo y el trabajo pendiente. La misma notificación se deduplica por tópico, ID de evento y recurso. [Webhooks de Suscripciones](https://www.mercadopago.com.ar/developers/es/docs/subscriptions/additional-content/your-integrations/notifications/webhooks).
+
+El procesador consulta la suscripción y la factura canónicas y luego obtiene el pago por su ID. Vincula la suscripción por la referencia original del alta y verifica que el pagador, el importe, la moneda y la frecuencia mensual coincidan. La autorización de la suscripción y la existencia de una factura programada mantienen la cuenta en Free mientras no haya un cobro aprobado que cubra el período actual. [Obtener factura](https://www.mercadopago.com.ar/developers/es/reference/online-payments/subscriptions/get-authorized-payment/get) y [obtener pago](https://www.mercadopago.com.ar/developers/es/reference/online-payments/subscriptions/get-payment/get).
+
+Cada período comienza en `debit_date` de la factura y termina al sumar un mes calendario. Una aprobación anticipada queda registrada y surte efecto desde el inicio del período. Las facturas recibidas fuera de orden conservan su fecha original. La transacción de confirmación deduplica por ID de factura y de pago, actualiza el límite de acceso y guarda el historial y el aviso de primera activación. El aviso enlaza a **Mi suscripción**.
+
+Una tarea periódica revisa las suscripciones habilitadas aunque falte el webhook. Hace un barrido cada 30 segundos y programa la siguiente consulta de cada suscripción a cinco minutos. También busca altas cuyo resultado quedó incierto. Las políticas de rechazo, expiración, cancelación y contracargos se completan en fases posteriores.
+
+### Prueba de confirmación
+
+1. En el entorno de prueba de Mercado Pago, configurá un endpoint HTTPS que reenvíe al webhook local. Activá los tópicos indicados y cargá el secreto como `SubscriptionCheckout__WebhookSecret` o User Secrets. El acceso de la pasarela conserva el modo de prueba del alta.
+2. Iniciá backend y Angular, abrí `/plans` y prepará el checkout. Antes del pago, consultá `/subscription` y verificá **Pendiente de confirmación** y plan **Free**.
+3. Con un cobro de prueba confirmado, verificá el aviso de activación y que **Mi suscripción** muestre **Premium** y la fecha del período. Los tests con transporte simulado cubren firma inválida, repetición, cobros ajenos, facturas recibidas fuera de orden, aprobación anticipada y recuperación cuando falta un webhook.
 
 ## Verificación local
 

@@ -47,6 +47,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();
     public DbSet<UserSubscription> UserSubscriptions => Set<UserSubscription>();
     public DbSet<SubscriptionOperation> SubscriptionOperations => Set<SubscriptionOperation>();
+    public DbSet<PaymentWebhookReceipt> PaymentWebhookReceipts => Set<PaymentWebhookReceipt>();
+    public DbSet<PaymentRecord> PaymentRecords => Set<PaymentRecord>();
+    public DbSet<SubscriptionStateHistory> SubscriptionStateHistory => Set<SubscriptionStateHistory>();
     public DbSet<PlanBenefit> PlanBenefits => Set<PlanBenefit>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -63,6 +66,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.ApplyConfiguration(new PlanBenefitConfiguration());
         builder.ApplyConfiguration(new UserSubscriptionConfiguration());
         builder.ApplyConfiguration(new SubscriptionOperationConfiguration());
+        builder.ApplyConfiguration(new PaymentWebhookReceiptConfiguration());
+        builder.ApplyConfiguration(new PaymentRecordConfiguration());
+        builder.ApplyConfiguration(new SubscriptionStateHistoryConfiguration());
         builder.ApplyConfiguration(new GameConfiguration());
         builder.ApplyConfiguration(new ReviewConfiguration());
         builder.ApplyConfiguration(new ReviewReactionConfiguration());

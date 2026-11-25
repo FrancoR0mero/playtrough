@@ -12,6 +12,9 @@ public sealed class UserSubscription
     public string? Provider { get; init; }
     public string? ExternalSubscriptionId { get; set; }
     public string? ExternalStatus { get; set; }
+    public long? ExternalVersion { get; set; }
+    public DateTime? CurrentPeriodStart { get; set; }
+    public DateTime? NextReconcileAt { get; set; }
     public UserSubscriptionStatus Status { get; set; }
     public DateTime? PaidThrough { get; set; }
     public DateTime? GraceUntil { get; set; }

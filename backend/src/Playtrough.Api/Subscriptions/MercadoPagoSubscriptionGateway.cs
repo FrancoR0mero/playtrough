@@ -10,10 +10,12 @@ using Microsoft.Extensions.Options;
 namespace Playtrough.Api.Subscriptions;
 
 internal sealed class MercadoPagoSubscriptionGateway(HttpClient http, IOptions<SubscriptionCheckoutOptions> options)
-    : ISubscriptionPaymentGateway
+    : ISubscriptionPaymentGateway, ISubscriptionConfirmationGateway
 {
     internal const string Provider = "mercadopago";
     private const string Endpoint = "https://api.mercadopago.com/preapproval";
+    private const string Invoices = "https://api.mercadopago.com/authorized_payments";
+    private const string Payments = "https://api.mercadopago.com/v1/payments";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
@@ -55,6 +57,73 @@ internal sealed class MercadoPagoSubscriptionGateway(HttpClient http, IOptions<S
             if (offset + pageSize >= page.Paging.Total) break;
         }
         return null;
+    }
+
+    public async Task<ProviderAgreement> GetAgreementAsync(string id, CancellationToken ct)
+    {
+        if (!MercadoPagoWebhookSignature.IsIdentifier(id)) throw new SubscriptionGatewayException();
+        using var request = Request(HttpMethod.Get, Endpoint + "/" + id);
+        var item = await SendAsync<Preapproval>(request, ct);
+        if (item.Id != id || !MercadoPagoWebhookSignature.IsIdentifier(item.ExternalReference) || item.Version is not >= 0
+            || item.Status is not ("pending" or "authorized" or "paused" or "cancelled" or "canceled")
+            || item.AutoRecurring is not { Frequency: 1, FrequencyType: "months", TransactionAmount: > 0, CurrencyId.Length: 3 } terms)
+            throw new SubscriptionGatewayException();
+        return new(id, item.ExternalReference!, item.Status, item.Version.Value, item.PayerId,
+            terms.TransactionAmount!.Value, terms.CurrencyId, item.NextPaymentDate);
+    }
+
+    public async Task<ProviderInvoice> GetInvoiceAsync(long id, CancellationToken ct)
+    {
+        using var request = Request(HttpMethod.Get, Invoices + "/" + id.ToString(CultureInfo.InvariantCulture));
+        var item = await SendAsync<Invoice>(request, ct);
+        if (item.Id != id) throw new SubscriptionGatewayException();
+        return InvoiceData(item);
+    }
+
+    public async Task<IReadOnlyList<ProviderInvoice>> FindInvoicesAsync(string? agreementId, long? paymentId, CancellationToken ct)
+    {
+        const int pageSize = 20;
+        var results = new List<ProviderInvoice>();
+        for (var offset = 0; offset < 200; offset += pageSize)
+        {
+            var url = QueryHelpers.AddQueryString(Invoices + "/search", new Dictionary<string, string?>
+            {
+                ["preapproval_id"] = agreementId, ["payment_id"] = paymentId?.ToString(CultureInfo.InvariantCulture),
+                ["offset"] = offset.ToString(CultureInfo.InvariantCulture), ["limit"] = pageSize.ToString(CultureInfo.InvariantCulture),
+            });
+            using var request = Request(HttpMethod.Get, url);
+            var page = await SendAsync<InvoicePage>(request, ct);
+            if (page.Results is null || page.Paging?.Offset != offset) throw new SubscriptionGatewayException();
+            results.AddRange(page.Results.Where(item => (agreementId is null || item.PreapprovalId == agreementId)
+                && (paymentId is null || item.Payment?.Id == paymentId)).Select(InvoiceData));
+            if (offset + pageSize >= page.Paging.Total) break;
+        }
+        return results;
+    }
+
+    public async Task<ProviderPayment> GetPaymentAsync(long id, CancellationToken ct)
+    {
+        using var request = Request(HttpMethod.Get, Payments + "/" + id.ToString(CultureInfo.InvariantCulture));
+        var item = await SendAsync<Payment>(request, ct);
+        if (item.Id != id || item.Status is not { Length: > 0 and <= 24 } status
+            || item.TransactionAmount is not > 0 || item.CurrencyId is not { Length: 3 } currency)
+            throw new SubscriptionGatewayException();
+        return new(id, item.Payer?.Id, status, item.TransactionAmount.Value, currency, item.DateApproved, item.LiveMode);
+    }
+
+    private static ProviderInvoice InvoiceData(Invoice item)
+    {
+        if (item.Id <= 0 || !MercadoPagoWebhookSignature.IsIdentifier(item.PreapprovalId) || item.DebitDate is null
+            || item.CurrencyId is not { Length: 3 } currency || item.TransactionAmount is not > 0)
+            throw new SubscriptionGatewayException();
+        var reference = item.ExternalReference.ValueKind switch
+        {
+            JsonValueKind.String => item.ExternalReference.GetString(),
+            JsonValueKind.Number => item.ExternalReference.GetRawText(),
+            _ => null,
+        };
+        return new(item.Id, item.PreapprovalId!, reference, item.TransactionAmount.Value, currency, item.DebitDate.Value,
+            item.Payment?.Id is > 0 ? item.Payment.Id : null);
     }
 
     private HttpRequestMessage Request(HttpMethod method, string url)
@@ -105,8 +174,15 @@ internal sealed class MercadoPagoSubscriptionGateway(HttpClient http, IOptions<S
         return url.AbsoluteUri;
     }
 
-    private sealed record Preapproval(string? Id, string? ExternalReference, string? Status, string? InitPoint, Recurrence? AutoRecurring);
+    private sealed record Preapproval(string? Id, string? ExternalReference, string? Status, string? InitPoint,
+        Recurrence? AutoRecurring, long? Version, long? PayerId, DateTimeOffset? NextPaymentDate);
     private sealed record Recurrence(int Frequency, string? FrequencyType, decimal? TransactionAmount, string? CurrencyId);
     private sealed record SearchPage(Paging? Paging, Preapproval?[]? Results);
     private sealed record Paging(int Offset, int Total);
+    private sealed record Invoice(long Id, string? PreapprovalId, JsonElement ExternalReference, decimal? TransactionAmount,
+        string? CurrencyId, DateTimeOffset? DebitDate, Resource? Payment);
+    private sealed record InvoicePage(Paging? Paging, Invoice[]? Results);
+    private sealed record Resource(long Id);
+    private sealed record Payment(long Id, Resource? Payer, string? Status, decimal? TransactionAmount, string? CurrencyId,
+        DateTimeOffset? DateApproved, bool? LiveMode);
 }

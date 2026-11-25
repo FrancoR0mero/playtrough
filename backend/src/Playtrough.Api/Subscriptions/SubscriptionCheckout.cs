@@ -27,6 +27,7 @@ public sealed class SubscriptionCheckout(AppDbContext db, ISubscriptionPaymentGa
         if (operation.Subscription.Plan.Version != request.PlanVersion) return (null, "checkout_plan_changed");
         if (operation.Status == SubscriptionOperationStatus.Rejected) return (null, "checkout_rejected");
         if (operation.Subscription.Status != UserSubscriptionStatus.Pending) return (null, "checkout_subscription_exists");
+        if (operation.Subscription.ExternalStatus is not (null or "pending")) return (Response(null), null);
         if (operation.Status == SubscriptionOperationStatus.Ready) return (Response(operation.CheckoutUrl), null);
 
         var now = Now();
@@ -73,15 +74,19 @@ public sealed class SubscriptionCheckout(AppDbContext db, ISubscriptionPaymentGa
         var subscriptions = db.UserSubscriptions.Where(item => item.Id == operation.SubscriptionId);
         if (rejected)
         {
-            await subscriptions.ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, UserSubscriptionStatus.Expired)
-                .SetProperty(item => item.CheckoutOwnerId, (int?)null), ct);
+            if (await subscriptions.Where(item => item.ExternalSubscriptionId == null)
+                .ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, UserSubscriptionStatus.Expired)
+                    .SetProperty(item => item.CheckoutOwnerId, (int?)null), ct) == 0)
+                return (Response(null), null);
         }
         else
         {
             var externalId = result!.Id;
             var externalStatus = result.Status;
-            await subscriptions.ExecuteUpdateAsync(set => set.SetProperty(item => item.ExternalSubscriptionId, externalId)
-                .SetProperty(item => item.ExternalStatus, externalStatus), ct);
+            if (await subscriptions.Where(item => item.ExternalSubscriptionId == null || item.ExternalSubscriptionId == externalId)
+                .ExecuteUpdateAsync(set => set.SetProperty(item => item.ExternalSubscriptionId, externalId)
+                    .SetProperty(item => item.ExternalStatus, item => item.ExternalVersion == null ? externalStatus : item.ExternalStatus), ct) == 0)
+                return (Response(null), null);
         }
         await transaction.CommitAsync(ct);
         return rejected ? (null, "checkout_rejected") : (Response(checkoutUrl), null);

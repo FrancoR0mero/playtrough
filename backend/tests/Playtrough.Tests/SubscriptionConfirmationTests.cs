@@ -1,0 +1,297 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+using MySql.Data.MySqlClient;
+using Playtrough.Api.Data;
+using Playtrough.Api.Dtos.Notifications;
+using Playtrough.Api.Dtos.Subscriptions;
+using Playtrough.Api.Events;
+using Playtrough.Api.Models;
+using Playtrough.Api.Subscriptions;
+using Xunit;
+
+namespace Playtrough.Tests;
+
+public sealed class SubscriptionConfirmationTests
+{
+    private const string Route = "/api/webhooks/mercadopago";
+    private const string Secret = "test-webhook-secret";
+    private const string External = "agreement123";
+    private const string Authorization = "subscription_preapproval";
+    private const string InvoiceTopic = "subscription_authorized_payment";
+    internal const string MySqlTestConnection = "PLAYTROUGHT_CONFIRMATION_TEST_MYSQL";
+
+    [Fact]
+    public async Task SignedReceiptIsDurableAndDeduplicatedBeforeAnyProviderCall()
+    {
+        var clock = Clock();
+        var gateway = new ConfirmationGateway();
+        using var context = Context(gateway, clock);
+        using var client = context.Factory.CreateClient();
+        await using var scope = context.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        using var invalid = await Send(client, clock.UtcNow, 1, Authorization, External, secret: "wrong");
+        using var old = await Send(client, clock.UtcNow.AddMinutes(-6), 2, Authorization, External);
+        using var changed = await Send(client, clock.UtcNow, 3, Authorization, External, bodyResource: "unrelated");
+        Assert.Equal(HttpStatusCode.Unauthorized, invalid.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, old.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, changed.StatusCode);
+        Assert.Empty(await db.PaymentWebhookReceipts.ToArrayAsync());
+
+        var repeats = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => Send(client, clock.UtcNow, 4, Authorization, External)));
+        foreach (var response in repeats)
+        {
+            using (response) Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+        Assert.Single(await db.PaymentWebhookReceipts.ToArrayAsync());
+        Assert.Single(await db.OutboxMessages.Where(item => item.Type == nameof(PaymentWebhookReceived)).ToArrayAsync());
+        Assert.Equal(0, gateway.AgreementReads);
+    }
+
+    [Fact]
+    public Task OnlyApprovedMatchingPaymentsActivateAndLateInvoicesCannotExtendTheRenewalTwice()
+        => VerifyConfirmationAsync((gateway, clock) => Context(gateway, clock));
+
+    [SubscriptionConfirmationMySqlFact]
+    public async Task MySqlProcessesConfirmedRenewalsAndDeduplicatesPaymentsAndNotices()
+    {
+        var connection = new MySqlConnectionStringBuilder(Environment.GetEnvironmentVariable(MySqlTestConnection));
+        if (connection.Server is not ("127.0.0.1" or "localhost")
+            || !connection.Database.StartsWith("playtrought_confirmation_test_", StringComparison.Ordinal))
+            throw new InvalidOperationException("Use a dedicated local MySQL schema named playtrought_confirmation_test_*.");
+        await using var schema = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseMySQL(connection.ConnectionString).Options);
+        await schema.Database.EnsureCreatedAsync();
+        await VerifyConfirmationAsync((gateway, clock) => Context(gateway, clock, services =>
+        {
+            services.RemoveAll<AppDbContext>();
+            services.RemoveAll<DbContextOptions<AppDbContext>>();
+            services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
+            services.AddDbContext<AppDbContext>(options => options.UseMySQL(connection.ConnectionString));
+        }));
+    }
+
+    private static async Task VerifyConfirmationAsync(Func<ConfirmationGateway, TimeProvider, GamesApiTestContext> makeContext)
+    {
+        var clock = Clock();
+        var gateway = new ConfirmationGateway();
+        using var context = makeContext(gateway, clock);
+        using var author = await context.AuthenticatedClientAsync();
+        using var other = await context.AuthenticatedClientAsync();
+        using var provider = context.Factory.CreateClient();
+        await using var scope = context.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var outbox = scope.ServiceProvider.GetRequiredService<OutboxProcessor>();
+        await SetUpAsync(db, gateway);
+
+        await Deliver(1, Authorization, External);
+        var awaiting = await Account(author);
+        Assert.Equal("pending", awaiting.Status);
+        Assert.Equal("free", awaiting.EffectivePlan);
+        Assert.Empty(await db.PaymentRecords.ToArrayAsync());
+
+        var current = clock.UtcNow.AddDays(-3);
+        gateway.AddInvoice(101, 301, current);
+        gateway.Payments[301] = gateway.Payments[301] with { PayerId = 999 };
+        await Deliver(2, InvoiceTopic, "101");
+        Assert.Empty(await db.PaymentRecords.ToArrayAsync());
+        Assert.Equal("free", (await Account(author)).EffectivePlan);
+
+        gateway.Payments[301] = gateway.Payments[301] with { PayerId = 42, Price = 1 };
+        await Deliver(3, "payment", "301");
+        Assert.Empty(await db.PaymentRecords.ToArrayAsync());
+
+        gateway.Payments[301] = gateway.Payments[301] with { Price = 8500m, Status = "pending" };
+        await Deliver(4, InvoiceTopic, "101");
+        Assert.Empty(await db.PaymentRecords.ToArrayAsync());
+        gateway.Payments[301] = gateway.Payments[301] with { Status = "approved" };
+        await Deliver(5, "payment", "301");
+        var activated = await Account(author);
+        Assert.Equal("active", activated.Status);
+        Assert.Equal("premium", activated.EffectivePlan);
+        Assert.Equal(current.AddMonths(1).UtcDateTime, activated.AccessEndsAt);
+
+        // A first invoice arrives late, after the renewal already granted access for the correct dates.
+        gateway.AddInvoice(100, 300, current.AddMonths(-1));
+        await Deliver(6, InvoiceTopic, "100");
+        await Deliver(7, InvoiceTopic, "101");
+        await Deliver(7, InvoiceTopic, "101");
+        await outbox.ProcessBatchAsync(default);
+        Assert.Equal(current.AddMonths(1).UtcDateTime, (await Account(author)).AccessEndsAt);
+        Assert.Equal(2, await db.PaymentRecords.CountAsync());
+        Assert.Single(await db.SubscriptionStateHistory.ToArrayAsync());
+        Assert.Single(await db.OutboxMessages.Where(item => item.Type == nameof(SubscriptionActivated)).ToArrayAsync());
+        Assert.Single((await author.GetFromJsonAsync<NotificationPageDto>("/api/notifications"))!.Items,
+            item => item.Destination == "/subscription");
+        Assert.Empty((await other.GetFromJsonAsync<NotificationPageDto>("/api/notifications"))!.Items);
+
+        async Task Deliver(int id, string topic, string resource)
+        {
+            using var response = await Send(provider, clock.UtcNow, id, topic, resource);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            await outbox.ProcessBatchAsync(default);
+        }
+    }
+
+    [Fact]
+    public async Task PeriodicReconciliationRecoversAMissingWebhookAndWaitsForAnEarlyPaidPeriod()
+    {
+        var clock = Clock();
+        var gateway = new ConfirmationGateway();
+        using var context = Context(gateway, clock);
+        using var author = await context.AuthenticatedClientAsync();
+        await using var scope = context.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await SetUpAsync(db, gateway);
+        var start = clock.UtcNow.AddMinutes(4);
+        gateway.AddInvoice(101, 301, start, clock.UtcNow);
+        var reconciliation = scope.ServiceProvider.GetRequiredService<SubscriptionReconciliation>();
+        await reconciliation.ReconcileDueAsync(default);
+        Assert.Single(await db.PaymentRecords.ToArrayAsync());
+        Assert.Equal("free", (await Account(author)).EffectivePlan);
+        await reconciliation.ReconcileDueAsync(default);
+        Assert.Equal(1, gateway.AgreementReads);
+
+        clock.UtcNow = clock.UtcNow.AddMinutes(5);
+        await reconciliation.ReconcileDueAsync(default);
+        Assert.Equal(2, gateway.AgreementReads);
+        var subscription = await db.UserSubscriptions.AsNoTracking().SingleAsync();
+        Assert.Equal(UserSubscriptionStatus.Active, subscription.Status);
+        Assert.Equal(start.AddMonths(1).UtcDateTime, subscription.PaidThrough);
+        Assert.Single(await db.PaymentRecords.ToArrayAsync());
+    }
+
+    [Fact]
+    public async Task AdapterReadsTheCanonicalSubscriptionInvoiceAndPaymentIndependently()
+    {
+        using var http = new HttpClient(new Transport());
+        var gateway = new MercadoPagoSubscriptionGateway(http, Options.Create(new SubscriptionCheckoutOptions { Enabled = true, AccessToken = "TEST-fixture" }));
+        var agreement = await gateway.GetAgreementAsync(External, default);
+        var invoice = await gateway.GetInvoiceAsync(101, default);
+        var payment = await gateway.GetPaymentAsync(301, default);
+        Assert.Equal(agreement.Id, invoice.AgreementId);
+        Assert.Equal(agreement.Reference, invoice.Reference);
+        Assert.Equal(agreement.PayerId, payment.PayerId);
+        Assert.Equal(8500m, payment.Price);
+        Assert.Equal("approved", payment.Status);
+    }
+
+    private static async Task SetUpAsync(AppDbContext db, ConfirmationGateway gateway)
+    {
+        var userId = await db.Users.Where(item => item.UserName == "games_user_1").Select(item => item.Id).SingleAsync();
+        var plan = new SubscriptionPlan { Code = SubscriptionPlanCode.Premium, Version = 2, Price = 8500m, Currency = "ARS",
+            Interval = SubscriptionInterval.Month, IsActive = true };
+        var operation = new SubscriptionOperation
+        {
+            UserId = userId, PayerEmail = "buyer@example.test", IdempotencyKey = Guid.NewGuid(), Status = SubscriptionOperationStatus.Ready,
+            Subscription = new UserSubscription { UserId = userId, CheckoutOwnerId = userId, Provider = "mercadopago", Plan = plan,
+                ExternalSubscriptionId = External },
+        };
+        db.SubscriptionOperations.Add(operation);
+        await db.SaveChangesAsync();
+        gateway.Agreement = new(External, operation.Id.ToString("N"), "authorized", 2, 42, 8500m, "ARS", DateTimeOffset.UtcNow.AddDays(27));
+    }
+
+    private static async Task<AccountSubscriptionDto> Account(HttpClient client)
+        => (await client.GetFromJsonAsync<AccountSubscriptionDto>("/api/subscriptions/me"))!;
+
+    private static async Task<HttpResponseMessage> Send(HttpClient client, DateTimeOffset now, int eventId, string topic,
+        string resource, string secret = Secret, string? bodyResource = null)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{Route}?data.id={resource}&type={topic}");
+        var ts = now.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+        const string requestId = "sample-notification-request";
+        var json = new { id = eventId, type = topic, live_mode = false, data = new { id = bodyResource ?? resource } };
+        var digest = HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes($"id:{resource};request-id:{requestId};ts:{ts};"));
+        request.Headers.Add("x-request-id", requestId);
+        request.Headers.Add("x-signature", $"ts={ts},v1={Convert.ToHexString(digest)}");
+        request.Content = JsonContent.Create(json);
+        return await client.SendAsync(request);
+    }
+
+    private static CatalogPersistenceClock Clock()
+        => new() { UtcNow = new DateTimeOffset(DateTimeOffset.UtcNow.UtcTicks / 10 * 10, TimeSpan.Zero) };
+
+    private static GamesApiTestContext Context(ConfirmationGateway gateway, TimeProvider clock, Action<IServiceCollection>? configure = null) =>
+        new(concurrent: true, clock: clock, configure: services =>
+        {
+            services.PostConfigure<SubscriptionCheckoutOptions>(options =>
+            {
+                options.Enabled = true;
+                options.AccessToken = "TEST-fixture";
+                options.WebhookSecret = Secret;
+                options.ReturnUrl = "http://localhost:4200/subscription";
+            });
+            services.RemoveAll<ISubscriptionConfirmationGateway>();
+            services.AddSingleton<ISubscriptionConfirmationGateway>(gateway);
+            configure?.Invoke(services);
+        });
+
+    private sealed class ConfirmationGateway : ISubscriptionConfirmationGateway
+    {
+        internal ProviderAgreement Agreement { get; set; } = null!;
+        internal int AgreementReads { get; private set; }
+        internal Dictionary<long, ProviderInvoice> Invoices { get; } = [];
+        internal Dictionary<long, ProviderPayment> Payments { get; } = [];
+
+        internal void AddInvoice(long id, long payment, DateTimeOffset date, DateTimeOffset? approvedAt = null)
+        {
+            Invoices.Add(id, new(id, External, Agreement.Reference, 8500m, "ARS", date, payment));
+            Payments.Add(payment, new(payment, 42, "approved", 8500m, "ARS", approvedAt ?? date, false));
+        }
+
+        public Task<ProviderAgreement> GetAgreementAsync(string id, CancellationToken ct)
+        {
+            Assert.Equal(External, id);
+            AgreementReads++;
+            return Task.FromResult(Agreement);
+        }
+
+        public Task<ProviderInvoice> GetInvoiceAsync(long id, CancellationToken ct) => Task.FromResult(Invoices[id]);
+        public Task<ProviderPayment> GetPaymentAsync(long id, CancellationToken ct) => Task.FromResult(Payments[id]);
+        public Task<IReadOnlyList<ProviderInvoice>> FindInvoicesAsync(string? agreementId, long? paymentId, CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<ProviderInvoice>>(Invoices.Values
+                .Where(item => (agreementId is null || item.AgreementId == agreementId) && (paymentId is null || item.PaymentId == paymentId))
+                .ToArray());
+    }
+
+    private sealed class Transport : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var json = request.RequestUri!.AbsolutePath switch
+            {
+                "/preapproval/agreement123" => """
+                    {"id":"agreement123","external_reference":"reference","version":2,"status":"authorized","payer_id":42,
+                     "auto_recurring":{"frequency":1,"frequency_type":"months","transaction_amount":"8500","currency_id":"ARS"}}
+                    """,
+                "/authorized_payments/101" => """
+                    {"id":101,"preapproval_id":"agreement123","external_reference":"reference","transaction_amount":8500,
+                     "currency_id":"ARS","debit_date":"2026-11-25T09:00:00-03:00","payment":{"id":301}}
+                    """,
+                "/v1/payments/301" => """
+                    {"id":301,"payer":{"id":"42"},"transaction_amount":8500,"currency_id":"ARS","status":"approved",
+                     "date_approved":"2026-11-25T09:05:00-03:00","live_mode":false}
+                    """,
+                _ => throw new InvalidOperationException(),
+            };
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                { Content = new StringContent(json, Encoding.UTF8, "application/json") });
+        }
+    }
+}
+
+public sealed class SubscriptionConfirmationMySqlFactAttribute : FactAttribute
+{
+    public SubscriptionConfirmationMySqlFactAttribute()
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(SubscriptionConfirmationTests.MySqlTestConnection)))
+            Skip = "Requires a dedicated local confirmation MySQL schema.";
+    }
+}

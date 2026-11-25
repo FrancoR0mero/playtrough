@@ -2231,6 +2231,98 @@ namespace Playtrough.Api.Migrations
                     b.ToTable("NotificationPreferences");
                 });
 
+            modelBuilder.Entity("Playtrough.Api.Models.PaymentRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<DateTime>("ApprovedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("varchar(3)");
+
+                    b.Property<string>("ExternalInvoiceId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("ExternalPaymentId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<DateTime>("PeriodEnd")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("PeriodStart")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("varchar(24)");
+
+                    b.Property<long>("SubscriptionId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Provider", "ExternalInvoiceId")
+                        .IsUnique();
+
+                    b.HasIndex("Provider", "ExternalPaymentId")
+                        .IsUnique();
+
+                    b.HasIndex("SubscriptionId", "ApprovedAt", "Id");
+
+                    b.ToTable("PaymentRecords");
+                });
+
+            modelBuilder.Entity("Playtrough.Api.Models.PaymentWebhookReceipt", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("EventId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ResourceId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("Topic")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Topic", "EventId", "ResourceId")
+                        .IsUnique();
+
+                    b.ToTable("PaymentWebhookReceipts");
+                });
+
             modelBuilder.Entity("Playtrough.Api.Models.PlanBenefit", b =>
                 {
                     b.Property<int>("PlanId")
@@ -2600,6 +2692,43 @@ namespace Playtrough.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Playtrough.Api.Models.SubscriptionStateHistory", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("PaidThrough")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("PreviousStatus")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<long>("SubscriptionId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubscriptionId", "Id");
+
+                    b.ToTable("SubscriptionStateHistory");
+                });
+
             modelBuilder.Entity("Playtrough.Api.Models.TimelineEntry", b =>
                 {
                     b.Property<long>("Id")
@@ -2877,6 +3006,9 @@ namespace Playtrough.Api.Migrations
                     b.Property<int?>("CheckoutOwnerId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("CurrentPeriodStart")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("ExternalStatus")
                         .HasMaxLength(24)
                         .HasColumnType("varchar(24)");
@@ -2885,7 +3017,13 @@ namespace Playtrough.Api.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("varchar(128)");
 
+                    b.Property<long?>("ExternalVersion")
+                        .HasColumnType("bigint");
+
                     b.Property<DateTime?>("GraceUntil")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("NextReconcileAt")
                         .HasColumnType("datetime(6)");
 
                     b.Property<DateTime?>("NextRenewalAt")
@@ -2920,6 +3058,8 @@ namespace Playtrough.Api.Migrations
                         .IsUnique();
 
                     b.HasIndex("UserId", "Id");
+
+                    b.HasIndex("Provider", "NextReconcileAt", "Id");
 
                     b.ToTable("UserSubscriptions");
                 });
@@ -3256,6 +3396,15 @@ namespace Playtrough.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Playtrough.Api.Models.PaymentRecord", b =>
+                {
+                    b.HasOne("Playtrough.Api.Models.UserSubscription", null)
+                        .WithMany()
+                        .HasForeignKey("SubscriptionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Playtrough.Api.Models.PlanBenefit", b =>
                 {
                     b.HasOne("Playtrough.Api.Models.SubscriptionPlan", null)
@@ -3345,6 +3494,15 @@ namespace Playtrough.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Subscription");
+                });
+
+            modelBuilder.Entity("Playtrough.Api.Models.SubscriptionStateHistory", b =>
+                {
+                    b.HasOne("Playtrough.Api.Models.UserSubscription", null)
+                        .WithMany()
+                        .HasForeignKey("SubscriptionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Playtrough.Api.Models.TimelineEntry", b =>

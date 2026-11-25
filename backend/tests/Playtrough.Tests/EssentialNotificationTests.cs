@@ -47,7 +47,8 @@ public sealed class EssentialNotificationTests
         var inbox = await Inbox(holder, deadline.Token);
         Assert.Equal(5, inbox.Count);
         Assert.Equal(2, inbox.Count(notice => notice.Destination == "/account/moderation"));
-        Assert.Equal(3, inbox.Count(notice => notice.Destination is null));
+        Assert.Single(inbox, notice => notice.Destination == "/subscription");
+        Assert.Equal(2, inbox.Count(notice => notice.Destination is null));
         Assert.Equal(new[]
         {
             "No pudimos procesar el pago de tu suscripción.",
