@@ -4,12 +4,13 @@ using Playtrough.Api.Data;
 using Playtrough.Api.Dtos.Timeline;
 using Playtrough.Api.Events;
 using Playtrough.Api.Models;
+using Playtrough.Api.Moderation;
 using Playtrough.Api.Services.Contracts;
 
 namespace Playtrough.Api.Services.Implementations;
 
 public sealed class TimelineCommentService(AppDbContext db, TimelineEntryAccess access, TimelineQuery timeline,
-    TimelineCursorCodec cursors, TimeProvider clock, IDomainEventPublisher events)
+    TimelineCursorCodec cursors, TimeProvider clock, IDomainEventPublisher events, TextModerationJobs? moderation = null)
 {
     public async Task<CommentCreatedDto> AddAsync(int actor, long entryId, string? text, CancellationToken ct)
     {
@@ -24,12 +25,16 @@ public sealed class TimelineCommentService(AppDbContext db, TimelineEntryAccess 
                 .Select(comment => comment.Text).ToListAsync(ct);
             if (recent.Contains(clean, StringComparer.Ordinal)) throw new TimelineException("duplicate_comment");
 
-            var comment = new TimelineEntryComment { EntryId = entryId, AuthorId = actor, Text = clean, CreatedAt = now };
+            var comment = new TimelineEntryComment
+            {
+                EntryId = entryId, AuthorId = actor, Text = clean, CreatedAt = now, ModerationRevision = Guid.NewGuid(),
+            };
             db.Add(comment);
             try
             {
                 var count = await UpdateCountAsync(entryId, 1, ct);
                 await db.SaveChangesAsync(ct);
+                if (moderation is not null) await moderation.EnqueueAsync(ReportContentType.Comment, comment.Id, ct);
                 var change = new TimelineEntryCommented(entryId, comment.Id, actor, owner, now);
                 if (actor != owner) await OutboxEvents.SaveAsync(db, entryId, change, now, ct);
                 var author = await db.Users.Where(user => user.Id == actor)
@@ -100,8 +105,10 @@ public sealed class TimelineCommentService(AppDbContext db, TimelineEntryAccess 
             if (!string.Equals(row.Comment.Text, clean, StringComparison.Ordinal))
             {
                 var now = UtcNow();
+                var revision = Guid.NewGuid();
                 await comments.ExecuteUpdateAsync(setters => setters.SetProperty(comment => comment.Text, clean)
-                    .SetProperty(comment => comment.EditedAt, now), ct);
+                    .SetProperty(comment => comment.EditedAt, now).SetProperty(comment => comment.ModerationRevision, revision), ct);
+                if (moderation is not null) await moderation.EnqueueAsync(ReportContentType.Comment, commentId, ct);
                 row.Comment.Text = clean;
                 row.Comment.EditedAt = now;
             }

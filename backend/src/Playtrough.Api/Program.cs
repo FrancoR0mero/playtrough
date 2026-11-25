@@ -457,6 +457,8 @@ builder.Services.AddScoped<NotificationCenter>();
 builder.Services.AddScoped<NotificationPreferences>();
 builder.Services.AddScoped<ContentReportService>();
 builder.Services.AddTextModeration(builder.Configuration);
+if (!builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddHostedService<TextModerationWorker>();
 builder.Services.AddScoped<ModerationQueue>();
 builder.Services.AddScoped<ModerationResolution>();
 builder.Services.AddScoped<SanctionAccess>();

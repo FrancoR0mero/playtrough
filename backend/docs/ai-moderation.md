@@ -2,7 +2,7 @@
 
 ## Cliente de clasificación
 
-El backend registra `ITextModerationProvider` con un cliente para `POST https://api.openai.com/v1/moderations`. El contrato envía únicamente `model` e `input`, con un solo texto por solicitud. Devuelve el modelo usado, el indicador global y, por categoría, el indicador y el puntaje validado entre 0 y 1. Los puntajes son señales del clasificador. La política de Playtrough decidirá qué acción corresponde. La fase inicial deja listo el cliente, sin conectarlo al guardado de reseñas o comentarios.
+El backend registra `ITextModerationProvider` con un cliente para `POST https://api.openai.com/v1/moderations`. El contrato envía únicamente `model` e `input`, con un solo texto por solicitud. Devuelve el modelo usado, el indicador global y, por categoría, el indicador y el puntaje validado entre 0 y 1. Los puntajes son señales del clasificador. La política de Playtrough decidirá qué acción corresponde. El cliente recibe su trabajo del procesador de reseñas y comentarios cuando la integración está habilitada.
 
 La integración tendrá como entradas el texto de reseñas y comentarios. El contrato con el proveedor y las opciones se ejecutan en el backend. [Referencia de OpenAI](https://developers.openai.com/api/reference/resources/moderations/methods/create)
 
@@ -17,7 +17,7 @@ La integración tendrá como entradas el texto de reseñas y comentarios. El con
 | `TextModeration:TimeoutSeconds` | `8` | Tiempo máximo para recibir y leer la respuesta. |
 | `TextModeration:RequestsPerMinute` | `30` | Presupuesto compartido por los clientes de una misma instancia. |
 
-El cliente usa el endpoint oficial fijo, deshabilita redirecciones y limita las respuestas exitosas a 32 KiB. La integración desactiva los logs HTTP del cliente. Los errores exponen una categoría y, para límites de cuota, un tiempo de espera si está disponible. Una respuesta incompleta, fuera de rango o ilegible queda como error. Los errores conservan la cancelación del llamador y dejan las decisiones de reintento al futuro procesador.
+El cliente usa el endpoint oficial fijo, deshabilita redirecciones y limita las respuestas exitosas a 32 KiB. La integración desactiva los logs HTTP del cliente. Los errores exponen una categoría y, para límites de cuota, un tiempo de espera si está disponible. Una respuesta incompleta, fuera de rango o ilegible queda como error. Los errores conservan la cancelación del llamador. El procesador decide cuándo reintentar.
 
 ## Verificación local con respuestas simuladas
 
@@ -28,3 +28,28 @@ dotnet test backend/tests/Playtrough.Tests/Playtrough.Tests.csproj --filter Full
 ```
 
 Las pruebas simulan el transporte del proveedor y verifican la solicitud, el contrato de respuesta, el origen permitido del secreto, el presupuesto local, la cuota remota, el límite de tamaño y el tiempo máximo.
+
+## Análisis al guardar y tolerancia a fallas
+
+Con la integración habilitada, crear o editar una reseña con texto o un comentario agrega un análisis en la misma transacción. Las reseñas sin texto y los guardados idénticos quedan fuera del análisis. Las revisiones nuevas se identifican con un GUID y conservan la huella compatible con los reportes humanos. La activación empieza con publicaciones y ediciones nuevas.
+
+La publicación responde al terminar el guardado. El proceso de análisis consulta luego el texto vigente y llama al proveedor en segundo plano. Mientras el análisis está pendiente el contenido puede verse. Si se modifica, elimina u oculta durante el análisis, el trabajo pasa a `superseded`. Cada trabajo conserva el modelo solicitado y almacena las señales y el modelo efectivo al completarse. El trabajo guarda huellas y metadatos. El texto permanece en su recurso de origen. En esta fase, completar el análisis guarda señales y mantiene la visibilidad actual.
+
+| Estado | Significado |
+| --- | --- |
+| `pending` | Guardado y pendiente de procesamiento. |
+| `processing` | Reclamado por un proceso de trabajo. Otro proceso puede recuperarlo cuando vence la reserva de un minuto. |
+| `retryScheduled` | Fallo temporal con próximo intento programado. |
+| `failed` | Fallo permanente o cinco intentos consumidos. |
+| `completed` | Señales guardadas para la versión analizada. |
+| `superseded` | Versión sustituida o contenido fuera de alcance. |
+
+Cuota, fallas temporales y tiempos de espera se reintentan con demoras crecientes desde cinco segundos. Si el proveedor pide más tiempo, se respeta hasta un día. Errores de credenciales, formato o entrada agotan el trabajo de forma inmediata. Se conservan el último fallo, los intentos del ciclo y los intentos acumulados. Un intento se cuenta cuando un proceso reclama el trabajo. Los fallos quedan separados de los resultados completados.
+
+`GET /api/admin/moderation/analyses` lista trabajos con `status`, `page` y `pageSize` opcionales. `POST /api/admin/moderation/analyses/{id}/requeue` reencola un trabajo fallido si sigue vigente la revisión del contenido. Guarda el administrador y la fecha del reencolado. Estas operaciones requieren el rol Admin. La respuesta operativa devuelve metadatos como estado, intentos y fechas.
+
+Para probar el flujo con el proveedor simulado:
+
+```powershell
+dotnet test backend/tests/Playtrough.Tests/Playtrough.Tests.csproj --filter FullyQualifiedName~TextModerationPipelineTests
+```

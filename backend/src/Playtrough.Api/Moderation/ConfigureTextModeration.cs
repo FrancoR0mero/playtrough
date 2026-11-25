@@ -20,6 +20,9 @@ internal static class ConfigureTextModeration
             .ValidateOnStart();
 
         services.AddSingleton<TextModerationBudget>();
+        services.AddScoped<TextModerationJobs>();
+        services.AddScoped<TextModerationProcessor>();
+        services.AddScoped<TextModerationOperations>();
         services.AddHttpClient<ITextModerationProvider, OpenAiModerationProvider>(client =>
             client.Timeout = Timeout.InfiniteTimeSpan)
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler

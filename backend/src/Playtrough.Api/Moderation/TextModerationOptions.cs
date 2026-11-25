@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Playtrough.Api.Moderation;
 
-internal sealed class TextModerationOptions
+public sealed class TextModerationOptions
 {
     internal const string SectionName = "TextModeration";
 

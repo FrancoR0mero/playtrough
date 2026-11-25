@@ -2,7 +2,7 @@ namespace Playtrough.Api.Moderation;
 
 internal interface ITextModerationProvider
 {
-    Task<TextModerationResult> AnalyzeAsync(string text, CancellationToken ct = default);
+    Task<TextModerationResult> AnalyzeAsync(string text, CancellationToken ct = default, string? model = null);
 }
 
 internal sealed record ModerationSignal(bool Flagged, double Score);

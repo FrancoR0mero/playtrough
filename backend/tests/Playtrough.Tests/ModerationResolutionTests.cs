@@ -19,6 +19,7 @@ using Playtrough.Api.Dtos.Reviews;
 using Playtrough.Api.Dtos.Timeline;
 using Playtrough.Api.Events;
 using Playtrough.Api.Models;
+using Playtrough.Api.Moderation;
 using Playtrough.Api.Services.Implementations;
 using Xunit;
 
@@ -53,6 +54,7 @@ public sealed class ModerationResolutionTests
         await using var schema = new AppDbContext(options);
         await schema.Database.EnsureCreatedAsync();
 
+        var provider = new SimulatedTextModerationProvider();
         using var fixture = new LoginApiFactory();
         using var factory = fixture.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
@@ -60,12 +62,19 @@ public sealed class ModerationResolutionTests
             services.RemoveAll<DbContextOptions<AppDbContext>>();
             services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
             services.AddDbContext<AppDbContext>(configuration => configuration.UseMySQL(connection.ConnectionString));
+            TextModerationPipelineTests.RegisterProvider(services, provider);
         }));
         using var author = await MySqlAccountAsync(factory, "case_author", "Moderator");
         using var reporter = await MySqlAccountAsync(factory, "case_reporter", "User");
         using var moderator = await MySqlAccountAsync(factory, "case_moderator", "Moderator");
         using var admin = await MySqlAccountAsync(factory, "case_admin", "Admin");
         await VerifyConcurrentReviewAsync(schema, author, reporter, moderator, admin);
+        await using (var scope = factory.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<TextModerationProcessor>().ProcessBatchAsync(default);
+        var analysis = await schema.ModerationAnalyses.AsNoTracking().SingleAsync();
+        Assert.Equal(ModerationAnalysisStatus.Completed, analysis.Status);
+        Assert.Equal("Reported review", Assert.Single(provider.Calls).Text);
+        Assert.Equal(await schema.ModerationCases.Select(item => item.ContentVersion).SingleAsync(), analysis.ContentVersion);
         await schema.ModerationCases.ExecuteUpdateAsync(setters =>
             setters.SetProperty(item => item.EvidenceExpiresAt, DateTime.UtcNow.AddMinutes(-1)));
         await new ModerationEvidenceRetention(schema, TimeProvider.System).ClearExpiredAsync(default);

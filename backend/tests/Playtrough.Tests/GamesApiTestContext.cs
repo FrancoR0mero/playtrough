@@ -26,7 +26,7 @@ internal sealed class GamesApiTestContext : IDisposable
     public RecordingGameCatalog Provider { get; } = new();
 
     public GamesApiTestContext(bool enableLimits = false, int? catalogLimit = 2, bool concurrent = false,
-        string environment = "Testing", TimeProvider? clock = null)
+        string environment = "Testing", TimeProvider? clock = null, Action<IServiceCollection>? configure = null)
     {
         _baseFactory = new LoginApiFactory(useIndependentConnections: concurrent, environment: environment);
         Factory = _baseFactory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
@@ -41,6 +41,7 @@ internal sealed class GamesApiTestContext : IDisposable
             });
             if (clock is not null) services.AddSingleton(clock);
             services.AddSingleton<IStartupFilter, GamesRemoteIpFilter>();
+            configure?.Invoke(services);
         }));
     }
 

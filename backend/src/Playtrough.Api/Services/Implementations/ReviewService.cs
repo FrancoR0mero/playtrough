@@ -4,12 +4,13 @@ using Microsoft.EntityFrameworkCore;
 using Playtrough.Api.Data;
 using Playtrough.Api.Dtos.Reviews;
 using Playtrough.Api.Models;
+using Playtrough.Api.Moderation;
 using Playtrough.Api.Services.Contracts;
 using Playtrough.Api.Services.Interfaces;
 
 namespace Playtrough.Api.Services.Implementations;
 
-public sealed class ReviewService(AppDbContext db, TimeProvider time, TimelineWriter timeline) : IReviewService
+public sealed class ReviewService(AppDbContext db, TimeProvider time, TimelineWriter timeline, TextModerationJobs? moderation = null) : IReviewService
 {
     public Task<ReviewResult> UpsertAsync(int userId, int gameId, decimal rating, string? text, CancellationToken ct = default)
     {
@@ -40,6 +41,7 @@ public sealed class ReviewService(AppDbContext db, TimeProvider time, TimelineWr
                 review.Rating = rating;
                 review.Text = cleanText;
                 review.ConcurrencyToken = Guid.NewGuid();
+                review.ModerationRevision = Guid.NewGuid();
                 if (!created) review.EditedAt = time.GetUtcNow().UtcDateTime;
                 try
                 {
@@ -170,6 +172,7 @@ public sealed class ReviewService(AppDbContext db, TimeProvider time, TimelineWr
                 entry.Property(value => value.Rating).IsModified = true;
                 entry.Property(value => value.Text).IsModified = true;
                 entry.Property(value => value.EditedAt).IsModified = true;
+                entry.Property(value => value.ModerationRevision).IsModified = true;
                 entry.Property(value => value.ConcurrencyToken).IsModified = true;
                 entry.Property(value => value.ConcurrencyToken).OriginalValue = previousToken;
             }
@@ -194,6 +197,8 @@ public sealed class ReviewService(AppDbContext db, TimeProvider time, TimelineWr
             // before reporting corruption: a concurrent edit/delete must be retried.
             await db.SaveChangesAsync(ct);
             if (affected != 1) throw new InvalidOperationException("Review counters are inconsistent.");
+            if (!delete && review.Text is not null && moderation is not null)
+                await moderation.EnqueueAsync(ReportContentType.Review, review.Id, ct);
             var summary = await GetSummaryAsync(review.GameId, ct);
             await transaction.CommitAsync(ct);
             return summary;

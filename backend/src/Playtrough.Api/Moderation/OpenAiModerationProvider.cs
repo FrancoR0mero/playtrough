@@ -14,7 +14,7 @@ internal sealed class OpenAiModerationProvider(HttpClient http, IOptions<TextMod
     private static readonly Uri Endpoint = new("https://api.openai.com/v1/moderations");
     private const int MaxResponseBytes = 32_768;
 
-    public async Task<TextModerationResult> AnalyzeAsync(string text, CancellationToken ct = default)
+    public async Task<TextModerationResult> AnalyzeAsync(string text, CancellationToken ct = default, string? model = null)
     {
         ct.ThrowIfCancellationRequested();
         var settings = options.Value;
@@ -22,13 +22,15 @@ internal sealed class OpenAiModerationProvider(HttpClient http, IOptions<TextMod
         if (string.IsNullOrWhiteSpace(text) || text.Length > settings.MaxInputCharacters * 2
             || text.EnumerateRunes().Count() > settings.MaxInputCharacters)
             throw new TextModerationException(TextModerationFailure.InvalidInput);
+        model ??= settings.Model;
+        if (!TextModerationOptions.IsModelIdentifier(model)) throw new TextModerationException(TextModerationFailure.InvalidInput);
         budget.Acquire();
 
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(settings.TimeoutSeconds), clock);
         using var operation = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);
         using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint)
         {
-            Content = JsonContent.Create(new { model = settings.Model, input = text }),
+            Content = JsonContent.Create(new { model, input = text }),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.ApiKey);
         try
