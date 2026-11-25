@@ -1,6 +1,7 @@
 namespace Playtrough.Api.Models;
 
 public enum UserSubscriptionStatus { Pending, Active, PastDue, Canceled, Expired }
+public enum SubscriptionCancellationStatus { Pending, Confirmed, Rejected }
 
 public sealed class UserSubscription
 {
@@ -15,6 +16,9 @@ public sealed class UserSubscription
     public long? ExternalVersion { get; set; }
     public DateTime? CurrentPeriodStart { get; set; }
     public DateTime? NextReconcileAt { get; set; }
+    public SubscriptionCancellationStatus? CancellationStatus { get; set; }
+    public Guid? CancellationLeaseId { get; set; }
+    public DateTime? CancellationRetryAt { get; set; }
     public UserSubscriptionStatus Status { get; set; }
     public DateTime? PaidThrough { get; set; }
     public DateTime? GraceUntil { get; set; }

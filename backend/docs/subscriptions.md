@@ -40,15 +40,26 @@ El checkout empieza deshabilitado. En Development se puede habilitar `Subscripti
 
 El procesador consulta la suscripción y la factura canónicas y luego obtiene el pago por su ID. Vincula la suscripción por la referencia original del alta y verifica que el pagador, el importe, la moneda y la frecuencia mensual coincidan. La autorización de la suscripción y la existencia de una factura programada mantienen la cuenta en Free mientras no haya un cobro aprobado que cubra el período actual. [Obtener factura](https://www.mercadopago.com.ar/developers/es/reference/online-payments/subscriptions/get-authorized-payment/get) y [obtener pago](https://www.mercadopago.com.ar/developers/es/reference/online-payments/subscriptions/get-payment/get).
 
-Cada período comienza en `debit_date` de la factura y termina al sumar un mes calendario. Una aprobación anticipada queda registrada y surte efecto desde el inicio del período. Las facturas recibidas fuera de orden conservan su fecha original. La transacción de confirmación deduplica por ID de factura y de pago, actualiza el límite de acceso y guarda el historial y el aviso de primera activación. El aviso enlaza a **Mi suscripción**.
+Cada período comienza en `debit_date` de la factura y termina al sumar un mes calendario. Una aprobación anticipada queda registrada y surte efecto desde el inicio del período. Las facturas recibidas fuera de orden conservan su fecha original. La transacción registra cada ID de pago una sola vez y admite varios intentos por factura. Una segunda aprobación para el mismo período conserva la fecha de fin. El aviso de primera activación enlaza a **Mi suscripción**.
 
-Una tarea periódica revisa las suscripciones habilitadas aunque falte el webhook. Hace un barrido cada 30 segundos y programa la siguiente consulta de cada suscripción a cinco minutos. También busca altas cuyo resultado quedó incierto. Las políticas de rechazo, expiración, cancelación y contracargos se completan en fases posteriores.
+Una tarea periódica revisa las suscripciones habilitadas aunque falte el webhook. Hace un barrido cada 30 segundos y programa la siguiente consulta de cada suscripción a cinco minutos. También busca altas cuyo resultado quedó incierto y vuelve a comprobar los cobros que sostienen el acceso.
 
 ### Prueba de confirmación
 
 1. En el entorno de prueba de Mercado Pago, configurá un endpoint HTTPS que reenvíe al webhook local. Activá los tópicos indicados y cargá el secreto como `SubscriptionCheckout__WebhookSecret` o User Secrets. El acceso de la pasarela conserva el modo de prueba del alta.
 2. Iniciá backend y Angular, abrí `/plans` y prepará el checkout. Antes del pago, consultá `/subscription` y verificá **Pendiente de confirmación** y plan **Free**.
 3. Con un cobro de prueba confirmado, verificá el aviso de activación y que **Mi suscripción** muestre **Premium** y la fecha del período. Los tests con transporte simulado cubren firma inválida, repetición, cobros ajenos, facturas recibidas fuera de orden, aprobación anticipada y recuperación cuando falta un webhook.
+
+## Cancelación, cobros rechazados y vencimiento
+
+- `POST /api/subscriptions/me/cancel` toma la cuenta del JWT. Devuelve `200` con `confirmed` cuando Mercado Pago confirma la baja, `202` con `pending` si queda pendiente y `422` ante un rechazo definitivo. Si se pierde la respuesta, la tarea periódica vuelve a consultar el estado en Mercado Pago antes de repetir la solicitud. Se conserva el acceso del período pagado y se elimina la próxima renovación al confirmar. [Gestionar suscripciones](https://www.mercadopago.com.ar/developers/es/docs/subscriptions/subscription-management).
+- Un primer cobro rechazado deja la cuenta en Free. Después de un período pagado, el acceso se conserva hasta su fecha de fin y durante la gracia configurada, si corresponde. `SubscriptionCheckout__GraceDays` acepta entre 0 y 30 días y vale 0 por defecto. Al vencer el plazo, la cuenta pasa a Free aunque la tarea periódica aún no haya enviado el aviso. Un cobro posterior aprobado restablece el acceso correspondiente.
+- Un contracargo o reembolso total deja sin efecto el período financiado por ese pago. Un reembolso parcial conserva el acceso. Los avisos de rechazo y vencimiento enlazan a **Mi suscripción**. [Cancelaciones y devoluciones](https://www.mercadopago.com.ar/developers/en/docs/subscriptions/additional-content/cancellations-and-refunds).
+
+### Prueba de cancelación y vencimiento
+
+1. Con la integración de prueba habilitada y un período pagado, abrí **Mi suscripción**, elegí **Cancelar renovación** y confirmá. Si la operación demora, usá **Actualizar estado**. Cuando se confirme, verificá que figure **Renovación cancelada** y que **Fin del acceso** conserve la fecha pagada.
+2. Con un cobro rechazado en el entorno de prueba, revisá el aviso de pago y el plan efectivo. Si existía un período pagado, verificá el corte al vencer el período o la gracia configurada. Podés reproducir el corte, el reintento y las devoluciones con los casos de `SubscriptionConfirmationTests`, que fijan el reloj y simulan las respuestas del proveedor.
 
 ## Verificación local
 

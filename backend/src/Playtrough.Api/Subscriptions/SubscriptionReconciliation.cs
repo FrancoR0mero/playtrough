@@ -8,7 +8,8 @@ namespace Playtrough.Api.Subscriptions;
 
 internal sealed class SubscriptionReconciliation(AppDbContext db, ISubscriptionPaymentGateway checkout,
     ISubscriptionConfirmationGateway gateway, PaymentConfirmation confirmation, IOptions<SubscriptionCheckoutOptions> options,
-    TimeProvider clock, ILogger<SubscriptionReconciliation> logger)
+    SubscriptionCancellation cancellation, SubscriptionExpiration expiration, TimeProvider clock,
+    ILogger<SubscriptionReconciliation> logger)
 {
     internal async Task HandleAsync(PaymentWebhookReceipt receipt, CancellationToken ct)
     {
@@ -31,12 +32,17 @@ internal sealed class SubscriptionReconciliation(AppDbContext db, ISubscriptionP
 
     internal async Task ReconcileDueAsync(CancellationToken ct)
     {
-        if (!options.Value.Enabled) return;
+        if (!options.Value.Enabled)
+        {
+            await expiration.ExpireDueAsync(ct);
+            return;
+        }
+        await cancellation.ReconcileDueAsync(ct);
         var now = clock.GetUtcNow().UtcDateTime;
         var due = db.UserSubscriptions.AsNoTracking().Where(item => item.Provider == MercadoPagoSubscriptionGateway.Provider
             && item.CheckoutOwnerId != null && (item.Status == UserSubscriptionStatus.Pending
                 || item.Status == UserSubscriptionStatus.Active || item.Status == UserSubscriptionStatus.PastDue
-                || item.Status == UserSubscriptionStatus.Expired)
+                || item.Status == UserSubscriptionStatus.Expired || item.Status == UserSubscriptionStatus.Canceled)
             && (item.NextReconcileAt == null || item.NextReconcileAt <= now));
         var ids = await due.OrderBy(item => item.NextReconcileAt).ThenBy(item => item.Id).Select(item => item.Id).Take(20).ToArrayAsync(ct);
         foreach (var id in ids)
@@ -62,6 +68,7 @@ internal sealed class SubscriptionReconciliation(AppDbContext db, ISubscriptionP
                 logger.LogWarning("Subscription reconciliation failed for {SubscriptionId} ({FailureType}).", id, error.GetType().Name);
             }
         }
+        await expiration.ExpireDueAsync(ct);
     }
 
     private async Task SyncAsync(string externalId, CancellationToken ct)
@@ -82,7 +89,7 @@ internal sealed class SubscriptionReconciliation(AppDbContext db, ISubscriptionP
             var paidThrough = await db.UserSubscriptions.Where(item => item.Id == id.Value)
                 .Select(item => item.PaidThrough).SingleAsync(ct);
             var accepted = await db.PaymentRecords.Where(item => item.SubscriptionId == id.Value && item.Status == "approved"
-                && (item.PeriodEnd <= paidThrough || item.PeriodStart > now))
+                && (item.PeriodEnd <= now && item.PeriodEnd != paidThrough || item.PeriodStart > now))
                 .Select(item => item.ExternalPaymentId).ToArrayAsync(ct);
             appliedOrFuture.UnionWith(accepted);
         }

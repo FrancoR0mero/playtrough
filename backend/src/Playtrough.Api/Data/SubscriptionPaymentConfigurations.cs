@@ -27,11 +27,12 @@ internal sealed class PaymentRecordConfiguration : IEntityTypeConfiguration<Paym
         entity.Property(item => item.Amount).HasPrecision(12, 2);
         entity.Property(item => item.Currency).HasMaxLength(3);
         entity.Property(item => item.ApprovedAt).HasConversion(LibraryConversions.Utc);
+        entity.Property(item => item.ProviderUpdatedAt).HasConversion(LibraryConversions.Utc);
         entity.Property(item => item.PeriodStart).HasConversion(LibraryConversions.Utc);
         entity.Property(item => item.PeriodEnd).HasConversion(LibraryConversions.Utc);
         entity.HasOne<UserSubscription>().WithMany().HasForeignKey(item => item.SubscriptionId).OnDelete(DeleteBehavior.Restrict);
         entity.HasIndex(item => new { item.Provider, item.ExternalPaymentId }).IsUnique();
-        entity.HasIndex(item => new { item.Provider, item.ExternalInvoiceId }).IsUnique();
+        entity.HasIndex(item => new { item.Provider, item.ExternalInvoiceId });
         entity.HasIndex(item => new { item.SubscriptionId, item.ApprovedAt, item.Id });
     }
 }

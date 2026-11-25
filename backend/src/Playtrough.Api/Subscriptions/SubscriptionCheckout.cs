@@ -27,6 +27,7 @@ public sealed class SubscriptionCheckout(AppDbContext db, ISubscriptionPaymentGa
         if (operation.Subscription.Plan.Version != request.PlanVersion) return (null, "checkout_plan_changed");
         if (operation.Status == SubscriptionOperationStatus.Rejected) return (null, "checkout_rejected");
         if (operation.Subscription.Status != UserSubscriptionStatus.Pending) return (null, "checkout_subscription_exists");
+        if (operation.Subscription.CancellationStatus == SubscriptionCancellationStatus.Pending) return (Response(null), null);
         if (operation.Subscription.ExternalStatus is not (null or "pending")) return (Response(null), null);
         if (operation.Status == SubscriptionOperationStatus.Ready) return (Response(operation.CheckoutUrl), null);
 

@@ -133,7 +133,7 @@ public sealed class NotificationCenter(AppDbContext db, TimelineEntryAccess time
                 {
                     nameof(ModerationDecisionApplied) or nameof(ModerationContentRestored)
                         or nameof(ModerationAppealResolved) => "/account/moderation",
-                    nameof(SubscriptionActivated) => "/subscription",
+                    nameof(SubscriptionActivated) or nameof(PaymentFailed) or nameof(SubscriptionExpired) => "/subscription",
                     _ => null,
                 }),
             _ => ("Tenés una notificación.", null),

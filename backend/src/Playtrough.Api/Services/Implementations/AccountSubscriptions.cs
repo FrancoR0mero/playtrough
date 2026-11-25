@@ -30,9 +30,15 @@ public sealed class AccountSubscriptions(AppDbContext db, TimeProvider clock, IO
 
         var renewal = status == UserSubscriptionStatus.Active && item.NextRenewalAt > now ? item.NextRenewalAt : null;
         var canResume = options.Value.Enabled && status == UserSubscriptionStatus.Pending
+            && item.CancellationStatus != SubscriptionCancellationStatus.Pending
             && (item.ExternalStatus is null or "pending")
             && await db.SubscriptionOperations.AnyAsync(operation => operation.SubscriptionId == item.Id, ct);
+        var canCancel = options.Value.Enabled && item.Provider == MercadoPagoSubscriptionGateway.Provider
+            && item.CheckoutOwnerId == userId && item.ExternalSubscriptionId is not null
+            && item.CancellationStatus is not (SubscriptionCancellationStatus.Pending or SubscriptionCancellationStatus.Confirmed);
+        var cancellationStatus = item.CancellationStatus is { } cancellation
+            ? JsonNamingPolicy.CamelCase.ConvertName(cancellation.ToString()) : null;
         return new(JsonNamingPolicy.CamelCase.ConvertName(status.ToString()), hasAccess ? plan.Code : "free",
-            plan, renewal, accessEndsAt, canResume);
+            plan, renewal, accessEndsAt, canResume, canCancel, cancellationStatus);
     }
 }

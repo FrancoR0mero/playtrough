@@ -180,6 +180,151 @@ public sealed class SubscriptionConfirmationTests
         Assert.Equal(agreement.PayerId, payment.PayerId);
         Assert.Equal(8500m, payment.Price);
         Assert.Equal("approved", payment.Status);
+        Assert.Equal("canceled", (await gateway.CancelAsync(External, default)).Status);
+    }
+
+    [Fact]
+    public async Task CancellationWaitsForConfirmationRecoversALostResponseAndExpiresOnce()
+    {
+        var clock = Clock();
+        var gateway = new ConfirmationGateway();
+        using var context = Context(gateway, clock);
+        using var customer = await context.AuthenticatedClientAsync();
+        using var other = await context.AuthenticatedClientAsync();
+        using var anonymous = context.Factory.CreateClient();
+        await using var scope = context.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await SetUpAsync(db, gateway);
+        var start = clock.UtcNow.AddDays(-3);
+        gateway.AddInvoice(101, 301, start);
+        await scope.ServiceProvider.GetRequiredService<SubscriptionReconciliation>().ReconcileDueAsync(default);
+        const string cancel = "/api/subscriptions/me/cancel";
+        using var unauthenticated = await anonymous.PostAsync(cancel, null);
+        using var unrelated = await other.PostAsync(cancel, null);
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthenticated.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, unrelated.StatusCode);
+        Assert.True((await Account(customer)).CanCancel);
+
+        gateway.OnCancel = () => throw new SubscriptionGatewayException(rejected: true);
+        using var rejected = await customer.PostAsync(cancel, null);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, rejected.StatusCode);
+        Assert.Equal("rejected", (await Account(customer)).CancellationStatus);
+
+        gateway.OnCancel = () =>
+        {
+            gateway.Agreement = gateway.Agreement with { Status = "canceled", Version = 3 };
+            throw new SubscriptionGatewayException();
+        };
+        using var uncertain = await customer.PostAsync(cancel, null);
+        using var repeated = await customer.PostAsync(cancel, null);
+        Assert.Equal(HttpStatusCode.Accepted, uncertain.StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, repeated.StatusCode);
+        var pending = await Account(customer);
+        Assert.Equal("pending", pending.CancellationStatus);
+        Assert.Equal("active", pending.Status);
+        Assert.NotNull(pending.NextRenewalAt);
+        Assert.Equal(2, gateway.CancelCalls);
+
+        clock.UtcNow = clock.UtcNow.AddSeconds(31);
+        await scope.ServiceProvider.GetRequiredService<SubscriptionCancellation>().ReconcileDueAsync(default);
+        using var confirmed = await customer.PostAsync(cancel, null);
+        Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
+        var canceled = await Account(customer);
+        Assert.Equal("confirmed", canceled.CancellationStatus);
+        Assert.Equal("canceled", canceled.Status);
+        Assert.Equal("premium", canceled.EffectivePlan);
+        Assert.Equal(pending.AccessEndsAt, canceled.AccessEndsAt);
+        Assert.Null(canceled.NextRenewalAt);
+        Assert.Equal(2, gateway.CancelCalls);
+        Assert.Single(await db.SubscriptionStateHistory.Where(item => item.Reason == "cancellation").ToArrayAsync());
+
+        clock.UtcNow = start.AddMonths(1);
+        var expiration = scope.ServiceProvider.GetRequiredService<SubscriptionExpiration>();
+        await expiration.ExpireDueAsync(default);
+        await expiration.ExpireDueAsync(default);
+        var expired = await db.UserSubscriptions.AsNoTracking().SingleAsync();
+        Assert.Equal(UserSubscriptionStatus.Expired, expired.Status);
+        Assert.Null(expired.CheckoutOwnerId);
+        Assert.Single(await db.OutboxMessages.Where(item => item.Type == nameof(SubscriptionExpired)).ToArrayAsync());
+    }
+
+    [Fact]
+    public async Task RejectionGrantsGraceOnlyAfterPaidCoverageAndAnotherAttemptMaySucceed()
+    {
+        var clock = Clock();
+        var gateway = new ConfirmationGateway();
+        using var context = Context(gateway, clock,
+            services => services.PostConfigure<SubscriptionCheckoutOptions>(options => options.GraceDays = 2));
+        using var customer = await context.AuthenticatedClientAsync();
+        await using var scope = context.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await SetUpAsync(db, gateway);
+        var confirmation = scope.ServiceProvider.GetRequiredService<PaymentConfirmation>();
+        var expiration = scope.ServiceProvider.GetRequiredService<SubscriptionExpiration>();
+        var id = await db.UserSubscriptions.Select(item => item.Id).SingleAsync();
+        var start = clock.UtcNow.AddDays(-3);
+        var boundary = start.AddMonths(1);
+        gateway.AddInvoice(101, 301, start);
+        var first = gateway.Payments[301] with { Status = "rejected", DateApproved = null };
+        await confirmation.RecordAsync(id, gateway.Agreement, gateway.Invoices[101], first, default);
+        var unpaid = await Account(customer);
+        Assert.Equal("pastDue", unpaid.Status);
+        Assert.Equal("free", unpaid.EffectivePlan);
+        Assert.Null(unpaid.AccessEndsAt);
+
+        var retry = gateway.Payments[301] with { Id = 302 };
+        await confirmation.RecordAsync(id, gateway.Agreement, gateway.Invoices[101] with { PaymentId = 302 }, retry, default);
+        Assert.Equal("premium", (await Account(customer)).EffectivePlan);
+        clock.UtcNow = boundary;
+        gateway.AddInvoice(102, 303, boundary);
+        var rejected = gateway.Payments[303] with { Status = "rejected", DateApproved = null };
+        for (var attempt = 0; attempt < 2; attempt++)
+            await confirmation.RecordAsync(id, gateway.Agreement, gateway.Invoices[102], rejected, default);
+        var grace = await db.UserSubscriptions.AsNoTracking().SingleAsync();
+        Assert.Equal(UserSubscriptionStatus.PastDue, grace.Status);
+        Assert.Equal(boundary.UtcDateTime, grace.PaidThrough);
+        Assert.Equal(boundary.AddDays(2).UtcDateTime, grace.GraceUntil);
+        Assert.Equal(3, await db.PaymentRecords.CountAsync());
+        Assert.Equal(2, await db.OutboxMessages.CountAsync(item => item.Type == nameof(PaymentFailed)));
+
+        clock.UtcNow = boundary.AddDays(2).AddMilliseconds(-1);
+        await expiration.ExpireDueAsync(default);
+        Assert.Equal(UserSubscriptionStatus.PastDue, await db.UserSubscriptions.Select(item => item.Status).SingleAsync());
+        clock.UtcNow = boundary.AddDays(2);
+        await expiration.ExpireDueAsync(default);
+        Assert.Equal(UserSubscriptionStatus.Expired, await db.UserSubscriptions.Select(item => item.Status).SingleAsync());
+    }
+
+    [Fact]
+    public async Task OnlyAFullReversalOfCurrentCoverageRevokesAccessAndAnOldApprovalCannotRestoreIt()
+    {
+        var clock = Clock();
+        var gateway = new ConfirmationGateway();
+        using var context = Context(gateway, clock);
+        using var customer = await context.AuthenticatedClientAsync();
+        await using var scope = context.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await SetUpAsync(db, gateway);
+        var confirmation = scope.ServiceProvider.GetRequiredService<PaymentConfirmation>();
+        var id = await db.UserSubscriptions.Select(item => item.Id).SingleAsync();
+        var start = clock.UtcNow.AddDays(-3);
+        gateway.AddInvoice(100, 300, start.AddMonths(-1));
+        gateway.AddInvoice(101, 301, start);
+        await Record(100, gateway.Payments[300]);
+        await Record(101, gateway.Payments[301]);
+        await Record(100, gateway.Payments[300] with { Status = "charged_back", LastUpdated = clock.UtcNow });
+        await Record(101, gateway.Payments[301] with { RefundedAmount = 100, LastUpdated = clock.UtcNow });
+        Assert.Equal("premium", (await Account(customer)).EffectivePlan);
+
+        await Record(101, gateway.Payments[301] with { RefundedAmount = 8500, LastUpdated = clock.UtcNow.AddSeconds(1) });
+        await Record(101, gateway.Payments[301]);
+        Assert.Equal("free", (await Account(customer)).EffectivePlan);
+        Assert.Null(await db.UserSubscriptions.Select(item => item.PaidThrough).SingleAsync());
+        Assert.Single(await db.SubscriptionStateHistory.Where(item => item.Reason == "payment_reversal").ToArrayAsync());
+        Assert.Single(await db.OutboxMessages.Where(item => item.Type == nameof(SubscriptionExpired)).ToArrayAsync());
+
+        Task Record(long invoice, ProviderPayment payment)
+            => confirmation.RecordAsync(id, gateway.Agreement, gateway.Invoices[invoice], payment, default);
     }
 
     private static async Task SetUpAsync(AppDbContext db, ConfirmationGateway gateway)
@@ -230,13 +375,17 @@ public sealed class SubscriptionConfirmationTests
             });
             services.RemoveAll<ISubscriptionConfirmationGateway>();
             services.AddSingleton<ISubscriptionConfirmationGateway>(gateway);
+            services.RemoveAll<ISubscriptionCancellationGateway>();
+            services.AddSingleton<ISubscriptionCancellationGateway>(gateway);
             configure?.Invoke(services);
         });
 
-    private sealed class ConfirmationGateway : ISubscriptionConfirmationGateway
+    private sealed class ConfirmationGateway : ISubscriptionConfirmationGateway, ISubscriptionCancellationGateway
     {
         internal ProviderAgreement Agreement { get; set; } = null!;
         internal int AgreementReads { get; private set; }
+        internal int CancelCalls { get; private set; }
+        internal Func<ProviderAgreement>? OnCancel { get; set; }
         internal Dictionary<long, ProviderInvoice> Invoices { get; } = [];
         internal Dictionary<long, ProviderPayment> Payments { get; } = [];
 
@@ -254,6 +403,13 @@ public sealed class SubscriptionConfirmationTests
         }
 
         public Task<ProviderInvoice> GetInvoiceAsync(long id, CancellationToken ct) => Task.FromResult(Invoices[id]);
+        public Task<ProviderAgreement> CancelAsync(string id, CancellationToken ct)
+        {
+            Assert.Equal(External, id);
+            CancelCalls++;
+            return Task.FromResult(OnCancel!());
+        }
+
         public Task<ProviderPayment> GetPaymentAsync(long id, CancellationToken ct) => Task.FromResult(Payments[id]);
         public Task<IReadOnlyList<ProviderInvoice>> FindInvoicesAsync(string? agreementId, long? paymentId, CancellationToken ct)
             => Task.FromResult<IReadOnlyList<ProviderInvoice>>(Invoices.Values
@@ -263,7 +419,7 @@ public sealed class SubscriptionConfirmationTests
 
     private sealed class Transport : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var json = request.RequestUri!.AbsolutePath switch
             {
@@ -281,8 +437,14 @@ public sealed class SubscriptionConfirmationTests
                     """,
                 _ => throw new InvalidOperationException(),
             };
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-                { Content = new StringContent(json, Encoding.UTF8, "application/json") });
+            if (request.Method == HttpMethod.Put)
+            {
+                Assert.Equal("/preapproval/agreement123", request.RequestUri.AbsolutePath);
+                Assert.Equal("""{"status":"canceled"}""", await request.Content!.ReadAsStringAsync(ct));
+                json = json.Replace("authorized", "canceled", StringComparison.Ordinal);
+            }
+            return new HttpResponseMessage(HttpStatusCode.OK)
+                { Content = new StringContent(json, Encoding.UTF8, "application/json") };
         }
     }
 }

@@ -15,4 +15,9 @@ public sealed record ProviderInvoice(long Id, string AgreementId, string? Refere
     string Currency, DateTimeOffset DebitDate, long? PaymentId);
 
 public sealed record ProviderPayment(long Id, long? PayerId, string Status, decimal Price, string Currency,
-    DateTimeOffset? DateApproved, bool? LiveMode);
+    DateTimeOffset? DateApproved, bool? LiveMode, DateTimeOffset? LastUpdated = null, decimal? RefundedAmount = null);
+
+public interface ISubscriptionCancellationGateway
+{
+    Task<ProviderAgreement> CancelAsync(string id, CancellationToken ct);
+}

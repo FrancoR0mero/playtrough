@@ -11,7 +11,8 @@ namespace Playtrough.Api.Controllers;
 
 [ApiController, Authorize, Route("api/subscriptions"), Tags("Subscriptions")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AccountSubscriptionsController(AccountSubscriptions subscriptions, SubscriptionCheckout checkout) : ControllerBase
+public sealed class AccountSubscriptionsController(AccountSubscriptions subscriptions, SubscriptionCheckout checkout,
+    SubscriptionCancellation cancellation) : ControllerBase
 {
     /// <summary>Consultar la suscripción de la cuenta autenticada y su acceso vigente.</summary>
     [HttpGet("me"), AllowWhileSuspended]
@@ -21,6 +22,29 @@ public sealed class AccountSubscriptionsController(AccountSubscriptions subscrip
     {
         if (JwtHubUserIdProvider.GetUserId(User) is not { } subject) return Challenge();
         return Ok(await subscriptions.MineAsync(int.Parse(subject, CultureInfo.InvariantCulture), ct));
+    }
+
+    /// <summary>Cancelar la renovación de Mercado Pago para la cuenta autenticada.</summary>
+    [HttpPost("me/cancel"), AllowWhileSuspended]
+    [ProducesResponseType(typeof(SubscriptionCancellationDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(SubscriptionCancellationDto), StatusCodes.Status202Accepted)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<ActionResult<SubscriptionCancellationDto>> Cancel(CancellationToken ct)
+    {
+        if (JwtHubUserIdProvider.GetUserId(User) is not { } subject) return Challenge();
+        var result = await cancellation.RequestAsync(int.Parse(subject, CultureInfo.InvariantCulture), ct);
+        if (result == "confirmed") return Ok(new SubscriptionCancellationDto(result));
+        if (result == "pending") return Accepted(new SubscriptionCancellationDto(result));
+        var (status, title) = result switch
+        {
+            "disabled" => (503, "La gestión de Mercado Pago está deshabilitada."),
+            "rejected" => (422, "Mercado Pago rechazó la cancelación."),
+            _ => (404, "No hay una renovación disponible para cancelar."),
+        };
+        return Problem(statusCode: status, title: title,
+            extensions: new Dictionary<string, object?> { ["code"] = $"cancellation_{result}" });
     }
 
     /// <summary>Iniciar o recuperar un checkout de prueba para la cuenta autenticada.</summary>

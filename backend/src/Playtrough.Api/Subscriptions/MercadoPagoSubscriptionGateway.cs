@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 namespace Playtrough.Api.Subscriptions;
 
 internal sealed class MercadoPagoSubscriptionGateway(HttpClient http, IOptions<SubscriptionCheckoutOptions> options)
-    : ISubscriptionPaymentGateway, ISubscriptionConfirmationGateway
+    : ISubscriptionPaymentGateway, ISubscriptionConfirmationGateway, ISubscriptionCancellationGateway
 {
     internal const string Provider = "mercadopago";
     private const string Endpoint = "https://api.mercadopago.com/preapproval";
@@ -63,7 +63,19 @@ internal sealed class MercadoPagoSubscriptionGateway(HttpClient http, IOptions<S
     {
         if (!MercadoPagoWebhookSignature.IsIdentifier(id)) throw new SubscriptionGatewayException();
         using var request = Request(HttpMethod.Get, Endpoint + "/" + id);
-        var item = await SendAsync<Preapproval>(request, ct);
+        return Agreement(await SendAsync<Preapproval>(request, ct), id);
+    }
+
+    public async Task<ProviderAgreement> CancelAsync(string id, CancellationToken ct)
+    {
+        if (!MercadoPagoWebhookSignature.IsIdentifier(id)) throw new SubscriptionGatewayException();
+        using var request = Request(HttpMethod.Put, Endpoint + "/" + id);
+        request.Content = JsonContent.Create(new { status = "canceled" });
+        return Agreement(await SendAsync<Preapproval>(request, ct), id);
+    }
+
+    private static ProviderAgreement Agreement(Preapproval item, string id)
+    {
         if (item.Id != id || !MercadoPagoWebhookSignature.IsIdentifier(item.ExternalReference) || item.Version is not >= 0
             || item.Status is not ("pending" or "authorized" or "paused" or "cancelled" or "canceled")
             || item.AutoRecurring is not { Frequency: 1, FrequencyType: "months", TransactionAmount: > 0, CurrencyId.Length: 3 } terms)
@@ -108,7 +120,8 @@ internal sealed class MercadoPagoSubscriptionGateway(HttpClient http, IOptions<S
         if (item.Id != id || item.Status is not { Length: > 0 and <= 24 } status
             || item.TransactionAmount is not > 0 || item.CurrencyId is not { Length: 3 } currency)
             throw new SubscriptionGatewayException();
-        return new(id, item.Payer?.Id, status, item.TransactionAmount.Value, currency, item.DateApproved, item.LiveMode);
+        return new(id, item.Payer?.Id, status, item.TransactionAmount.Value, currency, item.DateApproved, item.LiveMode,
+            item.DateLastUpdated, item.TransactionAmountRefunded);
     }
 
     private static ProviderInvoice InvoiceData(Invoice item)
@@ -141,7 +154,7 @@ internal sealed class MercadoPagoSubscriptionGateway(HttpClient http, IOptions<S
         {
             using var response = await http.SendAsync(request, ct);
             if (!response.IsSuccessStatusCode)
-                throw new SubscriptionGatewayException(request.Method == HttpMethod.Post
+                throw new SubscriptionGatewayException((request.Method == HttpMethod.Post || request.Method == HttpMethod.Put)
                     && response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity);
             return await response.Content.ReadFromJsonAsync<T>(Json, ct) ?? throw new SubscriptionGatewayException();
         }
@@ -184,5 +197,5 @@ internal sealed class MercadoPagoSubscriptionGateway(HttpClient http, IOptions<S
     private sealed record InvoicePage(Paging? Paging, Invoice[]? Results);
     private sealed record Resource(long Id);
     private sealed record Payment(long Id, Resource? Payer, string? Status, decimal? TransactionAmount, string? CurrencyId,
-        DateTimeOffset? DateApproved, bool? LiveMode);
+        DateTimeOffset? DateApproved, bool? LiveMode, DateTimeOffset? DateLastUpdated, decimal? TransactionAmountRefunded);
 }

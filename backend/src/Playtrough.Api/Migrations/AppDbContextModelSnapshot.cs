@@ -2241,7 +2241,7 @@ namespace Playtrough.Api.Migrations
                         .HasPrecision(12, 2)
                         .HasColumnType("decimal(12,2)");
 
-                    b.Property<DateTime>("ApprovedAt")
+                    b.Property<DateTime?>("ApprovedAt")
                         .HasColumnType("datetime(6)");
 
                     b.Property<string>("Currency")
@@ -2270,6 +2270,9 @@ namespace Playtrough.Api.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("varchar(32)");
 
+                    b.Property<DateTime?>("ProviderUpdatedAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(24)
@@ -2280,8 +2283,7 @@ namespace Playtrough.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Provider", "ExternalInvoiceId")
-                        .IsUnique();
+                    b.HasIndex("Provider", "ExternalInvoiceId");
 
                     b.HasIndex("Provider", "ExternalPaymentId")
                         .IsUnique();
@@ -3003,6 +3005,16 @@ namespace Playtrough.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    b.Property<Guid?>("CancellationLeaseId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("CancellationRetryAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("CancellationStatus")
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
                     b.Property<int?>("CheckoutOwnerId")
                         .HasColumnType("int");
 
@@ -3059,7 +3071,11 @@ namespace Playtrough.Api.Migrations
 
                     b.HasIndex("UserId", "Id");
 
+                    b.HasIndex("CancellationStatus", "CancellationRetryAt", "Id");
+
                     b.HasIndex("Provider", "NextReconcileAt", "Id");
+
+                    b.HasIndex("Status", "PaidThrough", "Id");
 
                     b.ToTable("UserSubscriptions");
                 });

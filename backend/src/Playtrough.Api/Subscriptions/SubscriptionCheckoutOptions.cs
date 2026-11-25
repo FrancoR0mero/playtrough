@@ -12,6 +12,7 @@ public sealed class SubscriptionCheckoutOptions
     public string WebhookSecret { get; set; } = "";
     public string ReturnUrl { get; set; } = "";
     [Range(1, 20)] public int TimeoutSeconds { get; set; } = 10;
+    [Range(0, 30)] public int GraceDays { get; set; }
 
     internal bool HasTestToken()
         => AccessToken.Length is > 5 and <= 512 && AccessToken.StartsWith("TEST-", StringComparison.Ordinal)
@@ -43,8 +44,11 @@ internal static class ConfigureSubscriptionCheckout
         services.AddScoped<MercadoPagoWebhooks>();
         services.AddScoped<SubscriptionReconciliation>();
         services.AddScoped<PaymentConfirmation>();
+        services.AddScoped<SubscriptionCancellation>();
+        services.AddScoped<SubscriptionExpiration>();
         services.AddScoped<ISubscriptionPaymentGateway>(services => services.GetRequiredService<MercadoPagoSubscriptionGateway>());
         services.AddScoped<ISubscriptionConfirmationGateway>(services => services.GetRequiredService<MercadoPagoSubscriptionGateway>());
+        services.AddScoped<ISubscriptionCancellationGateway>(services => services.GetRequiredService<MercadoPagoSubscriptionGateway>());
         services.AddScoped<Playtrough.Api.Events.IOutboxHandler, PaymentWebhookHandler>();
         if (!environment.IsEnvironment("Testing")) services.AddHostedService<SubscriptionReconciliationWorker>();
         services.AddHttpClient<MercadoPagoSubscriptionGateway>((services, client) =>

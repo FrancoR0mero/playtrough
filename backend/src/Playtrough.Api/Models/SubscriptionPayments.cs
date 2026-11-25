@@ -19,7 +19,8 @@ public sealed class PaymentRecord
     public required string Status { get; set; }
     public decimal Amount { get; init; }
     public required string Currency { get; init; }
-    public DateTime ApprovedAt { get; init; }
+    public DateTime? ApprovedAt { get; set; }
+    public DateTime? ProviderUpdatedAt { get; set; }
     public DateTime PeriodStart { get; init; }
     public DateTime PeriodEnd { get; init; }
 }
