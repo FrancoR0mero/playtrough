@@ -42,6 +42,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ModerationPolicyVersion> ModerationPolicyVersions => Set<ModerationPolicyVersion>();
     public DbSet<ModerationAnalysis> ModerationAnalyses => Set<ModerationAnalysis>();
     public DbSet<ModerationDecision> ModerationDecisions => Set<ModerationDecision>();
+    public DbSet<ModerationAppeal> ModerationAppeals => Set<ModerationAppeal>();
     public DbSet<UserSanction> UserSanctions => Set<UserSanction>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -52,6 +53,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.ApplyConfiguration(new ModerationAnalysisConfiguration());
         builder.ApplyConfiguration(new ModerationPolicyConfiguration());
         builder.ApplyConfiguration(new ModerationDecisionConfiguration());
+        builder.ApplyConfiguration(new ModerationAppealConfiguration());
         builder.ApplyConfiguration(new UserSanctionConfiguration());
         builder.ApplyConfiguration(new GameConfiguration());
         builder.ApplyConfiguration(new ReviewConfiguration());

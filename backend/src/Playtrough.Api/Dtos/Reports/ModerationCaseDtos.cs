@@ -17,12 +17,14 @@ public sealed class ModerationCaseListRequest : ModerationPageRequest
     public ModerationPriority? Priority { get; init; }
     public ReportContentType? ContentType { get; init; }
     public ModerationCaseSource? Source { get; init; }
+    public bool AppealsOnly { get; init; }
 }
 
 public sealed record ModerationPage<T>(IReadOnlyList<T> Items, int Page, int PageSize, bool HasMore);
 
 public sealed record ModerationCaseSummary(string Id, string ContentType, string ContentId, string ContentVersion, string Status,
-    string Priority, string Source, DateTime CreatedAt, int? AssignedModeratorId, Guid ConcurrencyToken, int ReportCount);
+    string Priority, string Source, DateTime CreatedAt, int? AssignedModeratorId, Guid ConcurrencyToken, int ReportCount,
+    bool HasPendingAppeal = false);
 
 public sealed record ModerationReportSummary(string Id, int ReporterId, string Reason, DateTime CreatedAt);
 
@@ -31,7 +33,7 @@ public sealed record ModerationEvidence(string? Text, decimal? Rating, string? U
 
 public sealed record ModerationCaseDetail(ModerationCaseSummary Case, int ContentOwnerId,
     ModerationPage<ModerationReportSummary> Reports, ModerationEvidence? Evidence, bool EvidenceExpired, bool CanRestore,
-    ModerationCaseAnalysis? Analysis = null, bool HasAutomaticHide = false);
+    ModerationCaseAnalysis? Analysis = null, bool HasAutomaticHide = false, ModerationAppealSummary? Appeal = null);
 
 public sealed record ModerationCaseAnalysis(string Status, int PolicyVersion, string Model, string? Recommendation,
     bool? Flagged, IReadOnlyList<ModerationCaseSignal> Signals);

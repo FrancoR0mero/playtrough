@@ -28,6 +28,7 @@ namespace Playtrough.Tests;
 public sealed class ModerationResolutionTests
 {
     private const string Queue = "/api/moderation/cases";
+    private const string MyModeration = "/api/users/me/moderation";
     internal const string MySqlTestConnection = "PLAYTROUGHT_MODERATION_TEST_MYSQL";
 
     [Fact]
@@ -97,12 +98,96 @@ public sealed class ModerationResolutionTests
         Assert.Equal(autoCase.Id, await schema.ModerationAnalyses.Where(item => item.PolicyVersionId == 2)
             .Select(item => item.CaseId).SingleAsync());
         Assert.Equal(1, await schema.ModerationDecisions.CountAsync(item => item.Source == ModerationCaseSource.Ai));
+        var hiddenComment = Assert.Single((await Mine(author)).Items, item => item.ContentType == "comment");
+        Assert.Equal("ai", hiddenComment.Source);
+        await Expect(HttpStatusCode.Created, SubmitAppeal(author, hiddenComment.DecisionId));
+        var pendingCases = await moderator.GetFromJsonAsync<ModerationPage<ModerationCaseSummary>>($"{Queue}?appealsOnly=true");
+        var automatic = Assert.Single(pendingCases!.Items);
+        Assert.True(automatic.HasPendingAppeal);
+        await Expect(HttpStatusCode.NoContent, ReviewAppeal(moderator, automatic, true));
+        Assert.Equal(1, await schema.TimelineEntries.Select(item => item.CommentCount).SingleAsync());
+        var restoredComment = Assert.Single((await Mine(author)).Items, item => item.ContentType == "comment");
+        Assert.Equal("accepted", restoredComment.Appeal!.Status);
+        Assert.True(restoredComment.Restored);
         await Expect(HttpStatusCode.Created, admin.PostAsJsonAsync("/api/admin/moderation/sanctions",
             new { username = "case_reporter", kind = "suspension", reason = "MySQL test", hours = 4 }));
         await Expect(HttpStatusCode.Forbidden, reporter.GetAsync("/api/users/me"));
         Assert.Equal("active", Assert.Single((await reporter.GetFromJsonAsync<AccountSanctions>("/api/users/me/sanctions"))!.History.Items).Status);
         Assert.False(await schema.RefreshTokens.AnyAsync(token => token.UserId == User(reporter) && token.RevokedAt == null));
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OwnerCanAppealAnExistingHideOnceAndModeratorNotifiesTheOutcome(bool accept)
+    {
+        using var context = new GamesApiTestContext(concurrent: true);
+        using var author = await context.AuthenticatedClientAsync("Moderator");
+        using var reporter = await context.AuthenticatedClientAsync();
+        using var moderator = await context.AuthenticatedClientAsync("Moderator");
+        using var secondModerator = await context.AuthenticatedClientAsync("Moderator");
+        await using var scope = context.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var game = await AddGameAsync(db);
+        var reviews = $"/api/games/{game.Id}/reviews";
+        await Expect(HttpStatusCode.Created, author.PutAsJsonAsync(reviews + "/me", new { rating = 4.5m, text = "Private evidence" }));
+        await ReportAsync(reporter, "review", Id(await db.Reviews.Select(item => item.Id).SingleAsync()));
+        var item = await FindAsync(moderator, "review");
+        var claim = await ClaimAsync(moderator, item);
+        var hidden = await Success(Resolve(moderator, item.Id, claim.ConcurrencyToken, "hide", "Internal policy rationale"));
+
+        Assert.Empty((await Mine(reporter)).Items);
+        var ownerRow = Assert.Single((await Mine(author)).Items);
+        Assert.True(ownerRow.CanAppeal);
+        Assert.Equal(hidden.DecisionId, ownerRow.DecisionId);
+        var serialized = await author.GetStringAsync(MyModeration);
+        Assert.DoesNotContain("Private evidence", serialized);
+        Assert.DoesNotContain("Internal policy rationale", serialized);
+        Assert.DoesNotContain("reporterId", serialized);
+        await Expect(HttpStatusCode.NotFound, SubmitAppeal(reporter, hidden.DecisionId));
+        await Expect(HttpStatusCode.NotFound, SubmitAppeal(author, "9223372036854775807"));
+
+        var requests = await Task.WhenAll(SubmitAppeal(author, hidden.DecisionId), SubmitAppeal(author, hidden.DecisionId));
+        using var created = Assert.Single(requests, result => result.StatusCode == HttpStatusCode.Created);
+        using var conflict = Assert.Single(requests, result => result.StatusCode == HttpStatusCode.Conflict);
+        Assert.Equal("pending", Assert.Single((await Mine(author)).Items).Appeal!.Status);
+        var summaries = (await secondModerator.GetFromJsonAsync<ModerationPage<ModerationCaseSummary>>(Queue))!;
+        var pending = Assert.Single(summaries.Items);
+        Assert.True(pending.HasPendingAppeal);
+        Assert.NotEqual(hidden.ConcurrencyToken, pending.ConcurrencyToken);
+        await Expect(HttpStatusCode.NotFound, ReviewAppeal(author, pending, accept));
+        await Expect(HttpStatusCode.Forbidden, ReviewAppeal(reporter, pending, accept));
+        await Expect(HttpStatusCode.Conflict, ReviewAppeal(secondModerator, pending with { ConcurrencyToken = hidden.ConcurrencyToken }, accept));
+        var resolutionRequests = await Task.WhenAll(ReviewAppeal(secondModerator, pending, accept), ReviewAppeal(moderator, pending, accept));
+        using var resolved = Assert.Single(resolutionRequests, result => result.StatusCode == HttpStatusCode.NoContent);
+        using var lostRace = Assert.Single(resolutionRequests, result => result.StatusCode == HttpStatusCode.Conflict);
+        await Expect(HttpStatusCode.Conflict, SubmitAppeal(author, hidden.DecisionId));
+
+        var final = Assert.Single((await Mine(author)).Items);
+        Assert.False(final.CanAppeal);
+        Assert.Equal(accept, final.Restored);
+        Assert.Equal(accept ? "accepted" : "rejected", final.Appeal!.Status);
+        Assert.NotNull(final.Appeal.ResolvedAt);
+        Assert.Empty((await secondModerator.GetFromJsonAsync<ModerationPage<ModerationCaseSummary>>(Queue))!.Items);
+        Assert.Equal(accept ? 4.5m : 0m, await db.Games.Select(g => g.RatingSum).SingleAsync());
+        Assert.Equal(accept ? 2 : 1, await db.ModerationDecisions.CountAsync());
+        Assert.Equal(1, await db.OutboxMessages.CountAsync(message => message.Type == nameof(ModerationAppealResolved)));
+        await scope.ServiceProvider.GetRequiredService<OutboxProcessor>().ProcessBatchAsync(default);
+        var inbox = await Inbox(author);
+        Assert.Equal(2, inbox.Count);
+        Assert.Contains(inbox, notice => notice.Message == "Se resolvió tu apelación de moderación." && notice.Destination == "/account/moderation");
+        Assert.Empty(await Inbox(reporter));
+    }
+
+    private static async Task<ModerationPage<AccountModerationItem>> Mine(HttpClient owner)
+        => (await owner.GetFromJsonAsync<ModerationPage<AccountModerationItem>>(MyModeration))!;
+
+    private static Task<HttpResponseMessage> SubmitAppeal(HttpClient owner, string decisionId)
+        => owner.PostAsJsonAsync($"{MyModeration}/{decisionId}/appeal", new { reason = "Quisiera solicitar una segunda revisión." });
+
+    private static Task<HttpResponseMessage> ReviewAppeal(HttpClient moderator, ModerationCaseSummary item, bool accept)
+        => moderator.PostAsJsonAsync($"{Queue}/{item.Id}/appeal/review",
+            new { item.ConcurrencyToken, accept, reason = "Motivo interno de la revisión." });
 
     private static async Task VerifyConcurrentReviewAsync(AppDbContext db, HttpClient author, HttpClient reporter, HttpClient moderator, HttpClient admin)
     {

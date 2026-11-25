@@ -12,7 +12,8 @@ namespace Playtrough.Api.Services.Implementations;
 public sealed class ModerationResolution(AppDbContext db, ContentModerationVisibility visibility, TimeProvider clock)
 {
     internal async Task<(ModerationResolutionDto? Resolution, string? Conflict)> ResolveAsync(
-        long caseId, int actor, Guid expectedToken, ModerationAction action, string reason, CancellationToken ct)
+        long caseId, int actor, Guid expectedToken, ModerationAction action, string reason, CancellationToken ct,
+        bool reviewingAppeal = false)
     {
         return await db.Database.CreateExecutionStrategy().ExecuteAsync<(ModerationResolutionDto? Resolution, string? Conflict)>(async token =>
         {
@@ -22,23 +23,50 @@ public sealed class ModerationResolution(AppDbContext db, ContentModerationVisib
                 : await db.Database.BeginTransactionAsync(token);
             var cases = db.ModerationCases.AsNoTracking().Where(item => item.Id == caseId && item.ContentOwnerId != actor);
             var restore = action == ModerationAction.Restore;
-            var before = restore && !await cases.AnyAsync(item => item.Status == ModerationCaseStatus.InReview, token)
-                ? ModerationCaseStatus.Resolved : ModerationCaseStatus.InReview;
+            var before = ModerationCaseStatus.InReview;
+            var eligible = cases.Where(item => item.AssignedModeratorId == actor);
+            if (reviewingAppeal)
+            {
+                var current = await cases.SingleOrDefaultAsync(token);
+                if (current is null) return (null, null);
+                before = current.Status;
+                eligible = cases.Where(item => item.Status == ModerationCaseStatus.Open || item.Status == ModerationCaseStatus.Resolved
+                    || item.Status == ModerationCaseStatus.InReview && item.AssignedModeratorId == actor);
+            }
+            else if (restore && !await cases.AnyAsync(item => item.Status == ModerationCaseStatus.InReview, token))
+                before = ModerationCaseStatus.Resolved;
             var after = action == ModerationAction.Dismiss ? ModerationCaseStatus.Dismissed : ModerationCaseStatus.Resolved;
             var nextToken = Guid.NewGuid();
             var now = clock.GetUtcNow().UtcDateTime;
             var expiry = now.AddDays(ModerationEvidenceRetention.Days);
 
             // Reserve the decision before reading the case or touching the target.
-            var updated = await cases.Where(item => item.AssignedModeratorId == actor && item.Status == before
+            var updated = await eligible.Where(item => item.Status == before
                     && item.ConcurrencyToken == expectedToken)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Status, after)
+                    .SetProperty(item => item.AssignedModeratorId, actor)
                     .SetProperty(item => item.ConcurrencyToken, nextToken)
                     .SetProperty(item => item.EvidenceExpiresAt, item => item.EvidenceExpiresAt ?? expiry), token);
             if (updated != 1)
                 return (null, await cases.AnyAsync(token) ? "moderation_case_conflict" : null);
 
             var item = await cases.SingleAsync(token);
+            var appeal = reviewingAppeal || restore
+                ? await ModerationAppeals.PendingFor(db, caseId).SingleOrDefaultAsync(token) : null;
+            if (reviewingAppeal && appeal is null) return (null, "moderation_case_conflict");
+            if (reviewingAppeal && !restore)
+            {
+                var appealNotice = await ModerationAppeals.CloseAsync(db, appeal!, actor, false, reason, now, token);
+                try
+                {
+                    await db.SaveChangesAsync(token);
+                    await transaction.CommitAsync(token);
+                    return (new ModerationResolutionDto(TextId(caseId), TextId(appeal!.DecisionId), Label(action),
+                        Label(after), Label(ModerationContentState.HiddenByModeration), nextToken, now), null);
+                }
+                finally { db.Entry(appealNotice).State = EntityState.Detached; }
+            }
+
             var automaticHide = await HasAutomaticHideAsync(db, caseId, token);
             if (restore && (before == ModerationCaseStatus.InReview && !automaticHide || !await CanRestoreAsync(db, caseId, token)))
                 return (null, "moderation_case_conflict");
@@ -62,7 +90,9 @@ public sealed class ModerationResolution(AppDbContext db, ContentModerationVisib
                 PreviousStatus = before, ResultingStatus = after, PreviousVisibility = change.Before,
                 ResultingVisibility = change.After, Source = ModerationCaseSource.Human, CreatedAt = now,
             };
-            var notice = recorded == ModerationAction.ConfirmHide ? null : await EnqueueNoticeAsync(item, action, now, token);
+            var notice = appeal is not null
+                ? await ModerationAppeals.CloseAsync(db, appeal, actor, true, reason, now, token)
+                : recorded == ModerationAction.ConfirmHide ? null : await EnqueueNoticeAsync(item, action, now, token);
             db.ModerationDecisions.Add(decision);
             var warning = action == ModerationAction.Warn && await db.Users.AnyAsync(user => user.Id == item.ContentOwnerId, token)
                 ? new UserSanction { UserId = item.ContentOwnerId, ActorId = actor, Kind = UserSanctionKind.Warning,

@@ -63,3 +63,19 @@ Cada análisis conserva la política vigente al momento de encolarlo. La restric
 La cola admite `source=human|ai` para filtrar por el origen del caso. El primer origen se conserva. Un reporte humano y un análisis de la misma versión usan el mismo caso y conservan registros separados de sus señales y denuncias. La evidencia cifrada se reutiliza entre ambos orígenes y tiene el vencimiento del caso. En Angular, el detalle muestra el estado del análisis, el modelo, la política y los puntajes. Un caso ocultado automáticamente queda abierto para que la persona moderadora lo reclame y elija **Mantener oculto** o **Restaurar**.
 
 Antes de habilitar ocultación automática, la calibración debe incluir ejemplos evaluados del dominio gamer en español. Conviene cubrir descripciones de combates de un juego, citas e ironía, insultos dirigidos y contexto neutral. Registrar las muestras revisadas por categoría, el tamaño del conjunto y las discrepancias humanas para decidir umbrales por modelo. Las pruebas de esta fase usan respuestas simuladas y el comportamiento productivo inicial envía las señales marcadas a revisión humana.
+
+## Avisos y apelaciones
+
+- El aviso esencial de ocultamiento, manual o automático, abre **Moderación de mi contenido**. El historial también está disponible desde **Estado de mi cuenta**.
+- `GET /api/users/me/moderation?page=1&pageSize=20` lista los ocultamientos del titular con un motivo general, origen, estado y resultado de su solicitud. El historial funciona también durante una suspensión. Sus respuestas excluyen evidencia, identidad de quienes reportaron, señales del clasificador y notas internas.
+- `POST /api/users/me/moderation/{decisionId}/appeal` recibe un motivo de hasta 500 caracteres y devuelve `201`. El índice único y el bloqueo del caso permiten una sola solicitud por decisión de ocultamiento. Una decisión inexistente o de otra cuenta devuelve `404`. Un ocultamiento ya restaurado o apelado devuelve `409`.
+- La cola incluye los casos con apelaciones pendientes aunque estén cerrados. `GET /api/moderation/cases?appealsOnly=true` filtra ese trabajo. Si el caso ya está en revisión, su moderador asignado conserva el control.
+- `POST /api/moderation/cases/{id}/appeal/review` requiere rol Moderator o superior, el token vigente, `accept` y un motivo interno. Aceptar usa la restauración existente y solo procede si la versión original sigue vigente. Rechazar cierra la solicitud y conserva la visibilidad. Una restauración efectuada por el flujo ordinario también acepta cualquier apelación pendiente de ese caso.
+- La resolución, una eventual restauración con sus contadores y el aviso esencial al autor se guardan en una sola transacción. El registro de la apelación conserva responsable, motivo y fecha de resolución. El centro muestra un aviso genérico con enlace al historial personal.
+
+### Prueba manual
+
+1. Como autor, publicá una reseña. Desde otra cuenta reportala, y desde una cuenta Moderadora reclamá el caso y ocultala.
+2. Volvé al autor y abrí **Moderación de mi contenido** desde la campana o **Estado de mi cuenta**. Comprobá el motivo general, enviá una solicitud y verificá que aparece **Solicitud en revisión**.
+3. En la cola de moderación, aplicá el filtro **Solicitudes de revisión**, abrí el caso y elegí **Aceptar y restaurar**. Comprobá que la reseña vuelve al listado y que su calificación vuelve a sumar en el juego.
+4. Volvé al autor y comprobá el aviso de resolución y **Solicitud aceptada** en el historial. Repetí con otro ocultamiento y elegí **Rechazar solicitud** para verificar que la visibilidad se conserva.

@@ -35,7 +35,7 @@ El centro vuelve a evaluar el acceso al listar. Una solicitud de amistad ya resu
 
 El worker consume `ModerationDecisionApplied`, `ModerationAppealResolved`, `SubscriptionActivated`, `PaymentFailed` y `SubscriptionExpired`. Cada evento guarda solo `recipientId` en su payload. El productor toma ese valor del titular afectado y registra el evento una sola vez por transición confirmada, dentro de su transacción. `AggregateId` puede identificar la transición internamente. Los reintentos del consumidor conservan el ID de outbox y reutilizan el mismo aviso.
 
-Los avisos esenciales se muestran en el centro del titular aunque estén desactivadas todas las categorías sociales. El centro devuelve textos fijos sin motivos de moderación ni detalles de pagos. Las pruebas encolan los eventos con productores simulados y verifican la entrega por SignalR, el listado y la deduplicación. Los productores reales y los enlaces a las pantallas personales de moderación y suscripción se activarán al incorporar esos módulos.
+Los avisos esenciales se muestran en el centro del titular aunque estén desactivadas todas las categorías sociales. El centro devuelve textos fijos sin motivos de moderación ni detalles de pagos. Los avisos de ocultamiento, restauración y resolución de una apelación enlazan a **Moderación de mi contenido**. Los avisos de suscripción se verifican con productores simulados, incluido su listado, la entrega por SignalR y la deduplicación.
 
 ### Prueba local
 

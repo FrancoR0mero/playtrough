@@ -17,13 +17,18 @@ public sealed class ModerationQueue(AppDbContext db, IDataProtectionProvider pro
     internal async Task<ModerationPage<ModerationCaseSummary>> ListAsync(int moderator, ModerationCaseListRequest request, CancellationToken ct)
     {
         var cases = CasesFor(moderator);
+        var pending = db.ModerationAppeals.Where(item => item.Status == ModerationAppealStatus.Pending)
+            .Select(item => item.Decision.CaseId);
         cases = request.Status is { } status
             ? cases.Where(item => item.Status == status)
-            : cases.Where(item => item.Status == ModerationCaseStatus.Open || item.Status == ModerationCaseStatus.InReview);
+            : cases.Where(item => item.Status == ModerationCaseStatus.Open || item.Status == ModerationCaseStatus.InReview
+                || pending.Contains(item.Id));
+        if (request.AppealsOnly) cases = cases.Where(item => pending.Contains(item.Id));
         if (request.ContentType is { } type) cases = cases.Where(item => item.ContentType == type);
         if (request.Source is { } source) cases = cases.Where(item => item.Source == source);
         if (request.Priority is { } priority) cases = cases.Where(item => item.Priority == priority);
-        var rows = await Summaries(cases.OrderByDescending(item => item.Priority).ThenBy(item => item.CreatedAt).ThenBy(item => item.Id)
+        var rows = await Summaries(cases.OrderByDescending(item => pending.Contains(item.Id))
+            .ThenByDescending(item => item.Priority).ThenBy(item => item.CreatedAt).ThenBy(item => item.Id)
             .Skip(request.Offset).Take(request.PageSize + 1)).ToListAsync(ct);
         return Page(rows, request, Summary);
     }
@@ -47,9 +52,10 @@ public sealed class ModerationQueue(AppDbContext db, IDataProtectionProvider pro
             (row.Case.Status == ModerationCaseStatus.InReview && automaticHide ||
              row.Case.Status == ModerationCaseStatus.Resolved && await ModerationResolution.CanRestoreAsync(db, id, ct));
         var analysis = await ReadAnalysisAsync(row.Case, ct);
+        var appeal = await db.ModerationAppeals.AsNoTracking().SingleOrDefaultAsync(item => item.Decision.CaseId == id, ct);
         return new(Summary(row), row.Case.ContentOwnerId, Page(rows, request, item =>
             new ModerationReportSummary(TextId(item.Id), item.ReporterId, item.Reason.ToString().ToLowerInvariant(), item.CreatedAt)),
-            evidence, expired, canRestore, analysis, automaticHide);
+            evidence, expired, canRestore, analysis, automaticHide, appeal is null ? null : ModerationAppeals.Summary(appeal));
     }
 
     internal async Task<(ModerationCaseClaim? Claim, bool Exists)> ClaimAsync(int moderator, long id, Guid expectedToken, CancellationToken ct)
@@ -67,15 +73,16 @@ public sealed class ModerationQueue(AppDbContext db, IDataProtectionProvider pro
     private IQueryable<ModerationCase> CasesFor(int moderator)
         => db.ModerationCases.AsNoTracking().Where(item => item.ContentOwnerId != moderator);
 
-    private static IQueryable<CaseRow> Summaries(IQueryable<ModerationCase> cases)
-        => cases.Select(item => new CaseRow(item, item.Reports.Count));
+    private IQueryable<CaseRow> Summaries(IQueryable<ModerationCase> cases)
+        => cases.Select(item => new CaseRow(item, item.Reports.Count, db.ModerationAppeals.Any(appeal =>
+            appeal.Decision.CaseId == item.Id && appeal.Status == ModerationAppealStatus.Pending)));
 
     private static ModerationCaseSummary Summary(CaseRow row)
     {
         var item = row.Case;
         return new(TextId(item.Id), item.ContentType.ToString().ToLowerInvariant(), TextId(item.ContentId), item.ContentVersion,
             StatusName(item.Status), item.Priority.ToString().ToLowerInvariant(), item.Source.ToString().ToLowerInvariant(),
-            item.CreatedAt, item.AssignedModeratorId, item.ConcurrencyToken, row.ReportCount);
+            item.CreatedAt, item.AssignedModeratorId, item.ConcurrencyToken, row.ReportCount, row.HasPendingAppeal);
     }
 
     private async Task<ModerationCaseAnalysis?> ReadAnalysisAsync(ModerationCase item, CancellationToken ct)
@@ -123,6 +130,6 @@ public sealed class ModerationQueue(AppDbContext db, IDataProtectionProvider pro
     private static string StatusName(ModerationCaseStatus status)
         => status == ModerationCaseStatus.InReview ? "inReview" : status.ToString().ToLowerInvariant();
 
-    private sealed record CaseRow(ModerationCase Case, int ReportCount);
+    private sealed record CaseRow(ModerationCase Case, int ReportCount, bool HasPendingAppeal);
     private sealed record ReportRow(long Id, int ReporterId, ReportReason Reason, DateTime CreatedAt);
 }

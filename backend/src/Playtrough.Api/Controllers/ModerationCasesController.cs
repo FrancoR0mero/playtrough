@@ -18,7 +18,7 @@ namespace Playtrough.Api.Controllers;
 public sealed class ModerationCasesController(ModerationQueue queue, ModerationResolution resolution) : ControllerBase
 {
     /// <summary>Consultar la cola ordenada por prioridad y antigüedad.</summary>
-    /// <remarks>Sin filtro de estado incluye casos abiertos y en revisión.</remarks>
+    /// <remarks>Sin filtro de estado incluye casos abiertos, en revisión y con apelaciones pendientes.</remarks>
     [HttpGet]
     [ProducesResponseType(typeof(ModerationPage<ModerationCaseSummary>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]

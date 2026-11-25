@@ -461,6 +461,7 @@ if (!builder.Environment.IsEnvironment("Testing"))
     builder.Services.AddHostedService<TextModerationWorker>();
 builder.Services.AddScoped<ModerationQueue>();
 builder.Services.AddScoped<ModerationResolution>();
+builder.Services.AddScoped<ModerationAppeals>();
 builder.Services.AddScoped<SanctionAccess>();
 builder.Services.AddScoped<UserSanctions>();
 builder.Services.AddScoped<ModerationAudit>();
