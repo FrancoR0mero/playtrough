@@ -4,6 +4,11 @@
     @if (auth.hasRole('Admin')) {
       <div class="flex flex-wrap gap-2">
         <a
+          routerLink="/admin/moderation/analyses"
+          class="ui-button inline-flex min-h-11 items-center border border-slate-600 px-4"
+          >Análisis de IA</a
+        >
+        <a
           routerLink="/admin/moderation/sanctions"
           class="ui-button inline-flex min-h-11 items-center border border-slate-600 px-4"
           >Sanciones</a

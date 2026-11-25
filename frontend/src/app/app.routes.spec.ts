@@ -106,6 +106,7 @@ describe('Application route access', () => {
     ['moderation/cases/:id', 'Moderator'],
     ['admin/moderation/decisions', 'Admin'],
     ['admin/moderation/policy', 'Admin'],
+    ['admin/moderation/analyses', 'Admin'],
   ])('protects %s with both guards and %s as the minimum role', (path, role) => {
     const route = routes.find((entry) => entry.path === path);
     expect(route?.canActivate).toEqual([authGuard, roleGuard]);
@@ -118,6 +119,7 @@ describe('Application route access', () => {
     ['/admin/moderation/decisions', 'Moderator'],
     ['/admin/moderation/sanctions', 'Moderator'],
     ['/admin/moderation/policy', 'Moderator'],
+    ['/admin/moderation/analyses', 'Moderator'],
   ])('denies direct navigation to %s for %s', async (path, role) => {
     storage.save({ ...createSession(), user: { ...createSession().user, role } });
     await RouterTestingHarness.create(path);

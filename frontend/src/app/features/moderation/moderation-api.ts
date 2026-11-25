@@ -15,6 +15,27 @@ export interface ModerationThreshold {
   hideAt: number | null;
 }
 
+export interface ModerationAnalysisJob {
+  id: string;
+  contentType: string;
+  contentId: string;
+  status: string;
+  attempts: number;
+  totalAttempts: number;
+  requestedModel: string;
+  model: string | null;
+  policyVersion: number;
+  recommendation: string | null;
+  lastFailure: string | null;
+  createdAt: string;
+  nextAttemptAt: string;
+  leaseUntil: string | null;
+  finishedAt: string | null;
+  requeueCount: number;
+  lastRequeuedById: number | null;
+  lastRequeuedAt: string | null;
+}
+
 export interface ModerationPolicyParameters {
   analysisEnabled: boolean;
   flaggedForReview: boolean;
@@ -114,6 +135,17 @@ export type Decision = 'hide' | 'warn' | 'dismiss' | 'restore';
 export class ModerationApi {
   private readonly http = inject(HttpClient);
   private readonly policy = `${environment.apiUrl}/admin/moderation/policy`;
+  private readonly analyses = `${environment.apiUrl}/admin/moderation/analyses`;
+
+  listAnalyses(page: number, status: string) {
+    return this.http.get<ModerationPage<ModerationAnalysisJob>>(this.analyses, {
+      params: this.params({ page, status }),
+    });
+  }
+
+  requeueAnalysis(id: string) {
+    return this.http.post<void>(`${this.analyses}/${encodeURIComponent(id)}/requeue`, null);
+  }
 
   policySettings() {
     return this.http.get<ModerationPolicySettings>(this.policy);

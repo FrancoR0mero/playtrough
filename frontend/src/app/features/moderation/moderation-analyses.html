@@ -1,0 +1,133 @@
+<section class="page-container py-8" aria-labelledby="analyses-title">
+  <header class="border-b border-slate-800 pb-5">
+    <a
+      routerLink="/moderation"
+      class="inline-flex min-h-11 items-center text-sm text-indigo-300 underline"
+      >Volver a la cola</a
+    >
+    <h1 id="analyses-title" class="page-heading text-white">Análisis de moderación</h1>
+  </header>
+  <div class="mt-6 flex flex-wrap items-end gap-3">
+    <label class="block min-w-52 text-sm">
+      Estado
+      <select
+        #state
+        class="ui-input mt-1 block min-h-11 w-full border border-slate-600 px-3"
+        [disabled]="!!requeuing()"
+        [value]="query().status"
+        (change)="filter(state.value)"
+      >
+        <option value="">Todos los estados</option>
+        @for (entry of states | keyvalue; track entry.key) {
+          <option [value]="entry.key">{{ entry.value }}</option>
+        }
+      </select>
+    </label>
+    <button
+      class="ui-button min-h-11 border border-slate-600 px-4"
+      type="button"
+      [disabled]="result.isLoading() || !!requeuing()"
+      (click)="result.reload()"
+    >
+      Actualizar
+    </button>
+  </div>
+  @if (notice(); as message) {
+    <p
+      class="mt-4 rounded border border-slate-700 p-3"
+      [class.text-red-200]="message.error"
+      [attr.role]="message.error ? 'alert' : 'status'"
+    >
+      {{ message.text }}
+    </p>
+  }
+  <div class="mt-5" [attr.aria-busy]="result.isLoading() || !!requeuing()">
+    @if (result.isLoading()) {
+      <p role="status" class="text-slate-300">Cargando análisis…</p>
+    }
+    @if (result.error()) {
+      <p role="alert" class="text-red-200">No pudimos cargar los análisis.</p>
+    }
+    @if (result.hasValue() && result.value(); as data) {
+      <ul class="divide-y divide-slate-800 border-y border-slate-800">
+        @for (job of data.items; track job.id) {
+          <li class="grid gap-3 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_9rem]">
+            <div class="min-w-0">
+              <h2 class="font-semibold text-white">
+                Análisis #{{ job.id }} · {{ label(types, job.contentType) }} #{{ job.contentId }}
+              </h2>
+              <p class="mt-1 break-words text-sm text-slate-300">
+                {{ job.model || job.requestedModel }} · Política v{{ job.policyVersion }}
+              </p>
+              <p class="mt-1 text-sm text-slate-400">
+                <time [attr.datetime]="job.createdAt">{{
+                  job.createdAt | date: 'dd/MM/yyyy HH:mm:ss'
+                }}</time>
+                · Intentos {{ job.attempts }} del ciclo y {{ job.totalAttempts }} en total
+              </p>
+              @if (job.lastRequeuedAt; as date) {
+                <p class="mt-1 text-sm text-slate-400">
+                  Reencolado {{ job.requeueCount }} {{ job.requeueCount === 1 ? 'vez' : 'veces' }}.
+                  Último cambio por la cuenta #{{ job.lastRequeuedById }} el
+                  <time [attr.datetime]="date">{{ date | date: 'dd/MM/yyyy HH:mm:ss' }}</time>
+                </p>
+              }
+            </div>
+            <div class="min-w-0 text-sm">
+              <p
+                class="font-semibold"
+                [class.text-amber-200]="job.status === 'retryScheduled'"
+                [class.text-red-200]="job.status === 'failed'"
+              >
+                {{ label(states, job.status) }}
+                @if (job.recommendation) {
+                  · {{ label(recommendations, job.recommendation) }}
+                }
+              </p>
+              @if (job.lastFailure; as failure) {
+                <p class="mt-1 text-slate-300">Último fallo: {{ failureLabel(failure) }}</p>
+              }
+              @if (job.status === 'retryScheduled') {
+                <p class="mt-1 text-slate-400">
+                  Próximo intento desde
+                  <time [attr.datetime]="job.nextAttemptAt">{{
+                    job.nextAttemptAt | date: 'dd/MM/yyyy HH:mm:ss'
+                  }}</time>
+                </p>
+              } @else if (job.status === 'processing' && job.leaseUntil; as date) {
+                <p class="mt-1 text-slate-400">
+                  Reserva hasta
+                  <time [attr.datetime]="date">{{ date | date: 'dd/MM/yyyy HH:mm:ss' }}</time>
+                </p>
+              } @else if (job.finishedAt; as date) {
+                <p class="mt-1 text-slate-400">
+                  Finalizado el
+                  <time [attr.datetime]="date">{{ date | date: 'dd/MM/yyyy HH:mm:ss' }}</time>
+                </p>
+              }
+            </div>
+            @if (job.status === 'failed') {
+              <button
+                type="button"
+                class="ui-button min-h-11 self-start justify-self-start border border-slate-600 px-4 disabled:opacity-50 md:justify-self-end"
+                [disabled]="result.isLoading() || !!requeuing()"
+                (click)="requeue(job)"
+              >
+                {{ requeuing() === job.id ? 'Reencolando…' : 'Reencolar análisis' }}
+              </button>
+            }
+          </li>
+        } @empty {
+          <li class="py-6 text-slate-300">No hay análisis para el estado seleccionado.</li>
+        }
+      </ul>
+      <app-moderation-pager
+        name="Páginas de análisis"
+        [page]="data.page"
+        [more]="data.hasMore"
+        [busy]="result.isLoading() || !!requeuing()"
+        (changePage)="changePage($event)"
+      />
+    }
+  </div>
+</section>

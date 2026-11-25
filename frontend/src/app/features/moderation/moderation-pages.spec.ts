@@ -7,6 +7,7 @@ import { of } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/services/auth';
 import { AccountModerationPage } from './account-moderation';
+import { ModerationAnalysesPage } from './moderation-analyses';
 import { ModerationAuditPage } from './moderation-audit';
 import { ModerationCasePage } from './moderation-case';
 import { ModerationPolicyPage } from './moderation-policy';
@@ -141,6 +142,55 @@ describe('Páginas de moderación', () => {
     expect(view.textContent).toContain('v2');
     expect(view.textContent).toContain('En pausa');
     expect(view.querySelector('fieldset')?.disabled).toBe(false);
+  });
+
+  it('filters analyses and reloads the operational list after requeue', async () => {
+    const fixture = TestBed.createComponent(ModerationAnalysesPage);
+    const view = render(fixture);
+    const url = `${environment.apiUrl}/admin/moderation/analyses`;
+    const date = '2026-11-24T15:00:00Z';
+    const page = { items: [], page: 1, pageSize: 20, hasMore: false };
+    http.expectOne(`${url}?page=1`).flush(page);
+    await fixture.whenStable();
+    render(fixture);
+    expect(view.textContent).toContain('No hay análisis');
+    const select = view.querySelector('select')!;
+    select.value = 'failed';
+    select.dispatchEvent(new Event('change'));
+    render(fixture);
+    const job = {
+      id: '9007199254740994',
+      contentId: '10',
+      contentType: 'review',
+      status: 'failed',
+      lastFailure: 'Timeout',
+      policyVersion: 3,
+      requestedModel: 'test',
+      createdAt: date,
+      finishedAt: date,
+      attempts: 5,
+      totalAttempts: 5,
+    };
+    const failed = `${url}?page=1&status=failed`;
+    http.expectOne(failed).flush({ ...page, items: [job] });
+    await fixture.whenStable();
+    render(fixture);
+    expect(view.textContent).toContain('Tiempo de espera agotado');
+    expect(view.textContent).toContain('Política v3');
+    button(view, 'Reencolar análisis').click();
+    render(fixture);
+    expect(button(view, 'Reencolando…').disabled).toBe(true);
+    http
+      .expectOne({ method: 'POST', url: `${url}/${job.id}/requeue` })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    render(fixture);
+    http.expectOne(failed).flush(page);
+    await fixture.whenStable();
+    render(fixture);
+    expect(view.querySelector('[role="status"]')?.textContent).toContain(
+      'El análisis volvió a la cola',
+    );
+    expect(button(view, 'Reencolar análisis')).toBeUndefined();
   });
 
   it('focuses the reason, dismisses with Escape and reloads the current case after conflict', async () => {
