@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Configuration.EnvironmentVariables;
-using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Playtrough.Api.Models;
@@ -17,7 +15,7 @@ public static class ConfigureGameCatalog
     {
         services.AddSingleton<IValidateOptions<GameBrainOptions>, GameBrainOptionsValidator>();
         services.AddOptions<GameBrainOptions>().BindSafely(configuration.GetSection(GameBrainOptions.SectionName))
-            .Configure(settings => settings.ApiKey = ReadPrivateApiKey(configuration))
+            .Configure(settings => settings.ApiKey = PrivateConfiguration.ReadSecret(configuration, "GameBrain:ApiKey"))
             .ValidateOnStart();
         services.AddOptions<CatalogSettings>().BindSafely(configuration.GetSection(CatalogSettings.SectionName))
             .Validate(settings => !settings.UseFake || environment.IsDevelopment(),
@@ -57,20 +55,5 @@ public static class ConfigureGameCatalog
                 : provider.GetRequiredService<DisabledGameCatalogProvider>();
         });
         return services;
-    }
-
-    internal static string ReadPrivateApiKey(IConfiguration configuration)
-    {
-        // Unlike ordinary options, the credential is accepted only from environment
-        // providers or the standard user-secrets JSON provider, never appsettings/CLI.
-        if (configuration is IConfigurationRoot root)
-            foreach (var provider in root.Providers.Reverse())
-            {
-                var privateSource = provider is EnvironmentVariablesConfigurationProvider ||
-                    provider is JsonConfigurationProvider json &&
-                    string.Equals(Path.GetFileName(json.Source.Path), "secrets.json", StringComparison.OrdinalIgnoreCase);
-                if (privateSource && provider.TryGet("GameBrain:ApiKey", out var key)) return key ?? string.Empty;
-            }
-        return string.Empty;
     }
 }
