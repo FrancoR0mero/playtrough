@@ -13,6 +13,6 @@ public sealed class ModerationAuditRequest : ModerationPageRequest
     public DateOnly? To { get; init; }
 }
 
-public sealed record ModerationAuditItem(string Id, string CaseId, bool CanOpenCase, int ActorId, string? ActorUsername,
+public sealed record ModerationAuditItem(string Id, string CaseId, bool CanOpenCase, int? ActorId, string? ActorUsername,
     string Action, string Reason, string ContentType, string ContentId, string ContentVersion, string Source,
     string PreviousStatus, string ResultingStatus, string PreviousVisibility, string ResultingVisibility, DateTime CreatedAt);

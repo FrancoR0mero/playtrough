@@ -28,7 +28,8 @@ public sealed class ModerationAudit(AppDbContext db)
 
         var rows = await (from decision in decisions
                           join item in db.ModerationCases.AsNoTracking() on decision.CaseId equals item.Id
-                          join actor in db.Users.AsNoTracking() on decision.ActorId equals actor.Id
+                          join user in db.Users.AsNoTracking() on decision.ActorId equals (int?)user.Id into actors
+                          from actor in actors.DefaultIfEmpty()
                           orderby decision.CreatedAt descending, decision.Id descending
                           select new { Decision = decision, item.ContentOwnerId, item.ContentType, item.ContentId, actor.UserName })
             .Skip(request.Offset).Take(request.PageSize + 1).ToListAsync(ct);

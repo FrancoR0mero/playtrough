@@ -15,7 +15,9 @@ public sealed class TextModerationJobs(AppDbContext db, IOptions<TextModerationO
         // Read the stored values to use the same timestamp and decimal precision as reports and the worker.
         var source = await TextModerationSource.ReadAsync(db, type, id, ct);
         if (source?.Revision is not { } revision || string.IsNullOrWhiteSpace(source.Snapshot.Text)) return;
-        if (await db.ModerationAnalyses.AnyAsync(item => item.ContentType == type && item.ContentId == id && item.Revision == revision, ct))
+        var policy = await db.ModerationPolicyVersions.MaxAsync(item => item.Id, ct);
+        if (await db.ModerationAnalyses.AnyAsync(item => item.ContentType == type && item.ContentId == id
+                && item.Revision == revision && item.PolicyVersionId == policy, ct))
             return;
 
         var now = clock.GetUtcNow().UtcDateTime;
@@ -23,7 +25,7 @@ public sealed class TextModerationJobs(AppDbContext db, IOptions<TextModerationO
         {
             ContentType = type, ContentId = id, Revision = revision, RequestedModel = options.Value.Model,
             ContentVersion = source.Snapshot.GetVersion(), ContentHash = TextModerationSource.HashText(source.Snapshot.Text),
-            CreatedAt = now, NextAttemptAt = now,
+            CreatedAt = now, NextAttemptAt = now, PolicyVersionId = policy,
         };
         db.ModerationAnalyses.Add(job);
         try { await db.SaveChangesAsync(ct); }

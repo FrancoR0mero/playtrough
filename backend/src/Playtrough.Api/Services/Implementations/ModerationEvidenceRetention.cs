@@ -10,6 +10,7 @@ internal sealed class ModerationEvidenceRetention(AppDbContext db, TimeProvider 
     public async Task ClearExpiredAsync(CancellationToken ct)
     {
         var now = clock.GetUtcNow().UtcDateTime;
+        await ClearExpiredCaseEvidenceAsync(now, ct);
         var expired = db.ContentReports.Where(report => report.Evidence != null && db.ModerationCases.Any(item =>
             item.Id == report.CaseId && item.EvidenceExpiresAt <= now));
         while (!ct.IsCancellationRequested)
@@ -18,6 +19,17 @@ internal sealed class ModerationEvidenceRetention(AppDbContext db, TimeProvider 
             if (ids.Length == 0) return;
             await expired.Where(report => ids.Contains(report.Id)).ExecuteUpdateAsync(
                 setters => setters.SetProperty(report => report.Evidence, (string?)null), ct);
+        }
+    }
+    private async Task ClearExpiredCaseEvidenceAsync(DateTime now, CancellationToken ct)
+    {
+        var expired = db.ModerationCases.Where(item => item.AnalysisEvidence != null && item.EvidenceExpiresAt <= now);
+        while (!ct.IsCancellationRequested)
+        {
+            var ids = await expired.Select(item => item.Id).Order().Take(250).ToArrayAsync(ct);
+            if (ids.Length == 0) return;
+            await expired.Where(item => ids.Contains(item.Id))
+                .ExecuteUpdateAsync(set => set.SetProperty(item => item.AnalysisEvidence, (string?)null), ct);
         }
     }
 }

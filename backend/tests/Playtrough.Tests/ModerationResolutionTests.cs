@@ -80,6 +80,23 @@ public sealed class ModerationResolutionTests
         await new ModerationEvidenceRetention(schema, TimeProvider.System).ClearExpiredAsync(default);
         Assert.Null(await schema.ContentReports.Select(item => item.Evidence).SingleAsync());
         Assert.Equal(2, await schema.ModerationDecisions.CountAsync());
+
+        schema.ModerationPolicyVersions.Add(new ModerationPolicyVersion
+        {
+            Id = 2, AutomaticHideEnabled = true, RulesJson = """{"harassment":{"hideAt":0.8}}""",
+        });
+        await schema.SaveChangesAsync();
+        var entry = await schema.TimelineEntries.Select(item => item.Id).SingleAsync();
+        await Expect(HttpStatusCode.Created, author.PostAsJsonAsync($"/api/timeline/entries/{entry}/comments",
+            new { text = "Comentario para moderación automática" }));
+        await using (var scope = factory.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<TextModerationProcessor>().ProcessBatchAsync(default);
+        Assert.Equal(0, await schema.TimelineEntries.Select(item => item.CommentCount).SingleAsync());
+        var autoCase = await schema.ModerationCases.AsNoTracking().SingleAsync(item => item.Source == ModerationCaseSource.Ai);
+        Assert.Equal(ModerationCaseStatus.Open, autoCase.Status);
+        Assert.Equal(autoCase.Id, await schema.ModerationAnalyses.Where(item => item.PolicyVersionId == 2)
+            .Select(item => item.CaseId).SingleAsync());
+        Assert.Equal(1, await schema.ModerationDecisions.CountAsync(item => item.Source == ModerationCaseSource.Ai));
         await Expect(HttpStatusCode.Created, admin.PostAsJsonAsync("/api/admin/moderation/sanctions",
             new { username = "case_reporter", kind = "suspension", reason = "MySQL test", hours = 4 }));
         await Expect(HttpStatusCode.Forbidden, reporter.GetAsync("/api/users/me"));

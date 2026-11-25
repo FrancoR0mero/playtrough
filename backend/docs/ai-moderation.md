@@ -33,7 +33,7 @@ Las pruebas simulan el transporte del proveedor y verifican la solicitud, el con
 
 Con la integración habilitada, crear o editar una reseña con texto o un comentario agrega un análisis en la misma transacción. Las reseñas sin texto y los guardados idénticos quedan fuera del análisis. Las revisiones nuevas se identifican con un GUID y conservan la huella compatible con los reportes humanos. La activación empieza con publicaciones y ediciones nuevas.
 
-La publicación responde al terminar el guardado. El proceso de análisis consulta luego el texto vigente y llama al proveedor en segundo plano. Mientras el análisis está pendiente el contenido puede verse. Si se modifica, elimina u oculta durante el análisis, el trabajo pasa a `superseded`. Cada trabajo conserva el modelo solicitado y almacena las señales y el modelo efectivo al completarse. El trabajo guarda huellas y metadatos. El texto permanece en su recurso de origen. En esta fase, completar el análisis guarda señales y mantiene la visibilidad actual.
+La publicación responde al terminar el guardado. El proceso de análisis consulta luego el texto vigente y llama al proveedor en segundo plano. Mientras el análisis está pendiente el contenido puede verse. Si se modifica, elimina u oculta durante el análisis, el trabajo pasa a `superseded`. Cada trabajo conserva el modelo solicitado y almacena las señales y el modelo efectivo al completarse. El trabajo guarda huellas y metadatos. El texto permanece en su recurso de origen. Al completar el análisis se aplica la política asociada a esa versión.
 
 | Estado | Significado |
 | --- | --- |
@@ -53,3 +53,13 @@ Para probar el flujo con el proveedor simulado:
 ```powershell
 dotnet test backend/tests/Playtrough.Tests/Playtrough.Tests.csproj --filter FullyQualifiedName~TextModerationPipelineTests
 ```
+
+## Política y cola de casos
+
+La política inicial v1 envía a revisión los resultados marcados y permite los demás. La ocultación automática empieza desactivada. Las políticas admiten umbrales inclusivos por categoría para enviar a revisión u ocultar. Una política debe habilitar expresamente la ocultación. Si varias señales coinciden, se usa la recomendación más restrictiva. Los valores de las pruebas simulan los límites y sus empates.
+
+Cada análisis conserva la política vigente al momento de encolarlo. La restricción única usa tipo de contenido, ID, revisión y política. Una revisión que cambió o desapareció durante el análisis se descarta. El procesador comprueba de nuevo la versión bajo bloqueo antes de cambiar visibilidad. Un caso reclamado o resuelto conserva la decisión humana. El guardado del análisis, el cambio de visibilidad, la decisión automática, los contadores y el aviso comparten una transacción.
+
+La cola admite `source=human|ai` para filtrar por el origen del caso. El primer origen se conserva. Un reporte humano y un análisis de la misma versión usan el mismo caso y conservan registros separados de sus señales y denuncias. La evidencia cifrada se reutiliza entre ambos orígenes y tiene el vencimiento del caso. En Angular, el detalle muestra el estado del análisis, el modelo, la política y los puntajes. Un caso ocultado automáticamente queda abierto para que la persona moderadora lo reclame y elija **Mantener oculto** o **Restaurar**.
+
+Antes de habilitar ocultación automática, la calibración debe incluir ejemplos evaluados del dominio gamer en español. Conviene cubrir descripciones de combates de un juego, citas e ironía, insultos dirigidos y contexto neutral. Registrar las muestras revisadas por categoría, el tamaño del conjunto y las discrepancias humanas para decidir umbrales por modelo. Las pruebas de esta fase usan respuestas simuladas y el comportamiento productivo inicial envía las señales marcadas a revisión humana.

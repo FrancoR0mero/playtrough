@@ -16,12 +16,15 @@ internal sealed class ModerationAnalysisConfiguration : IEntityTypeConfiguration
         entity.Property(item => item.Model).HasMaxLength(128);
         entity.Property(item => item.LastFailure).HasMaxLength(32);
         entity.Property(item => item.ResultJson).HasColumnType("text");
+        entity.Property(item => item.Recommendation).HasConversion<string>().HasMaxLength(16);
+        entity.HasOne<ModerationPolicyVersion>().WithMany().HasForeignKey(item => item.PolicyVersionId).OnDelete(DeleteBehavior.Restrict);
+        entity.HasOne<ModerationCase>().WithMany().HasForeignKey(item => item.CaseId).OnDelete(DeleteBehavior.Restrict);
         entity.Property(item => item.CreatedAt).HasConversion(LibraryConversions.Utc);
         entity.Property(item => item.NextAttemptAt).HasConversion(LibraryConversions.Utc);
         entity.Property(item => item.LeaseUntil).HasConversion(LibraryConversions.Utc);
         entity.Property(item => item.FinishedAt).HasConversion(LibraryConversions.Utc);
         entity.Property(item => item.LastRequeuedAt).HasConversion(LibraryConversions.Utc);
-        entity.HasIndex(item => new { item.ContentType, item.ContentId, item.Revision }).IsUnique()
+        entity.HasIndex(item => new { item.ContentType, item.ContentId, item.Revision, item.PolicyVersionId }).IsUnique()
             .HasDatabaseName("UX_ModerationAnalyses_ContentRevision");
         entity.HasIndex(item => new { item.Status, item.NextAttemptAt, item.Id });
         entity.HasIndex(item => new { item.Status, item.LeaseUntil, item.Id });

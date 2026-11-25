@@ -10,6 +10,7 @@ internal sealed class ModerationCaseConfiguration : IEntityTypeConfiguration<Mod
     {
         entity.Property(item => item.ContentType).HasConversion<string>().HasMaxLength(16);
         entity.Property(item => item.ContentVersion).HasMaxLength(64);
+        entity.Property(item => item.AnalysisEvidence).HasColumnType("text");
         entity.Property(item => item.Status).HasConversion<string>().HasMaxLength(16);
         entity.Property(item => item.Source).HasConversion<string>().HasMaxLength(16);
         entity.Property(item => item.CreatedAt).HasConversion(LibraryConversions.Utc);

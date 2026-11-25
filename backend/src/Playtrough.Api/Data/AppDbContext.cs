@@ -39,6 +39,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
     public DbSet<ContentReport> ContentReports => Set<ContentReport>();
     public DbSet<ModerationCase> ModerationCases => Set<ModerationCase>();
+    public DbSet<ModerationPolicyVersion> ModerationPolicyVersions => Set<ModerationPolicyVersion>();
     public DbSet<ModerationAnalysis> ModerationAnalyses => Set<ModerationAnalysis>();
     public DbSet<ModerationDecision> ModerationDecisions => Set<ModerationDecision>();
     public DbSet<UserSanction> UserSanctions => Set<UserSanction>();
@@ -49,6 +50,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.ApplyConfiguration(new ContentReportConfiguration());
         builder.ApplyConfiguration(new ModerationCaseConfiguration());
         builder.ApplyConfiguration(new ModerationAnalysisConfiguration());
+        builder.ApplyConfiguration(new ModerationPolicyConfiguration());
         builder.ApplyConfiguration(new ModerationDecisionConfiguration());
         builder.ApplyConfiguration(new UserSanctionConfiguration());
         builder.ApplyConfiguration(new GameConfiguration());

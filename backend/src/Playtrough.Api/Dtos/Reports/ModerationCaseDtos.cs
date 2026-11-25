@@ -16,6 +16,7 @@ public sealed class ModerationCaseListRequest : ModerationPageRequest
     public ModerationCaseStatus? Status { get; init; }
     public ModerationPriority? Priority { get; init; }
     public ReportContentType? ContentType { get; init; }
+    public ModerationCaseSource? Source { get; init; }
 }
 
 public sealed record ModerationPage<T>(IReadOnlyList<T> Items, int Page, int PageSize, bool HasMore);
@@ -29,7 +30,13 @@ public sealed record ModerationEvidence(string? Text, decimal? Rating, string? U
     DateTime? CreatedAt, DateTime? EditedAt);
 
 public sealed record ModerationCaseDetail(ModerationCaseSummary Case, int ContentOwnerId,
-    ModerationPage<ModerationReportSummary> Reports, ModerationEvidence? Evidence, bool EvidenceExpired, bool CanRestore);
+    ModerationPage<ModerationReportSummary> Reports, ModerationEvidence? Evidence, bool EvidenceExpired, bool CanRestore,
+    ModerationCaseAnalysis? Analysis = null, bool HasAutomaticHide = false);
+
+public sealed record ModerationCaseAnalysis(string Status, int PolicyVersion, string Model, string? Recommendation,
+    bool? Flagged, IReadOnlyList<ModerationCaseSignal> Signals);
+
+public sealed record ModerationCaseSignal(string Category, bool Flagged, double Score);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ClaimModerationCaseRequest(Guid ConcurrencyToken);

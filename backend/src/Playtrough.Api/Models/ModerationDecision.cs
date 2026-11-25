@@ -1,13 +1,13 @@
 namespace Playtrough.Api.Models;
 
-public enum ModerationAction { Hide, Dismiss, Warn, Restore }
+public enum ModerationAction { Hide, Dismiss, Warn, Restore, ConfirmHide }
 public enum ModerationContentState { Visible, HiddenByModeration, Unavailable }
 
 public sealed class ModerationDecision
 {
     public long Id { get; set; }
     public long CaseId { get; init; }
-    public int ActorId { get; init; }
+    public int? ActorId { get; init; }
     public ModerationAction Action { get; init; }
     public required string Reason { get; init; }
     public required string ContentVersion { get; init; }

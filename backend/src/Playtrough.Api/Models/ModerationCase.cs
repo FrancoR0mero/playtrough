@@ -15,6 +15,7 @@ public sealed class ModerationCase
     public ModerationPriority Priority { get; set; }
     public ModerationCaseSource Source { get; init; }
     public DateTime CreatedAt { get; init; }
+    public string? AnalysisEvidence { get; set; }
     public DateTime? EvidenceExpiresAt { get; set; }
     public int? AssignedModeratorId { get; set; }
     public Guid ConcurrencyToken { get; set; } = Guid.NewGuid();

@@ -1833,6 +1833,9 @@ namespace Playtrough.Api.Migrations
                     b.Property<int>("Attempts")
                         .HasColumnType("int");
 
+                    b.Property<long?>("CaseId")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("ContentHash")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -1880,6 +1883,13 @@ namespace Playtrough.Api.Migrations
                     b.Property<DateTime>("NextAttemptAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<int>("PolicyVersionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Recommendation")
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
                     b.Property<string>("RequestedModel")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -1904,15 +1914,19 @@ namespace Playtrough.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CreatedAt", "Id");
+                    b.HasIndex("CaseId");
 
-                    b.HasIndex("ContentType", "ContentId", "Revision")
-                        .IsUnique()
-                        .HasDatabaseName("UX_ModerationAnalyses_ContentRevision");
+                    b.HasIndex("PolicyVersionId");
+
+                    b.HasIndex("CreatedAt", "Id");
 
                     b.HasIndex("Status", "LeaseUntil", "Id");
 
                     b.HasIndex("Status", "NextAttemptAt", "Id");
+
+                    b.HasIndex("ContentType", "ContentId", "Revision", "PolicyVersionId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ModerationAnalyses_ContentRevision");
 
                     b.ToTable("ModerationAnalyses");
                 });
@@ -1922,6 +1936,9 @@ namespace Playtrough.Api.Migrations
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
+
+                    b.Property<string>("AnalysisEvidence")
+                        .HasColumnType("text");
 
                     b.Property<int?>("AssignedModeratorId")
                         .HasColumnType("int");
@@ -1991,7 +2008,7 @@ namespace Playtrough.Api.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("varchar(16)");
 
-                    b.Property<int>("ActorId")
+                    b.Property<int?>("ActorId")
                         .HasColumnType("int");
 
                     b.Property<long>("CaseId")
@@ -2046,6 +2063,36 @@ namespace Playtrough.Api.Migrations
                     b.HasIndex("CreatedAt", "Id");
 
                     b.ToTable("ModerationDecisions");
+                });
+
+            modelBuilder.Entity("Playtrough.Api.Models.ModerationPolicyVersion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<bool>("AutomaticHideEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("FlaggedForReview")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("RulesJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ModerationPolicyVersions");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            AutomaticHideEnabled = false,
+                            FlaggedForReview = true,
+                            RulesJson = "{}"
+                        });
                 });
 
             modelBuilder.Entity("Playtrough.Api.Models.Notification", b =>
@@ -2844,6 +2891,20 @@ namespace Playtrough.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Playtrough.Api.Models.ModerationAnalysis", b =>
+                {
+                    b.HasOne("Playtrough.Api.Models.ModerationCase", null)
+                        .WithMany()
+                        .HasForeignKey("CaseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Playtrough.Api.Models.ModerationPolicyVersion", null)
+                        .WithMany()
+                        .HasForeignKey("PolicyVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Playtrough.Api.Models.ModerationCase", b =>
                 {
                     b.HasOne("Playtrough.Api.Models.ApplicationUser", null)
@@ -2857,8 +2918,7 @@ namespace Playtrough.Api.Migrations
                     b.HasOne("Playtrough.Api.Models.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("ActorId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Playtrough.Api.Models.ModerationCase", null)
                         .WithMany()

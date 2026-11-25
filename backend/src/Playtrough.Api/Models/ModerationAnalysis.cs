@@ -10,6 +10,9 @@ public sealed class ModerationAnalysis
     public Guid Revision { get; init; }
     public required string ContentVersion { get; init; }
     public required string ContentHash { get; init; }
+    public int PolicyVersionId { get; init; }
+    public long? CaseId { get; set; }
+    public ModerationRecommendation? Recommendation { get; set; }
     public required string RequestedModel { get; init; }
     public DateTime CreatedAt { get; init; }
 

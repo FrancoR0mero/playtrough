@@ -22,6 +22,7 @@ internal static class ConfigureTextModeration
         services.AddSingleton<TextModerationBudget>();
         services.AddScoped<TextModerationJobs>();
         services.AddScoped<TextModerationProcessor>();
+        services.AddScoped<TextModerationApplication>();
         services.AddScoped<TextModerationOperations>();
         services.AddHttpClient<ITextModerationProvider, OpenAiModerationProvider>(client =>
             client.Timeout = Timeout.InfiniteTimeSpan)

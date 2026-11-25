@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Playtrough.Api.Data;
@@ -7,11 +6,10 @@ using Playtrough.Api.Models;
 namespace Playtrough.Api.Moderation;
 
 internal sealed class TextModerationProcessor(AppDbContext db, ITextModerationProvider provider,
-    IOptions<TextModerationOptions> options, TimeProvider clock)
+    IOptions<TextModerationOptions> options, TimeProvider clock, TextModerationApplication application)
 {
     internal const int MaxAttempts = 5;
     internal static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(1);
-    private static readonly JsonSerializerOptions ResultJson = new(JsonSerializerDefaults.Web);
 
     internal async Task ProcessBatchAsync(CancellationToken ct)
     {
@@ -67,19 +65,21 @@ internal sealed class TextModerationProcessor(AppDbContext db, ITextModerationPr
             return;
         }
 
-        var retry = failure is not null && job.Attempts < MaxAttempts && failure.Failure is
+        if (result is not null)
+        {
+            await application.CompleteAsync(job, lease, current, result, ct);
+            return;
+        }
+
+        var retry = job.Attempts < MaxAttempts && failure!.Failure is
             TextModerationFailure.RateLimited or TextModerationFailure.Timeout or TextModerationFailure.Temporary;
-        var status = failure is null ? ModerationAnalysisStatus.Completed
-            : retry ? ModerationAnalysisStatus.RetryScheduled : ModerationAnalysisStatus.Failed;
+        var status = retry ? ModerationAnalysisStatus.RetryScheduled : ModerationAnalysisStatus.Failed;
         var next = retry ? now.Add(Backoff(job.Attempts, failure!.RetryAfter)) : now;
         DateTime? finished = retry ? null : now;
-        var errors = failure?.Failure.ToString() ?? job.LastFailure;
-        var model = result?.Model;
-        var payload = result is null ? null : JsonSerializer.Serialize(result, ResultJson);
+        var errors = failure!.Failure.ToString();
         var currentLease = TextModerationSource.ForCurrentRevision(db, owned, job);
         var changed = await currentLease.ExecuteUpdateAsync(set => set
             .SetProperty(item => item.Status, status).SetProperty(item => item.LastFailure, errors)
-            .SetProperty(item => item.Model, model).SetProperty(item => item.ResultJson, payload)
             .SetProperty(item => item.FinishedAt, finished).SetProperty(item => item.NextAttemptAt, next)
             .SetProperty(item => item.LeaseId, (Guid?)null).SetProperty(item => item.LeaseUntil, (DateTime?)null), ct);
         if (changed == 0) await SupersedeAsync(owned, now, ct);
