@@ -110,6 +110,18 @@ describe('Application route access', () => {
     expect(harness.routeNativeElement?.textContent).toContain('Planes de Playtrough');
   });
 
+  it('reads the account state after checkout without activating from the return URL', async () => {
+    storage.save(createSession());
+    const harness = await RouterTestingHarness.create('/subscription?status=approved');
+    httpMock.expectOne(`${environment.apiUrl}/subscriptions/me`).flush({
+      status: 'pending', effectivePlan: 'free', plan: null, nextRenewalAt: null, accessEndsAt: null,
+    });
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.textContent).toContain('Pendiente de confirmación');
+    expect(harness.routeNativeElement?.textContent).toContain('Free');
+  });
+
   it.each([
     ['moderation', 'Moderator'],
     ['moderation/cases/:id', 'Moderator'],

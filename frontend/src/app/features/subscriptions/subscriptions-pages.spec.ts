@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/services/auth';
 import { AccountSubscriptionPage } from './account-subscription';
+import { CheckoutAction } from './checkout-action';
 import { PlansPage } from './plans';
 import { AccountSubscription, SubscriptionPlan } from './subscriptions-api';
 
@@ -41,6 +42,33 @@ describe('Pantallas de suscripción', () => {
   });
 
   afterEach(() => http.verify());
+
+  it('reuses the same intent after a pending response and offers the returned checkout', async () => {
+    const fixture = TestBed.createComponent(CheckoutAction);
+    fixture.componentRef.setInput('planVersion', 2);
+    const view = render(fixture);
+    const url = `${environment.apiUrl}/subscriptions`;
+    const button = () => view.querySelector<HTMLButtonElement>('button')!;
+    button().click();
+    render(fixture);
+    const first = http.expectOne({ method: 'POST', url });
+    expect(button().disabled).toBe(true);
+    expect(first.request.body).toEqual({ planVersion: 2, idempotencyKey: expect.any(String) });
+    first.flush({ status: 'pending', checkoutUrl: null }, { status: 202, statusText: 'Accepted' });
+    await fixture.whenStable();
+    render(fixture);
+    expect(view.querySelector('[role="status"]')?.textContent).toContain('pendiente');
+    button().click();
+    render(fixture);
+    const retry = http.expectOne({ method: 'POST', url });
+    expect(retry.request.body).toEqual(first.request.body);
+    const checkoutUrl =
+      'https://www.mercadopago.com.ar/subscriptions/checkout?preapproval_id=example';
+    retry.flush({ status: 'ready', checkoutUrl });
+    await fixture.whenStable();
+    render(fixture);
+    expect(view.querySelector('a[href^="https://"]')?.getAttribute('href')).toBe(checkoutUrl);
+  });
 
   function render<T>(fixture: ComponentFixture<T>): HTMLElement {
     fixture.detectChanges();

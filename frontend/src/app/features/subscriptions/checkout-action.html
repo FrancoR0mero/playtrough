@@ -1,0 +1,30 @@
+@if (checkoutUrl(); as url) {
+  <a class="ui-button inline-flex min-h-11 items-center bg-accent px-4 text-white" [href]="url">
+    Ir a Mercado Pago
+  </a>
+} @else {
+  <button
+    type="button"
+    class="ui-button min-h-11 bg-accent px-4 text-white disabled:opacity-60"
+    [disabled]="busy()"
+    (click)="start()"
+  >
+    {{ busy() ? 'Preparando checkout…' : pending() ? 'Volver a consultar' : label() }}
+  </button>
+}
+@if (pending()) {
+  <p class="mt-2 text-sm text-slate-300" role="status">
+    La solicitud está pendiente. Podés volver a consultar en unos segundos.
+  </p>
+  @if (!resume()) {
+    <a
+      class="mt-1 inline-flex min-h-11 items-center text-sm text-indigo-300 underline"
+      routerLink="/subscription"
+    >
+      Ver mi suscripción
+    </a>
+  }
+}
+@if (error(); as message) {
+  <p class="mt-2 text-sm text-red-200" role="alert">{{ message }}</p>
+}

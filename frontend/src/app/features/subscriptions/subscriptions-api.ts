@@ -12,6 +12,7 @@ export interface SubscriptionPlan {
   currency: string;
   interval: 'month' | null;
   benefits: { key: string; value: number; isAvailable: boolean }[];
+  canStartCheckout?: boolean;
 }
 
 export interface AccountSubscription {
@@ -20,11 +21,24 @@ export interface AccountSubscription {
   plan: SubscriptionPlan | null;
   nextRenewalAt: string | null;
   accessEndsAt: string | null;
+  canResumeCheckout?: boolean;
+}
+
+export interface SubscriptionCheckout {
+  status: 'pending' | 'ready';
+  checkoutUrl: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
 export class SubscriptionsApi {
   private readonly http = inject(HttpClient);
+
+  startCheckout(planVersion: number, idempotencyKey: string) {
+    return this.http.post<SubscriptionCheckout>(`${environment.apiUrl}/subscriptions`, {
+      planVersion,
+      idempotencyKey,
+    });
+  }
 
   plans() {
     return this.http.get<SubscriptionPlan[]>(`${environment.apiUrl}/plans`);

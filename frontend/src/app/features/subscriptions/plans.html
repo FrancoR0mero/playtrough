@@ -43,9 +43,20 @@
                 </p>
               }
               @if (plan.code === 'premium') {
-                <p class="mt-4 text-sm text-slate-300">
-                  La contratación estará disponible próximamente.
-                </p>
+                @if (plan.canStartCheckout && auth.isAuthenticated()) {
+                  <div class="mt-4"><app-checkout-action [planVersion]="plan.version" /></div>
+                } @else if (plan.canStartCheckout) {
+                  <a
+                    class="mt-4 inline-flex min-h-11 items-center text-sm text-indigo-300 underline"
+                    routerLink="/auth/login"
+                    [queryParams]="{ returnUrl: '/plans' }"
+                    >Iniciar sesión para contratar</a
+                  >
+                } @else {
+                  <p class="mt-4 text-sm text-slate-300">
+                    La contratación está deshabilitada en este entorno.
+                  </p>
+                }
               }
               @for (benefit of plan.benefits; track benefit.key) {
                 @if (benefit.isAvailable && benefit.key === 'recommendationsPerDay') {

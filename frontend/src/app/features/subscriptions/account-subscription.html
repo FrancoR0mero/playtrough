@@ -63,6 +63,20 @@
               </div>
             }
           </dl>
+          @if (account.status === 'pending') {
+            <p class="mt-5 text-sm text-slate-300">
+              Tu plan se actualiza cuando se confirma el pago.
+            </p>
+            @if (account.canResumeCheckout && account.plan; as plan) {
+              <div class="mt-3">
+                <app-checkout-action
+                  [planVersion]="plan.version"
+                  [resume]="true"
+                  label="Recuperar checkout"
+                />
+              </div>
+            }
+          }
         </div>
       }
     </div>

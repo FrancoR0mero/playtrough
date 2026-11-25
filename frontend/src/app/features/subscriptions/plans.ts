@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../auth/services/auth';
+import { CheckoutAction } from './checkout-action';
 import { PLAN_NAMES, formatPlanAmount } from './subscription-display';
 import { SubscriptionsApi } from './subscriptions-api';
 
 @Component({
   selector: 'app-plans',
-  imports: [RouterLink],
+  imports: [RouterLink, CheckoutAction],
   templateUrl: './plans.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
