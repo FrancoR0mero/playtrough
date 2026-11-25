@@ -45,6 +45,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ModerationAppeal> ModerationAppeals => Set<ModerationAppeal>();
     public DbSet<UserSanction> UserSanctions => Set<UserSanction>();
     public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();
+    public DbSet<UserSubscription> UserSubscriptions => Set<UserSubscription>();
     public DbSet<PlanBenefit> PlanBenefits => Set<PlanBenefit>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -59,6 +60,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.ApplyConfiguration(new UserSanctionConfiguration());
         builder.ApplyConfiguration(new SubscriptionPlanConfiguration(Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite"));
         builder.ApplyConfiguration(new PlanBenefitConfiguration());
+        builder.ApplyConfiguration(new UserSubscriptionConfiguration());
         builder.ApplyConfiguration(new GameConfiguration());
         builder.ApplyConfiguration(new ReviewConfiguration());
         builder.ApplyConfiguration(new ReviewReactionConfiguration());

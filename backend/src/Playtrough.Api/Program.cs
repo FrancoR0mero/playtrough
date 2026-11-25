@@ -466,6 +466,7 @@ builder.Services.AddScoped<SanctionAccess>();
 builder.Services.AddScoped<UserSanctions>();
 builder.Services.AddScoped<ModerationAudit>();
 builder.Services.AddScoped<SubscriptionCatalog>();
+builder.Services.AddScoped<AccountSubscriptions>();
 builder.Services.AddScoped<ModerationEvidenceRetention>();
 if (!builder.Environment.IsEnvironment("Testing"))
     builder.Services.AddHostedService<ModerationEvidenceWorker>();

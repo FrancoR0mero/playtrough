@@ -1,0 +1,24 @@
+namespace Playtrough.Api.Models;
+
+public enum UserSubscriptionStatus { Pending, Active, PastDue, Canceled, Expired }
+
+public sealed class UserSubscription
+{
+    public long Id { get; init; }
+    public int UserId { get; init; }
+    public int PlanId { get; init; }
+    public SubscriptionPlan Plan { get; init; } = null!;
+    public UserSubscriptionStatus Status { get; set; }
+    public DateTime? PaidThrough { get; set; }
+    public DateTime? GraceUntil { get; set; }
+    public DateTime? NextRenewalAt { get; set; }
+
+    internal DateTime? AccessEndsAt()
+        => Status switch
+        {
+            UserSubscriptionStatus.Active or UserSubscriptionStatus.Canceled => PaidThrough,
+            UserSubscriptionStatus.PastDue or UserSubscriptionStatus.Expired when PaidThrough is { } paidThrough =>
+                GraceUntil is { } graceUntil && graceUntil > paidThrough ? graceUntil : paidThrough,
+            _ => null,
+        };
+}

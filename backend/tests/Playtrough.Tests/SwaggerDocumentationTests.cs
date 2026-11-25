@@ -202,7 +202,8 @@ public class SwaggerDocumentationTests
                     (path.Name.StartsWith("/api/users", StringComparison.OrdinalIgnoreCase) || path.Name.StartsWith("/api/avatars", StringComparison.OrdinalIgnoreCase) || path.Name.StartsWith("/api/blocks", StringComparison.OrdinalIgnoreCase)) ? "Users" :
                     path.Name.StartsWith("/api/friends", StringComparison.OrdinalIgnoreCase) ? "Friends" :
                     path.Name.StartsWith("/api/notifications", StringComparison.OrdinalIgnoreCase) ? "Notifications" :
-                    path.Name.Equals("/api/plans", StringComparison.OrdinalIgnoreCase) ? "Subscriptions" :
+                    (path.Name.Equals("/api/plans", StringComparison.OrdinalIgnoreCase) ||
+                     path.Name.StartsWith("/api/subscriptions/", StringComparison.OrdinalIgnoreCase)) ? "Subscriptions" :
                     (path.Name.StartsWith("/api/reports", StringComparison.OrdinalIgnoreCase) ||
                      path.Name.StartsWith("/api/moderation/cases", StringComparison.OrdinalIgnoreCase)) ? "Reports" :
                     path.Name.StartsWith("/api/library", StringComparison.OrdinalIgnoreCase) ? "Library" : "Auth";
