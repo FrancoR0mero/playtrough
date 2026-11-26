@@ -2279,6 +2279,10 @@ namespace Playtrough.Api.Migrations
                     b.Property<DateTime?>("ProviderUpdatedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<decimal>("RefundedAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(24)
@@ -2288,6 +2292,8 @@ namespace Playtrough.Api.Migrations
                         .HasColumnType("bigint");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ApprovedAt");
 
                     b.HasIndex("Provider", "ExternalInvoiceId");
 
@@ -2763,6 +2769,31 @@ namespace Playtrough.Api.Migrations
                     b.ToTable("SubscriptionOperations");
                 });
 
+            modelBuilder.Entity("Playtrough.Api.Models.SubscriptionPaymentRefund", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<long>("PaymentRecordId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PaymentRecordId");
+
+                    b.HasIndex("RecordedAt");
+
+                    b.ToTable("SubscriptionPaymentRefunds");
+                });
+
             modelBuilder.Entity("Playtrough.Api.Models.SubscriptionPlan", b =>
                 {
                     b.Property<int>("Id")
@@ -2832,6 +2863,9 @@ namespace Playtrough.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    b.Property<DateTime?>("GraceUntil")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<DateTime?>("PaidThrough")
                         .HasColumnType("datetime(6)");
 
@@ -2858,7 +2892,9 @@ namespace Playtrough.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("SubscriptionId", "Id");
+                    b.HasIndex("RecordedAt");
+
+                    b.HasIndex("SubscriptionId", "RecordedAt", "Id");
 
                     b.ToTable("SubscriptionStateHistory");
                 });
@@ -3684,6 +3720,17 @@ namespace Playtrough.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Subscription");
+                });
+
+            modelBuilder.Entity("Playtrough.Api.Models.SubscriptionPaymentRefund", b =>
+                {
+                    b.HasOne("Playtrough.Api.Models.PaymentRecord", "Payment")
+                        .WithMany()
+                        .HasForeignKey("PaymentRecordId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Payment");
                 });
 
             modelBuilder.Entity("Playtrough.Api.Models.SubscriptionStateHistory", b =>

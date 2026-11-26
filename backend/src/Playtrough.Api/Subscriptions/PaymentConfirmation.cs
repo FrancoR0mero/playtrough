@@ -61,6 +61,7 @@ internal sealed class PaymentConfirmation(AppDbContext db, TimeProvider clock, I
         var invoiceId = invoice.Id.ToString(CultureInfo.InvariantCulture);
         PaymentRecord? recorded = null;
         SubscriptionStateHistory? history = null;
+        SubscriptionPaymentRefund? refund = null;
         OutboxMessage? notice = null;
         try
         {
@@ -72,25 +73,42 @@ internal sealed class PaymentConfirmation(AppDbContext db, TimeProvider clock, I
                 || previous.ProviderUpdatedAt > updatedAt
                 || (previous.Status is "refunded" or "charged_back") && (state is "approved" or "rejected")
                 || previous.Status == "approved" && state == "rejected")) return;
+            var refunded = state switch
+            {
+                "refunded" or "charged_back" => payment.Price,
+                "approved" => Math.Clamp(payment.RefundedAmount ?? 0m, 0m, payment.Price),
+                _ => 0m,
+            };
+            var alreadyRefunded = previous?.RefundedAmount ?? 0m;
+            var refundTotal = Math.Max(alreadyRefunded, refunded);
             if (previous is null)
             {
                 recorded = new PaymentRecord
                 {
                     SubscriptionId = subscriptionId, Provider = Provider, ExternalPaymentId = paymentId, ExternalInvoiceId = invoiceId,
-                    Status = state, Amount = payment.Price, Currency = payment.Currency, ApprovedAt = approvedAt, ProviderUpdatedAt = updatedAt,
+                    Status = state, Amount = payment.Price, RefundedAmount = refundTotal, Currency = payment.Currency,
+                    ApprovedAt = approvedAt, ProviderUpdatedAt = updatedAt,
                     PeriodStart = invoice.DebitDate.UtcDateTime, PeriodEnd = invoice.DebitDate.AddMonths(1).UtcDateTime,
                 };
                 db.PaymentRecords.Add(recorded);
                 await db.SaveChangesAsync(ct);
             }
-            else if (changed || updatedAt is not null && (previous.ProviderUpdatedAt is null || updatedAt > previous.ProviderUpdatedAt))
+            else if (changed || refundTotal > alreadyRefunded
+                || approvedAt.HasValue && !previous.ApprovedAt.HasValue
+                || updatedAt is not null && (previous.ProviderUpdatedAt is null || updatedAt > previous.ProviderUpdatedAt))
             {
                 await db.PaymentRecords.Where(item => item.Id == previous.Id).ExecuteUpdateAsync(set => set
                     .SetProperty(item => item.Status, state).SetProperty(item => item.ApprovedAt, item => item.ApprovedAt ?? approvedAt)
+                    .SetProperty(item => item.RefundedAmount, refundTotal)
                     .SetProperty(item => item.ProviderUpdatedAt, item => updatedAt ?? item.ProviderUpdatedAt), ct);
             }
 
             var period = recorded ?? previous!;
+            if (refundTotal > alreadyRefunded)
+            {
+                refund = new SubscriptionPaymentRefund { PaymentRecordId = period.Id, Amount = refundTotal - alreadyRefunded, RecordedAt = now };
+                db.SubscriptionPaymentRefunds.Add(refund);
+            }
             var transition = state switch
             {
                 "approved" => await ApprovedAsync(subscription, period, now, ct),
@@ -108,7 +126,7 @@ internal sealed class PaymentConfirmation(AppDbContext db, TimeProvider clock, I
                 history = new SubscriptionStateHistory
                 {
                     SubscriptionId = subscriptionId, Reason = transition.Reason, PreviousStatus = subscription.Status,
-                    Status = transition.Status, PaidThrough = transition.End, RecordedAt = now,
+                    Status = transition.Status, PaidThrough = transition.End, GraceUntil = transition.Grace, RecordedAt = now,
                 };
                 db.SubscriptionStateHistory.Add(history);
                 notice = transition.Reason switch
@@ -119,14 +137,15 @@ internal sealed class PaymentConfirmation(AppDbContext db, TimeProvider clock, I
                         => OutboxEvents.Enqueue(db, subscriptionId, new SubscriptionExpired(subscription.UserId), now),
                     _ => null,
                 };
-                await db.SaveChangesAsync(ct);
             }
+            if (history is not null || refund is not null) await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
         }
         finally
         {
             if (recorded is not null) db.Entry(recorded).State = EntityState.Detached;
             if (history is not null) db.Entry(history).State = EntityState.Detached;
+            if (refund is not null) db.Entry(refund).State = EntityState.Detached;
             if (notice is not null) db.Entry(notice).State = EntityState.Detached;
         }
     }

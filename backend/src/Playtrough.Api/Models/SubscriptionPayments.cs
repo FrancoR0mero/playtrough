@@ -18,11 +18,21 @@ public sealed class PaymentRecord
     public required string ExternalInvoiceId { get; init; }
     public required string Status { get; set; }
     public decimal Amount { get; init; }
+    public decimal RefundedAmount { get; set; }
     public required string Currency { get; init; }
     public DateTime? ApprovedAt { get; set; }
     public DateTime? ProviderUpdatedAt { get; set; }
     public DateTime PeriodStart { get; init; }
     public DateTime PeriodEnd { get; init; }
+}
+
+public sealed class SubscriptionPaymentRefund
+{
+    public long Id { get; set; }
+    public long PaymentRecordId { get; init; }
+    public PaymentRecord Payment { get; init; } = null!;
+    public decimal Amount { get; init; }
+    public DateTime RecordedAt { get; init; }
 }
 
 public sealed class SubscriptionStateHistory
@@ -33,5 +43,6 @@ public sealed class SubscriptionStateHistory
     public UserSubscriptionStatus PreviousStatus { get; init; }
     public UserSubscriptionStatus Status { get; init; }
     public DateTime? PaidThrough { get; init; }
+    public DateTime? GraceUntil { get; init; }
     public DateTime RecordedAt { get; init; }
 }

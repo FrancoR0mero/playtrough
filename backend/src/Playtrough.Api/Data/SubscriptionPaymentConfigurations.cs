@@ -25,6 +25,7 @@ internal sealed class PaymentRecordConfiguration : IEntityTypeConfiguration<Paym
         entity.Property(item => item.ExternalInvoiceId).HasMaxLength(128);
         entity.Property(item => item.Status).HasMaxLength(24);
         entity.Property(item => item.Amount).HasPrecision(12, 2);
+        entity.Property(item => item.RefundedAmount).HasPrecision(12, 2);
         entity.Property(item => item.Currency).HasMaxLength(3);
         entity.Property(item => item.ApprovedAt).HasConversion(LibraryConversions.Utc);
         entity.Property(item => item.ProviderUpdatedAt).HasConversion(LibraryConversions.Utc);
@@ -34,6 +35,18 @@ internal sealed class PaymentRecordConfiguration : IEntityTypeConfiguration<Paym
         entity.HasIndex(item => new { item.Provider, item.ExternalPaymentId }).IsUnique();
         entity.HasIndex(item => new { item.Provider, item.ExternalInvoiceId });
         entity.HasIndex(item => new { item.SubscriptionId, item.ApprovedAt, item.Id });
+        entity.HasIndex(item => item.ApprovedAt);
+    }
+}
+
+internal sealed class SubscriptionPaymentRefundConfiguration : IEntityTypeConfiguration<SubscriptionPaymentRefund>
+{
+    public void Configure(EntityTypeBuilder<SubscriptionPaymentRefund> entity)
+    {
+        entity.Property(item => item.Amount).HasPrecision(12, 2);
+        entity.Property(item => item.RecordedAt).HasConversion(LibraryConversions.Utc);
+        entity.HasOne(item => item.Payment).WithMany().HasForeignKey(item => item.PaymentRecordId).OnDelete(DeleteBehavior.Restrict);
+        entity.HasIndex(item => item.RecordedAt);
     }
 }
 
@@ -45,8 +58,10 @@ internal sealed class SubscriptionStateHistoryConfiguration : IEntityTypeConfigu
         entity.Property(item => item.PreviousStatus).HasConversion<string>().HasMaxLength(16);
         entity.Property(item => item.Status).HasConversion<string>().HasMaxLength(16);
         entity.Property(item => item.PaidThrough).HasConversion(LibraryConversions.Utc);
+        entity.Property(item => item.GraceUntil).HasConversion(LibraryConversions.Utc);
         entity.Property(item => item.RecordedAt).HasConversion(LibraryConversions.Utc);
         entity.HasOne<UserSubscription>().WithMany().HasForeignKey(item => item.SubscriptionId).OnDelete(DeleteBehavior.Restrict);
-        entity.HasIndex(item => new { item.SubscriptionId, item.Id });
+        entity.HasIndex(item => new { item.SubscriptionId, item.RecordedAt, item.Id });
+        entity.HasIndex(item => item.RecordedAt);
     }
 }

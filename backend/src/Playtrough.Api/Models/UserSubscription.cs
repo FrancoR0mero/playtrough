@@ -25,11 +25,14 @@ public sealed class UserSubscription
     public DateTime? NextRenewalAt { get; set; }
 
     internal DateTime? AccessEndsAt()
-        => Status switch
+        => AccessEndsAt(Status, PaidThrough, GraceUntil);
+
+    internal static DateTime? AccessEndsAt(UserSubscriptionStatus status, DateTime? paidThrough, DateTime? graceUntil)
+        => status switch
         {
-            UserSubscriptionStatus.Active or UserSubscriptionStatus.Canceled => PaidThrough,
-            UserSubscriptionStatus.PastDue or UserSubscriptionStatus.Expired when PaidThrough is { } paidThrough =>
-                GraceUntil is { } graceUntil && graceUntil > paidThrough ? graceUntil : paidThrough,
+            UserSubscriptionStatus.Active or UserSubscriptionStatus.Canceled => paidThrough,
+            UserSubscriptionStatus.PastDue or UserSubscriptionStatus.Expired when paidThrough.HasValue =>
+                graceUntil > paidThrough ? graceUntil : paidThrough,
             _ => null,
         };
 }

@@ -321,6 +321,7 @@ public sealed class SubscriptionConfirmationTests
         await Record(101, gateway.Payments[301]);
         await Record(100, gateway.Payments[300] with { Status = "charged_back", LastUpdated = clock.UtcNow });
         await Record(101, gateway.Payments[301] with { RefundedAmount = 100, LastUpdated = clock.UtcNow });
+        await Record(101, gateway.Payments[301] with { RefundedAmount = 100, LastUpdated = clock.UtcNow });
         Assert.Equal("premium", (await Account(customer)).EffectivePlan);
 
         await Record(101, gateway.Payments[301] with { RefundedAmount = 8500, LastUpdated = clock.UtcNow.AddSeconds(1) });
@@ -329,6 +330,8 @@ public sealed class SubscriptionConfirmationTests
         Assert.Null(await db.UserSubscriptions.Select(item => item.PaidThrough).SingleAsync());
         Assert.Single(await db.SubscriptionStateHistory.Where(item => item.Reason == "payment_reversal").ToArrayAsync());
         Assert.Single(await db.OutboxMessages.Where(item => item.Type == nameof(SubscriptionExpired)).ToArrayAsync());
+        Assert.Equal(new[] { 8500m, 100m, 8400m },
+            await db.SubscriptionPaymentRefunds.OrderBy(item => item.Id).Select(item => item.Amount).ToArrayAsync());
 
         Task Record(long invoice, ProviderPayment payment)
             => confirmation.RecordAsync(id, gateway.Agreement, gateway.Invoices[invoice], payment, default);

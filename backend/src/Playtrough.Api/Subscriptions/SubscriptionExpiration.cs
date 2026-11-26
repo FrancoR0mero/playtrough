@@ -36,7 +36,7 @@ internal sealed class SubscriptionExpiration(AppDbContext db, TimeProvider clock
             var history = new SubscriptionStateHistory
             {
                 SubscriptionId = id, PreviousStatus = subscription.Status, Status = UserSubscriptionStatus.Expired,
-                Reason = "expiration", PaidThrough = subscription.PaidThrough, RecordedAt = now,
+                Reason = "expiration", PaidThrough = subscription.PaidThrough, GraceUntil = subscription.GraceUntil, RecordedAt = now,
             };
             db.SubscriptionStateHistory.Add(history);
             var notice = OutboxEvents.Enqueue(db, id, new SubscriptionExpired(subscription.UserId), now);
