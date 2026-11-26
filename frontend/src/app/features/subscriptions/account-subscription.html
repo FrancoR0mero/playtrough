@@ -68,6 +68,13 @@
               <p class="mt-5 text-sm text-slate-300">
                 {{ benefit.value }} recomendaciones diarias de juegos
               </p>
+            } @else if (benefit.isAvailable && benefit.key === 'activityComparison') {
+              <a
+                routerLink="/library/statistics/activity"
+                class="mt-4 inline-flex min-h-11 items-center text-sm text-indigo-300 underline"
+              >
+                Comparar períodos de actividad
+              </a>
             }
           }
           @if (account.status === 'pending') {
