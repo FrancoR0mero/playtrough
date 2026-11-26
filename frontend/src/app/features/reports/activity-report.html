@@ -3,14 +3,14 @@
     <a routerLink="/library/statistics" class="back-link">Volver a estadísticas de tu biblioteca</a>
     <h1 id="activity-title" class="page-heading text-white">Tu actividad y rachas</h1>
   </header>
-  <form class="filters activity-filters" [formGroup]="filters" (ngSubmit)="apply()">
+  <form class="filters activity-filters" [formGroup]="period.filters" (ngSubmit)="period.apply()">
     <label
       >Desde
       <input
         class="ui-input"
         type="date"
         formControlName="from"
-        [attr.aria-invalid]="rangeError() ? 'true' : null"
+        [attr.aria-invalid]="period.rangeError() ? 'true' : null"
     /></label>
     <label
       >Hasta
@@ -18,28 +18,28 @@
         class="ui-input"
         type="date"
         formControlName="to"
-        [attr.aria-invalid]="rangeError() ? 'true' : null"
+        [attr.aria-invalid]="period.rangeError() ? 'true' : null"
     /></label>
     <div class="filter-actions">
       <button class="ui-button primary" type="submit">Aplicar período</button>
-      <button class="ui-button secondary" type="button" (click)="clear()">Limpiar</button>
+      <button class="ui-button secondary" type="button" (click)="period.clear()">Limpiar</button>
     </div>
   </form>
-  @if (rangeError()) {
+  @if (period.rangeError()) {
     <p role="alert" class="message error">
       La fecha final debe ser igual o posterior a la inicial.
     </p>
   }
-  <div [attr.aria-busy]="report.isLoading()">
-    @if (report.isLoading()) {
+  <div [attr.aria-busy]="period.report.isLoading()">
+    @if (period.report.isLoading()) {
       <p role="status" class="message">Cargando actividad…</p>
-    } @else if (report.error()) {
-      <p role="alert" class="message error">{{ requestError() }}</p>
-      <button type="button" class="ui-button secondary message" (click)="report.reload()">
+    } @else if (period.report.error()) {
+      <p role="alert" class="message error">{{ period.requestError() }}</p>
+      <button type="button" class="ui-button secondary message" (click)="period.report.reload()">
         Reintentar
       </button>
-    } @else if (report.hasValue()) {
-      @let result = report.value();
+    } @else if (period.report.hasValue()) {
+      @let result = period.report.value();
       <section class="report-sheet" aria-labelledby="monthly-title">
         <div class="report-meta">
           <dl class="streaks">

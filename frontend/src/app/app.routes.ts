@@ -227,6 +227,15 @@ export const routes: Routes = [
       import('./features/moderation/moderation-audit').then((m) => m.ModerationAuditPage),
   },
   {
+    path: 'admin/reports/moderation',
+    canActivate: [authGuard, roleGuard],
+    data: { minRole: 'Admin' },
+    loadComponent: () =>
+      import('./features/reports/moderation-metrics-report').then(
+        (m) => m.ModerationMetricsReportPage,
+      ),
+  },
+  {
     path: 'admin/reports/users',
     canActivate: [authGuard, roleGuard],
     data: { minRole: 'Admin' },

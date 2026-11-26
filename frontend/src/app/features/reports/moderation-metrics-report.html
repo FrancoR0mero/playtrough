@@ -1,0 +1,137 @@
+<section class="page-container report-page" aria-labelledby="moderation-metrics-title">
+  <header class="report-header">
+    <a routerLink="/moderation" class="back-link">Volver a la cola de moderación</a>
+    <h1 id="moderation-metrics-title" class="page-heading text-white">Métricas de moderación</h1>
+  </header>
+  <form class="filters activity-filters" [formGroup]="period.filters" (ngSubmit)="period.apply()">
+    <label
+      >Desde
+      <input
+        class="ui-input"
+        type="date"
+        formControlName="from"
+        [attr.aria-invalid]="period.rangeError() ? 'true' : null"
+    /></label>
+    <label
+      >Hasta
+      <input
+        class="ui-input"
+        type="date"
+        formControlName="to"
+        [attr.aria-invalid]="period.rangeError() ? 'true' : null"
+    /></label>
+    <div class="filter-actions">
+      <button class="ui-button primary" type="submit">Aplicar período</button>
+      <button class="ui-button secondary" type="button" (click)="period.clear()">Limpiar</button>
+    </div>
+  </form>
+  @if (period.rangeError()) {
+    <p role="alert" class="message error">
+      La fecha final debe ser igual o posterior a la inicial.
+    </p>
+  }
+  <div [attr.aria-busy]="period.report.isLoading()">
+    @if (period.report.isLoading()) {
+      <p role="status" class="message">Cargando métricas de moderación…</p>
+    } @else if (period.report.error()) {
+      <p role="alert" class="message error">{{ period.requestError() }}</p>
+      <button type="button" class="ui-button secondary message" (click)="period.report.reload()">
+        Reintentar
+      </button>
+    } @else if (period.report.hasValue()) {
+      @let result = period.report.value();
+      <section class="report-sheet" aria-labelledby="moderation-status-title">
+        <div class="report-body">
+          <h2 id="moderation-status-title">Casos por estado actual</h2>
+          <p class="period">
+            Casos creados del
+            <time [attr.datetime]="result.from">{{ dayLabel(result.from) }}</time> al
+            <time [attr.datetime]="result.to">{{ dayLabel(result.to) }}</time> (UTC).
+          </p>
+          @if (result.totalCases) {
+            <div class="chart moderation-chart">
+              <canvas
+                baseChart
+                [type]="'bar'"
+                [data]="chartData()"
+                [options]="chartOptions"
+                aria-hidden="true"
+              ></canvas>
+            </div>
+          } @else {
+            <p role="status" class="message">No se crearon casos en este período.</p>
+          }
+          <details class="data-table">
+            <summary>Ver datos en tabla</summary>
+            <table>
+              <caption class="sr-only">
+                Casos por estado actual
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Estado</th>
+                  <th scope="col">Casos</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of result.byStatus; track row.status) {
+                  <tr>
+                    <th scope="row">{{ statusLabel(row.status) }}</th>
+                    <td>{{ row.count }}</td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">Total</th>
+                  <td>{{ result.totalCases }}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </details>
+        </div>
+        <div class="report-meta metrics-footer">
+          <dl class="metrics-summary">
+            <div>
+              <dt>Tiempo medio hasta el primer cierre</dt>
+              @if (result.averageResolutionHours !== null) {
+                <dd class="metric-value">{{ hourLabel(result.averageResolutionHours) }} h</dd>
+                <dd class="note">
+                  {{ result.casesWithFirstClosure }} de {{ result.totalCases }} casos cerrados al
+                  menos una vez
+                </dd>
+              } @else {
+                <dd class="note">Sin casos cerrados</dd>
+              }
+            </div>
+            <div>
+              <dt>Casos con intervención de IA</dt>
+              @if (result.totalCases) {
+                <dd class="metric-value">
+                  {{ percentage(result.aiAssistedCases, result.totalCases) }}
+                </dd>
+                <dd class="note">{{ result.aiAssistedCases }} de {{ result.totalCases }} casos</dd>
+              } @else {
+                <dd class="note">Sin casos</dd>
+              }
+            </div>
+            <div>
+              <dt>Ocultamientos automáticos revertidos</dt>
+              @if (result.reviewedAutomaticHides) {
+                <dd class="metric-value">
+                  {{ percentage(result.reversedAutomaticHides, result.reviewedAutomaticHides) }}
+                </dd>
+                <dd class="note">
+                  {{ result.reversedAutomaticHides }} de
+                  {{ result.reviewedAutomaticHides }} ocultamientos automáticos revisados
+                </dd>
+              } @else {
+                <dd class="note">Sin ocultamientos automáticos revisados</dd>
+              }
+            </div>
+          </dl>
+        </div>
+      </section>
+    }
+  </div>
+</section>

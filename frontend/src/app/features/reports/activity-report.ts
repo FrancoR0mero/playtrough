@@ -1,12 +1,10 @@
-import { HttpClient, HttpParams, HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
-import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import { ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { BarController, BarElement, CategoryScale, Legend, LinearScale, Tooltip } from 'chart.js';
 import type { ChartData, ChartOptions } from 'chart.js';
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
-import { environment } from '../../../environments/environment';
+import { createPeriodReport, reportDateLabel } from './period-report';
 
 interface ActivityMonth {
   month: string;
@@ -28,7 +26,6 @@ const months = new Intl.DateTimeFormat('es-AR', {
   year: 'numeric',
   timeZone: 'UTC',
 });
-const dates = new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium', timeZone: 'UTC' });
 
 @Component({
   selector: 'app-activity-report',
@@ -43,32 +40,14 @@ const dates = new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium', timeZone: 
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ActivityReportPage {
-  private readonly http = inject(HttpClient);
-  private readonly query = signal({ from: '', to: '' });
-  protected readonly filters = new FormGroup({
-    from: new FormControl('', { nonNullable: true }),
-    to: new FormControl('', { nonNullable: true }),
-  });
-  protected readonly rangeError = signal(false);
-  protected readonly report = rxResource({
-    params: () => this.query(),
-    stream: ({ params: { from, to } }) => {
-      let params = new HttpParams();
-      if (from) params = params.set('from', from);
-      if (to) params = params.set('to', to);
-      return this.http.get<ActivityReport>(`${environment.apiUrl}/reports/me/activity`, { params });
-    },
-  });
-  protected readonly requestError = computed(() => {
-    const error = this.report.error();
-    return error instanceof HttpErrorResponse && error.status === 400
-      ? 'Elegí un período de hasta 366 días, desde 1970 hasta hoy.'
-      : 'No pudimos cargar tu actividad.';
-  });
-  protected readonly dayLabel = (day: string) => dates.format(new Date(`${day}T00:00:00Z`));
+  protected readonly period = createPeriodReport<ActivityReport>(
+    '/reports/me/activity',
+    'No pudimos cargar tu actividad.',
+  );
+  protected readonly dayLabel = reportDateLabel;
   protected readonly monthLabel = (day: string) => months.format(new Date(`${day}T00:00:00Z`));
   protected readonly chartData = computed<ChartData<'bar'>>(() => {
-    const rows = this.report.hasValue() ? this.report.value().months : [];
+    const rows = this.period.report.hasValue() ? this.period.report.value().months : [];
     return {
       labels: rows.map((row) => this.monthLabel(row.month)),
       datasets: [
@@ -101,15 +80,4 @@ export class ActivityReportPage {
     },
     plugins: { legend: { labels: { color: '#deddef', boxWidth: 12 } } },
   };
-
-  protected apply(): void {
-    const range = this.filters.getRawValue();
-    this.rangeError.set(Boolean(range.from && range.to && range.from > range.to));
-    if (!this.rangeError()) this.query.set(range);
-  }
-
-  protected clear(): void {
-    this.filters.reset();
-    this.apply();
-  }
 }
