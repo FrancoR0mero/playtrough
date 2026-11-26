@@ -75,6 +75,8 @@ En **Mi suscripción**, abrí **Historial de pagos** para cargar la primera pág
 
 La API de recomendaciones aplica el beneficio del plan efectivo en el servidor. Angular vuelve a consultar el estado al regresar a la pestaña y muestra los beneficios disponibles que devuelve el servidor.
 
+El beneficio `activityComparison` con valor positivo habilita la comparación de períodos en **Tu actividad y rachas** para un contrato Premium vigente. La migración incorpora el beneficio a las versiones Premium existentes.
+
 ### Prueba de historial y beneficios
 
 1. Iniciá el backend y Angular según la guía de abajo. Entrá a `/subscription` con una cuenta que tenga cobros registrados, abrí **Historial de pagos** y probá el selector de estado.
@@ -106,6 +108,8 @@ INSERT INTO SubscriptionPlans (`Code`, `Version`, `Price`, `Currency`, `Interval
 VALUES ('Premium', 3, 9000.00, 'ARS', 'Month', TRUE);
 INSERT INTO PlanBenefits (`PlanId`, `Key`, `Value`)
 SELECT `Id`, 'recommendationsPerDay', 15 FROM SubscriptionPlans WHERE `Code` = 'Premium' AND `Version` = 3;
+INSERT INTO PlanBenefits (`PlanId`, `Key`, `Value`)
+SELECT `Id`, 'activityComparison', 1 FROM SubscriptionPlans WHERE `Code` = 'Premium' AND `Version` = 3;
 COMMIT;
 ```
 

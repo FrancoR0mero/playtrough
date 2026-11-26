@@ -33,7 +33,9 @@ public sealed class SubscriptionCatalogTests
                 Assert.Null(premium.Price);
                 Assert.Equal("ARS", premium.Currency);
                 Assert.Equal("month", premium.Interval);
-                Assert.Equal(new PlanBenefitDto("recommendationsPerDay", 15, false), Assert.Single(premium.Benefits));
+                Assert.Equal(new PlanBenefitDto("recommendationsPerDay", 15, false),
+                    Assert.Single(premium.Benefits, benefit => benefit.Key == PlanBenefit.RecommendationsPerDay));
+                Assert.Contains(new PlanBenefitDto(PlanBenefit.ActivityComparison, 1, true), premium.Benefits);
             });
     }
 
@@ -60,7 +62,7 @@ public sealed class SubscriptionCatalogTests
         var original = await db.SubscriptionPlans.AsNoTracking().Include(item => item.Benefits)
             .SingleAsync(item => item.Code == SubscriptionPlanCode.Premium && item.Version == 1);
         Assert.Null(original.Price);
-        Assert.Equal(15, Assert.Single(original.Benefits).Value);
+        Assert.Equal(15, Assert.Single(original.Benefits, benefit => benefit.Key == PlanBenefit.RecommendationsPerDay).Value);
 
         using var moderation = await user.GetAsync("/api/moderation/cases");
         Assert.Equal(HttpStatusCode.Forbidden, moderation.StatusCode);

@@ -86,3 +86,15 @@ El archivo se genera al solicitarlo y se entrega como adjunto con caché deshabi
 - **PDF.** Incluye título, alcance, período o filtros, fecha UTC de generación y unidades. Las tablas repiten encabezados en cada página y muestran «Sin datos» cuando falta una métrica. Las horas de resolución se muestran con hasta dos decimales. Los caracteres fuera de la cobertura de la fuente aparecen como códigos Unicode y se conservan en el CSV.
 
 En Angular, aplicá los filtros del informe y elegí **Descargar CSV** o **Descargar PDF**. Compará los valores con la pantalla y la tabla del reporte. Para verificar un período vacío, descargá ambos formatos y revisá los ceros o valores sin datos. Desde la API, repetí una descarga administrativa con JWT de Moderador para verificar el `403`.
+
+## Comparación de períodos Premium
+
+`GET /api/reports/me/activity/comparison` requiere el beneficio vigente `activityComparison` y toma el titular del JWT. Usa las mismas fechas inclusivas y el mismo historial del informe básico. Selecciona automáticamente los días inmediatamente anteriores en igual cantidad. Si elegís del 1 al 3 de febrero de 2026, la comparación va del 29 al 31 de enero de 2026.
+
+El período seleccionado admite hasta 366 días y, si se omiten ambas fechas, toma los últimos 90 días UTC. Ambos períodos deben empezar en 1970 o después. El informe compara altas y cambios de estado de biblioteca, reseñas publicadas, días activos y rachas. Las rachas se calculan dentro de cada período y la columna **Variación** resta el valor anterior al seleccionado.
+
+El servidor devuelve `403` con código `activity_comparison_unavailable` si falta el beneficio o si el acceso vence. El vencimiento se verifica con cada solicitud, incluso con el mismo JWT. Al llegar al vencimiento anunciado o volver a la ventana, el panel solicita una nueva validación. El informe básico y sus descargas siguen disponibles en Free.
+
+1. Iniciá backend y Angular según los comandos de la sección inicial de esta guía. Iniciá sesión con una cuenta Premium vigente y entrá a **Tu biblioteca → Estadísticas → Ver actividad y rachas**.
+2. Aplicá un período que abarque acciones registradas y tocá **Comparar períodos**. Compará cada columna con los totales de **Actividad mensual** al aplicar por separado las dos fechas que muestra la comparación.
+3. Repetí con una cuenta Free. Deberías ver **Ver planes** y seguir pudiendo consultar la actividad mensual. Desde la API, probá el endpoint con ambas cuentas. Para verificar el vencimiento con el mismo token, usá un contrato de prueba próximo a vencer y volvé a consultar sin cerrar sesión.

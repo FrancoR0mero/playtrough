@@ -35,6 +35,10 @@ public sealed class SubscriptionCatalog(AppDbContext db, IOptions<SubscriptionCh
 
     internal IReadOnlyList<PlanBenefitDto> DescribeBenefits(SubscriptionPlan plan)
         => plan.Benefits.OrderBy(benefit => benefit.Key, StringComparer.Ordinal)
-            .Select(benefit => new PlanBenefitDto(benefit.Key, benefit.Value,
-                benefit.Key == PlanBenefit.RecommendationsPerDay && benefit.Value > 0 && recommendations.Value.Enabled)).ToArray();
+            .Select(benefit => new PlanBenefitDto(benefit.Key, benefit.Value, benefit.Value > 0 && (benefit.Key switch
+            {
+                PlanBenefit.RecommendationsPerDay => recommendations.Value.Enabled,
+                PlanBenefit.ActivityComparison => plan.Code == SubscriptionPlanCode.Premium,
+                _ => false,
+            }))).ToArray();
 }

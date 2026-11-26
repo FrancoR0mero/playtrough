@@ -2368,6 +2368,12 @@ namespace Playtrough.Api.Migrations
                             PlanId = 2,
                             Key = "recommendationsPerDay",
                             Value = 15
+                        },
+                        new
+                        {
+                            PlanId = 2,
+                            Key = "activityComparison",
+                            Value = 1
                         });
                 });
 

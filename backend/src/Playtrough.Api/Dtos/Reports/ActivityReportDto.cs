@@ -10,3 +10,9 @@ public sealed record ActivityReportMonth(DateOnly Month, int LibraryChanges, int
 
 public sealed record ActivityReportDto(DateOnly From, DateOnly To, int ActiveDays, int EndingStreak, int LongestStreak,
     IReadOnlyList<ActivityReportMonth> Months);
+
+public sealed record ActivityComparisonPeriod(DateOnly From, DateOnly To, int ActiveDays, int EndingStreak, int LongestStreak,
+    int LibraryChanges, int ReviewsPublished);
+
+public sealed record ActivityComparisonDto(ActivityComparisonPeriod Current, ActivityComparisonPeriod Previous,
+    DateTime AccessEndsAt, DateTime CheckedAt);

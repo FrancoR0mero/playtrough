@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Playtrough.Api.Dtos.Reports;
 using Playtrough.Api.Hubs;
+using Playtrough.Api.Models;
 using Playtrough.Api.Services.Contracts;
 using Playtrough.Api.Services.Implementations;
 using Playtrough.Api.Services.Reports;
@@ -12,7 +13,8 @@ namespace Playtrough.Api.Controllers;
 
 [ApiController, Authorize, Route("api/reports/me"), Tags("Reports")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class PersonalReportsController(LibraryReports library, ActivityReports activity, TimeProvider clock) : ControllerBase
+public sealed class PersonalReportsController(LibraryReports library, ActivityReports activity, EntitlementService entitlements,
+    TimeProvider clock) : ControllerBase
 {
     /// <summary>Consultar estadísticas de la biblioteca de la cuenta autenticada.</summary>
     /// <remarks>Los años de lanzamiento son inclusivos. Un juego multigénero cuenta una vez por género y una vez en el total.</remarks>
@@ -47,6 +49,42 @@ public sealed class PersonalReportsController(LibraryReports library, ActivityRe
         }
         return await activity.ReadAsync(int.Parse(subject, CultureInfo.InvariantCulture), range.From, range.To, ct);
     }
+
+    /// <summary>Comparar la actividad personal con el período anterior de igual duración.</summary>
+    [HttpGet("activity/comparison")]
+    [ProducesResponseType(typeof(ActivityComparisonDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<ActivityComparisonDto>> CompareActivity([FromQuery] ActivityReportQuery query, CancellationToken ct)
+    {
+        if (JwtHubUserIdProvider.GetUserId(User) is not { } subject) return Challenge();
+        var userId = int.Parse(subject, CultureInfo.InvariantCulture);
+        var access = await entitlements.ResolveAsync(userId, ct);
+        if (access.AccessEndsAt is not { } accessEnd ||
+            !access.Benefits.Any(benefit => benefit.Key == PlanBenefit.ActivityComparison && benefit.IsAvailable))
+            return ComparisonDenied();
+        if (ReportPeriod.Resolve(query, clock) is not { } range)
+        {
+            ModelState.AddModelError("range", "Elegí un período de hasta 366 días entre 1970 y hoy.");
+            return ValidationProblem(ModelState);
+        }
+        var days = range.To.DayNumber - range.From.DayNumber + 1;
+        var previousFrom = range.From.AddDays(-days);
+        if (previousFrom < ReportPeriod.Earliest)
+        {
+            ModelState.AddModelError("range", "El período anterior también debe comenzar en 1970 o más adelante.");
+            return ValidationProblem(ModelState);
+        }
+        var comparison = await activity.CompareAsync(userId, previousFrom, range.From, range.To, ct);
+        var checkedAt = clock.GetUtcNow().UtcDateTime;
+        if (accessEnd <= checkedAt) return ComparisonDenied();
+        return new ActivityComparisonDto(comparison.Current, comparison.Previous, accessEnd, checkedAt);
+    }
+
+    private ObjectResult ComparisonDenied() => Problem(statusCode: StatusCodes.Status403Forbidden,
+        title: "La comparación de actividad requiere acceso Premium vigente.",
+        extensions: new Dictionary<string, object?> { ["code"] = "activity_comparison_unavailable" });
 
     /// <summary>Descargar las estadísticas filtradas en CSV o PDF.</summary>
     [HttpGet("library/export")]

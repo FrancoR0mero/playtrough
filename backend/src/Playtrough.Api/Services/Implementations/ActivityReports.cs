@@ -10,6 +10,25 @@ public sealed class ActivityReports(AppDbContext db)
 {
     internal async Task<ActivityReportDto> ReadAsync(int userId, DateOnly from, DateOnly to, CancellationToken ct)
     {
+        var (library, reviews) = await ReadDaysAsync(userId, from, to, ct);
+        return Summarize(from, to, library, reviews);
+    }
+
+    internal async Task<(ActivityComparisonPeriod Current, ActivityComparisonPeriod Previous)> CompareAsync(
+        int userId, DateOnly previousFrom, DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        var (library, reviews) = await ReadDaysAsync(userId, previousFrom, to, ct);
+        return (ToComparison(Summarize(from, to, library, reviews)),
+            ToComparison(Summarize(previousFrom, from.AddDays(-1), library, reviews)));
+    }
+
+    private static ActivityComparisonPeriod ToComparison(ActivityReportDto report)
+        => new(report.From, report.To, report.ActiveDays, report.EndingStreak, report.LongestStreak,
+            report.Months.Sum(month => month.LibraryChanges), report.Months.Sum(month => month.ReviewsPublished));
+
+    private async Task<(Dictionary<DateOnly, int> Library, Dictionary<DateOnly, int> Reviews)> ReadDaysAsync(
+        int userId, DateOnly from, DateOnly to, CancellationToken ct)
+    {
         var first = from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var end = to.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddDays(1);
         var isolation = db.Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite"
@@ -25,7 +44,12 @@ public sealed class ActivityReports(AppDbContext db)
             .GroupBy(item => item.RecordedAt.Date).Select(group => new { Day = group.Key, Count = group.Count() })
             .ToDictionaryAsync(item => DateOnly.FromDateTime(item.Day), item => item.Count, ct);
         await snapshot.CommitAsync(ct);
+        return (library, reviews);
+    }
 
+    private static ActivityReportDto Summarize(DateOnly from, DateOnly to,
+        IReadOnlyDictionary<DateOnly, int> library, IReadOnlyDictionary<DateOnly, int> reviews)
+    {
         var months = new List<ActivityReportMonth>();
         var activeDays = 0;
         var streak = 0;

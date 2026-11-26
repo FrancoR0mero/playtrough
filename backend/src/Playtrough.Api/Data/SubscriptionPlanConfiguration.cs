@@ -40,6 +40,7 @@ internal sealed class PlanBenefitConfiguration : IEntityTypeConfiguration<PlanBe
         entity.Property(benefit => benefit.Key).HasMaxLength(64);
         entity.HasData(
             new PlanBenefit { PlanId = 1, Key = PlanBenefit.RecommendationsPerDay, Value = 3 },
-            new PlanBenefit { PlanId = 2, Key = PlanBenefit.RecommendationsPerDay, Value = 15 });
+            new PlanBenefit { PlanId = 2, Key = PlanBenefit.RecommendationsPerDay, Value = 15 },
+            new PlanBenefit { PlanId = 2, Key = PlanBenefit.ActivityComparison, Value = 1 });
     }
 }

@@ -85,9 +85,11 @@ public sealed class AccountSubscriptionsTests
         Assert.Equal(expectedPlan, response.EffectivePlan);
         Assert.Equal(endDays is { } end ? now.AddDays(end) : (DateTime?)null, response.AccessEndsAt);
         Assert.Equal(renews ? now.AddDays(3) : (DateTime?)null, response.NextRenewalAt);
-        var benefit = Assert.Single(response.Benefits);
+        var benefit = Assert.Single(response.Benefits, item => item.Key == PlanBenefit.RecommendationsPerDay);
         Assert.Equal(expectedPlan == "premium" ? 15 : 3, benefit.Value);
         Assert.False(benefit.IsAvailable);
+        Assert.Equal(expectedPlan == "premium",
+            response.Benefits.Any(item => item.Key == PlanBenefit.ActivityComparison && item.IsAvailable));
     }
 
     [Fact]
