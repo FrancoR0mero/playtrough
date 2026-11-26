@@ -61,6 +61,7 @@ app-people-search {
   }
   .header-account {
     margin-left: auto;
+    gap: 4px;
   }
   app-people-search {
     order: 3;
@@ -115,5 +116,21 @@ app-people-search {
 
   .mobile-game-navigation a:focus-visible {
     outline-offset: -2px;
+  }
+}
+
+@media (max-width: 365px) {
+  .has-mobile-navigation .site-header {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+
+  .has-mobile-navigation .brand {
+    gap: 8px;
+    font-size: 1.3rem;
+  }
+
+  .has-mobile-navigation .brand > span:last-child {
+    margin-left: -8px;
   }
 }

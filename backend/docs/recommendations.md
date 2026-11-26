@@ -28,7 +28,7 @@ Desde la raíz del proyecto, ejecutá la prueba del cliente:
 dotnet test backend/tests/Playtrough.Tests --filter FullyQualifiedName~GeminiRecommendationProviderTests
 ```
 
-La prueba usa un transporte HTTP simulado. Cubre el contrato REST, respuestas incompletas, tamaños máximos, tiempo de espera, cancelación, errores del proveedor y presupuesto local. La verificación desde la app queda vinculada a las fases que agregan la API y el panel.
+La prueba usa un transporte HTTP simulado. Cubre el contrato REST, respuestas incompletas, tamaños máximos, tiempo de espera, cancelación, errores del proveedor y presupuesto local. Para verificar la app completa, seguí la prueba de punta a punta al final de esta guía.
 
 ## Contexto del jugador y candidatos
 
@@ -79,3 +79,21 @@ El POST reutiliza el resultado compatible y vigente, salvo que se pida `refresh:
 MySQL conserva una fila de cuota por cuenta. La reserva permite una sola llamada en curso entre sesiones e instancias. Al vencer la reserva, se recupera el cupo y el intento abandonado se cuenta dentro del límite de fallos del día. El éxito guarda resultado y consumo en la misma transacción, con una nueva lectura del plan vigente. Los errores liberan el cupo. El límite de fallos es independiente de las generaciones exitosas.
 
 La API devuelve `409` para generación en curso, contexto cambiado o reserva vencida, `422` si faltan candidatos o sugerencias, y `429` por cuota o intentos agotados. El campo `code` distingue cada caso. Para probar la API con una clave de Gemini en el backend, habilitá `Recommendations__Enabled`, iniciá sesión y consultá la cuota. Hacé un POST con un UUID nuevo y repetilo con el mismo UUID. La segunda respuesta debe venir de caché y conservar el consumo. Luego cambiá el backlog y consultá el resultado reciente para ver `isStale`.
+
+## Panel de recomendaciones
+
+El botón de estrella junto a la campana abre **Recomendaciones de juegos** sobre la página actual. Al abrirlo, Angular consulta el resultado reciente y el cupo. La generación empieza al tocar **Generar recomendaciones** o **Regenerar recomendaciones**. El panel muestra la fecha, los motivos, el cupo y su reinicio en la hora local del navegador. Podés abrir la ficha de un juego desde su nombre y volver al panel. Al regresar desde la ficha se consultan de nuevo el resultado y la cuota.
+
+### Prueba de punta a punta
+
+1. Configurá `Recommendations:ApiKey` en User Secrets o `Recommendations__ApiKey` como variable de entorno del backend. En PowerShell, iniciá el backend con la integración activada.
+
+   ```powershell
+   $env:Recommendations__Enabled = 'true'
+   dotnet run --project backend/src/Playtrough.Api --launch-profile http
+   ```
+
+2. Iniciá Angular con `npm --prefix frontend start` e ingresá con una cuenta de prueba. Abrí el botón junto a la campana desde cualquier página autenticada. Comprobá que la página y la URL se mantengan.
+3. Pedí una selección. Verificá que aparezcan hasta tres juegos con motivos y que el cupo baje en una generación. Cerrá y reabrí el panel para recuperar el resultado. Abrí una ficha para comprobar que se puede volver al panel.
+4. Agregá un juego al backlog o cambiá una señal relevante. Volvé a abrir el panel y verificá el estado desactualizado si ya no hay un resultado compatible. Usá **Regenerar recomendaciones** para pedir una selección nueva.
+5. Con la misma sesión, compará el panel con `GET /api/recommendations/me` y `GET /api/recommendations/me/quota`. La suite del backend simula Gemini. La prueba del panel simula las respuestas de Playtrough.

@@ -17,6 +17,7 @@ import { UserAvatarComponent } from '../user-avatar/user-avatar';
 import { PeopleSearchComponent } from '../people-search/people-search';
 import { FriendsState } from '../../../features/friends/services/friends-state';
 import { NotificationsBellComponent } from '../../../features/notifications/notifications-bell';
+import { RecommendationButton } from '../../../features/recommendations/recommendation-button';
 
 @Component({
   selector: 'app-layout',
@@ -30,6 +31,7 @@ import { NotificationsBellComponent } from '../../../features/notifications/noti
     UserAvatarComponent,
     PeopleSearchComponent,
     NotificationsBellComponent,
+    RecommendationButton,
   ],
   templateUrl: './layout.html',
   styleUrl: './layout.css',

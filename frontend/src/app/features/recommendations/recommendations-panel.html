@@ -1,0 +1,141 @@
+<section class="panel" [attr.aria-busy]="loading() || generating() || checkingQuota()">
+  <header class="panel-header">
+    <h2 id="recommendations-title">Recomendaciones de juegos</h2>
+    <button
+      type="button"
+      class="close"
+      aria-label="Cerrar recomendaciones"
+      data-action="close-recommendations"
+      (click)="dialog.close()"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor">
+        <path d="m6 6 12 12M18 6 6 18" stroke-width="1.7" stroke-linecap="round" />
+      </svg>
+    </button>
+  </header>
+
+  <div class="panel-content">
+    @if (loading() && !generation()) {
+      <p role="status" class="notice">Cargando recomendaciones…</p>
+    } @else if (loadError() && !generation()) {
+      <p role="alert" class="notice error">No pudimos consultar tus recomendaciones.</p>
+      <button type="button" class="secondary" (click)="load()">Reintentar consulta</button>
+    } @else if (!available()) {
+      <p role="status" class="notice">Las recomendaciones no están disponibles en este momento.</p>
+    } @else {
+      @if (generation(); as result) {
+        <p class="date">
+          Generadas el
+          <time [attr.datetime]="result.createdAt">{{
+            result.createdAt | date: 'dd/MM/yyyy, HH:mm'
+          }}</time>
+        </p>
+        @if (source() === 'generated') {
+          <p role="status" class="notice fresh">Nuevas recomendaciones disponibles.</p>
+        } @else if (source() === 'cache') {
+          <p role="status" class="notice">Se reutilizó una selección guardada.</p>
+        }
+        @if (result.isStale) {
+          <p role="status" class="notice stale">
+            Esta selección está desactualizada. Podés pedir nuevas recomendaciones.
+          </p>
+        }
+        @if (result.limitedContext) {
+          <p class="notice">
+            La selección incluye sugerencias generales. Tu biblioteca y tus puntuaciones ayudan a
+            personalizarla.
+          </p>
+        }
+        @if (result.items.length) {
+          <ul class="games">
+            @for (game of result.items; track game.gameId) {
+              <li>
+                <span class="cover" aria-hidden="true">
+                  @if (game.coverUrl; as url) {
+                    @if (!failedCovers().has(url)) {
+                      <img [src]="url" alt="" (error)="markCoverFailed(url)" />
+                    }
+                  }
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <path
+                      d="M7 8h10l3 7-2 2-4-3h-4l-4 3-2-2 3-7Zm1 2v4m-2-2h4m6 0h.01m2 0h.01"
+                      stroke-width="1.4"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </span>
+                <div class="game">
+                  <button
+                    #origin
+                    type="button"
+                    class="game-link"
+                    [disabled]="openingGame()"
+                    (click)="openGame(game, origin)"
+                  >
+                    {{ game.name }}
+                  </button>
+                  <p>{{ game.reason }}</p>
+                </div>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="notice">
+            Los juegos de esta selección ya no están disponibles para recomendar.
+          </p>
+        }
+      } @else {
+        <p class="notice">
+          Pedí tu primera selección de juegos. Podemos incluir títulos de tu backlog y del catálogo.
+        </p>
+      }
+
+      @if (generating()) {
+        <p role="status" class="notice">Buscando juegos que encajen con tu biblioteca…</p>
+      }
+      @if (loadError()) {
+        <p role="alert" class="notice error">No pudimos actualizar tus recomendaciones.</p>
+      }
+      @if (actionError()) {
+        <p role="alert" class="notice error">{{ actionError() }}</p>
+      }
+    }
+  </div>
+
+  @if (available() && quota(); as usage) {
+    <footer class="panel-footer">
+      @if (quotaError()) {
+        <p role="alert" class="quota">No pudimos actualizar el cupo.</p>
+      } @else {
+        <p class="quota">
+          <strong>{{ usage.remaining }} de {{ usage.limit }}</strong> generaciones disponibles
+          @if (!usage.canGenerate && !usage.inProgress) {
+            @if (usage.remaining > 0 && !actionError()) {
+              <span class="reset">Alcanzaste el límite diario de intentos fallidos.</span>
+            }
+            <span class="reset"
+              >Se renueva el {{ usage.resetsAt | date: 'dd/MM/yyyy, HH:mm' }}.</span
+            >
+          }
+        </p>
+      }
+      @if (usage.inProgress || quotaError() || loadError() || !usage.canGenerate) {
+        @if (usage.inProgress) {
+          <p role="status" class="quota">Hay una búsqueda en curso para tu cuenta.</p>
+        }
+        <button
+          type="button"
+          class="secondary"
+          [disabled]="loading() || generating() || checkingQuota()"
+          (click)="load()"
+        >
+          Actualizar estado
+        </button>
+      }
+      <button type="button" class="primary" [disabled]="!canGenerate()" (click)="generate()">
+        {{ actionLabel() }}
+      </button>
+    </footer>
+  }
+</section>
