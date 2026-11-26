@@ -1,9 +1,11 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Playtrough.Api.Authorization;
 using Playtrough.Api.Dtos.Reports;
 using Playtrough.Api.Services.Contracts;
 using Playtrough.Api.Services.Implementations;
+using Playtrough.Api.Services.Reports;
 
 namespace Playtrough.Api.Controllers;
 
@@ -22,7 +24,7 @@ public sealed class AdminReportsController(UserActivityReports users, Moderation
     public async Task<ActionResult<UserActivityReportDto>> Users([FromQuery] ActivityReportQuery query, CancellationToken ct)
     {
         if (ReportPeriod.Resolve(query, clock) is not { } range) return InvalidRange();
-        return Ok(await users.ReadAsync(range.From, range.To, ct));
+        return await users.ReadAsync(range.From, range.To, ct);
     }
 
     /// <summary>Consultar métricas de moderación de los casos creados en el período.</summary>
@@ -33,7 +35,7 @@ public sealed class AdminReportsController(UserActivityReports users, Moderation
     public async Task<ActionResult<ModerationMetricsReportDto>> Moderation([FromQuery] ActivityReportQuery query, CancellationToken ct)
     {
         if (ReportPeriod.Resolve(query, clock) is not { } range) return InvalidRange();
-        return Ok(await moderation.ReadAsync(range.From, range.To, ct));
+        return await moderation.ReadAsync(range.From, range.To, ct);
     }
 
     /// <summary>Consultar actividad de suscripciones Premium y montos por moneda.</summary>
@@ -44,8 +46,35 @@ public sealed class AdminReportsController(UserActivityReports users, Moderation
     public async Task<ActionResult<SubscriptionMetricsReportDto>> Subscriptions([FromQuery] ActivityReportQuery query, CancellationToken ct)
     {
         if (ReportPeriod.Resolve(query, clock) is not { } range) return InvalidRange();
-        return Ok(await subscriptions.ReadAsync(range.From, range.To, ct));
+        return await subscriptions.ReadAsync(range.From, range.To, ct);
     }
+
+    /// <summary>Descargar las métricas de usuarios del período en CSV o PDF.</summary>
+    [HttpGet("users/export")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "text/csv", "application/pdf")]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public Task<IActionResult> ExportUsers([FromQuery] ActivityReportQuery query,
+        [FromQuery, RegularExpression(ReportExport.FormatPattern)] string format, CancellationToken ct)
+        => ReportExport.FromAsync(Users(query, ct), format, ReportDocument.Users, this, clock.GetUtcNow(), ct);
+
+    /// <summary>Descargar las métricas de moderación del período en CSV o PDF.</summary>
+    [HttpGet("moderation/export")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "text/csv", "application/pdf")]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public Task<IActionResult> ExportModeration([FromQuery] ActivityReportQuery query,
+        [FromQuery, RegularExpression(ReportExport.FormatPattern)] string format, CancellationToken ct)
+        => ReportExport.FromAsync(Moderation(query, ct), format, ReportDocument.Moderation, this, clock.GetUtcNow(), ct);
+
+    /// <summary>Descargar las métricas de suscripciones del período en CSV o PDF.</summary>
+    [HttpGet("subscriptions/export")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "text/csv", "application/pdf")]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public Task<IActionResult> ExportSubscriptions([FromQuery] ActivityReportQuery query,
+        [FromQuery, RegularExpression(ReportExport.FormatPattern)] string format, CancellationToken ct)
+        => ReportExport.FromAsync(Subscriptions(query, ct), format, ReportDocument.Subscriptions, this, clock.GetUtcNow(), ct);
 
     private ActionResult InvalidRange()
     {

@@ -9,6 +9,8 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Playtrough.Tests" />
+    <EmbeddedResource Include="Services/Reports/Fonts/DejaVuSans.ttf" LogicalName="Playtrough.Reports.DejaVuSans.ttf" />
+    <None Update="Services/Reports/Fonts/DejaVu-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="SkiaSharp" Version="4.156.0" />

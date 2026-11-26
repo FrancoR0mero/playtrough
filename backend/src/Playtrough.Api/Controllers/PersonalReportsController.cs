@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -5,6 +6,7 @@ using Playtrough.Api.Dtos.Reports;
 using Playtrough.Api.Hubs;
 using Playtrough.Api.Services.Contracts;
 using Playtrough.Api.Services.Implementations;
+using Playtrough.Api.Services.Reports;
 
 namespace Playtrough.Api.Controllers;
 
@@ -26,7 +28,7 @@ public sealed class PersonalReportsController(LibraryReports library, ActivityRe
             ModelState.AddModelError("toYear", "El año final debe ser igual o posterior al inicial.");
             return ValidationProblem(ModelState);
         }
-        return Ok(await library.ReadAsync(int.Parse(subject, CultureInfo.InvariantCulture), filter, ct));
+        return await library.ReadAsync(int.Parse(subject, CultureInfo.InvariantCulture), filter, ct);
     }
 
     /// <summary>Consultar actividad mensual y rachas de la cuenta autenticada.</summary>
@@ -43,6 +45,25 @@ public sealed class PersonalReportsController(LibraryReports library, ActivityRe
             ModelState.AddModelError("range", "Elegí un período de hasta 366 días entre 1970 y hoy, con la fecha inicial primero.");
             return ValidationProblem(ModelState);
         }
-        return Ok(await activity.ReadAsync(int.Parse(subject, CultureInfo.InvariantCulture), range.From, range.To, ct));
+        return await activity.ReadAsync(int.Parse(subject, CultureInfo.InvariantCulture), range.From, range.To, ct);
     }
+
+    /// <summary>Descargar las estadísticas filtradas en CSV o PDF.</summary>
+    [HttpGet("library/export")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "text/csv", "application/pdf")]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public Task<IActionResult> ExportLibrary([FromQuery] LibraryReportQuery filter,
+        [FromQuery, RegularExpression(ReportExport.FormatPattern)] string format, CancellationToken ct)
+        => ReportExport.FromAsync(Library(filter, ct), format, report => ReportDocument.Library(report, filter),
+            this, clock.GetUtcNow(), ct);
+
+    /// <summary>Descargar la actividad y las rachas del período en CSV o PDF.</summary>
+    [HttpGet("activity/export")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "text/csv", "application/pdf")]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public Task<IActionResult> ExportActivity([FromQuery] ActivityReportQuery query,
+        [FromQuery, RegularExpression(ReportExport.FormatPattern)] string format, CancellationToken ct)
+        => ReportExport.FromAsync(Activity(query, ct), format, ReportDocument.Activity, this, clock.GetUtcNow(), ct);
 }

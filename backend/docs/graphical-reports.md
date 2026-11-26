@@ -67,3 +67,22 @@ En Angular, entrá como Admin a **Mi perfil → Moderación → Ver métricas**.
 La migración recupera los reembolsos totales y contracargos históricos con el importe original. Para fechar esos movimientos usa la última fecha disponible del proveedor, después la de aprobación y finalmente la fecha de migración. Registra desde este cambio cada incremento de devolución, incluidos los parciales. Los importes parciales anteriores se incorporan si el proveedor vuelve a informar el acumulado. La gracia anterior se recupera cuando queda respaldada por el estado reciente. Los contratos previos sin historial se incorporan desde la migración.
 
 En Angular, entrá como Admin a **Roles → Ver métricas de suscripciones**. Seleccioná dos períodos a ambos lados del vencimiento de una suscripción cancelada. Verificá que salga de las activas en el corte correspondiente y aparezca en bajas. Contrastá cobros, devoluciones y estimado de cada moneda con los datos del entorno de prueba y con el endpoint. Un JWT de Moderador debe recibir `403`.
+
+## Exportación de reportes
+
+Agregá `/export?format=csv` o `/export?format=pdf` a cada endpoint de reporte. La descarga conserva la validación de fechas, los filtros de biblioteca y los permisos de la consulta. La biblioteca y la actividad personal siempre usan la cuenta autenticada. Usuarios, moderación y suscripciones requieren rol Admin.
+
+| Reporte | Endpoint de descarga |
+| --- | --- |
+| Biblioteca | `GET /api/reports/me/library/export` |
+| Actividad y rachas | `GET /api/reports/me/activity/export` |
+| Usuarios | `GET /api/admin/reports/users/export` |
+| Moderación | `GET /api/admin/reports/moderation/export` |
+| Suscripciones | `GET /api/admin/reports/subscriptions/export` |
+
+El archivo se genera al solicitarlo y se entrega como adjunto con caché deshabilitada. El límite es de 2000 filas de datos, 256 caracteres por celda y 262.144 caracteres en total. Si se supera, la API devuelve `422` y se puede reducir el alcance.
+
+- **CSV.** UTF-8 con BOM, separador coma, finales de línea CRLF y punto decimal. Las columnas son Sección, Detalle, Métrica, Valor y Unidad. Las celdas de texto con prefijos de fórmula se protegen con un apóstrofo al inicio, incluso si el prefijo está precedido de espacios. Los números negativos conservan su signo y las métricas sin datos se presentan vacías.
+- **PDF.** Incluye título, alcance, período o filtros, fecha UTC de generación y unidades. Las tablas repiten encabezados en cada página y muestran «Sin datos» cuando falta una métrica. Las horas de resolución se muestran con hasta dos decimales. Los caracteres fuera de la cobertura de la fuente aparecen como códigos Unicode y se conservan en el CSV.
+
+En Angular, aplicá los filtros del informe y elegí **Descargar CSV** o **Descargar PDF**. Compará los valores con la pantalla y la tabla del reporte. Para verificar un período vacío, descargá ambos formatos y revisá los ceros o valores sin datos. Desde la API, repetí una descarga administrativa con JWT de Moderador para verificar el `403`.
