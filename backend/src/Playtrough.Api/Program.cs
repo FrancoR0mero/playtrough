@@ -329,6 +329,7 @@ builder.Services.AddScoped<IAdminUserRepository, AdminUserRepository>();
 builder.Services.AddScoped<IAdminUserService, AdminUserService>();
 builder.Services.AddScoped<ILibraryRepository, LibraryRepository>();
 builder.Services.AddScoped<ILibraryService, LibraryService>();
+builder.Services.AddScoped<LibraryReports>();
 builder.Services.AddScoped<IReviewService, ReviewService>();
 builder.Services.AddScoped<TimelineWriter>();
 builder.Services.AddScoped<TimelineBackfillService>();

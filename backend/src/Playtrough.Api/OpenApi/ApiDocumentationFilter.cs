@@ -18,7 +18,7 @@ public sealed class ApiDocumentationFilter : IOperationFilter, IDocumentFilter
             new OpenApiTag { Name = "Friends", Description = "Solicitudes y amistades mutuas. Requiere autenticación; política friends-write." },
             new OpenApiTag { Name = "Groups", Description = "Creación, descubrimiento y fichas de grupos. Requiere autenticación." },
             new OpenApiTag { Name = "Notifications", Description = "Centro privado de notificaciones, contador y operaciones de lectura." },
-            new OpenApiTag { Name = "Reports", Description = "Envío de reportes y cola de casos para moderadores y administradores." },
+            new OpenApiTag { Name = "Reports", Description = "Estadísticas personales, reportes de contenido y cola de moderación." },
             new OpenApiTag { Name = "Subscriptions", Description = "Catálogo de planes y suscripciones." },
             new OpenApiTag { Name = "Recommendations", Description = "Recomendaciones privadas, generación y cuota por cuenta." },
             new OpenApiTag { Name = "Users", Description = "Perfiles sociales y edición del perfil propio. Requiere autenticación." },
