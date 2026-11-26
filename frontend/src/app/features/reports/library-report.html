@@ -1,0 +1,135 @@
+<section class="page-container report-page" aria-labelledby="library-report-title">
+  <header class="report-header">
+    <a routerLink="/library" class="back-link">Volver a tu biblioteca</a>
+    <h1 id="library-report-title" class="page-heading text-white">Estadísticas de tu biblioteca</h1>
+  </header>
+
+  <form class="filters" [formGroup]="filters" (ngSubmit)="applyFilters()">
+    <label>
+      Estado actual
+      <select class="ui-input" formControlName="status">
+        <option value="">Todos</option>
+        @for (status of statuses; track status.value) {
+          <option [value]="status.value">{{ status.label }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      Lanzamiento desde
+      <input
+        class="ui-input"
+        formControlName="fromYear"
+        [attr.aria-invalid]="filterError() ? 'true' : null"
+        [attr.aria-describedby]="filterError() ? 'year-filter-error' : null"
+        type="number"
+        inputmode="numeric"
+        min="1000"
+        max="9999"
+        step="1"
+        placeholder="Año"
+      />
+    </label>
+    <label>
+      Lanzamiento hasta
+      <input
+        class="ui-input"
+        formControlName="toYear"
+        [attr.aria-invalid]="filterError() ? 'true' : null"
+        [attr.aria-describedby]="filterError() ? 'year-filter-error' : null"
+        type="number"
+        inputmode="numeric"
+        min="1000"
+        max="9999"
+        step="1"
+        placeholder="Año"
+      />
+    </label>
+    <div class="filter-actions">
+      <button class="ui-button primary" type="submit">Aplicar filtros</button>
+      <button class="ui-button secondary" type="button" (click)="clearFilters()">Limpiar</button>
+    </div>
+  </form>
+  @if (filterError()) {
+    <p id="year-filter-error" role="alert" class="message error">{{ filterError() }}</p>
+  }
+
+  <div [attr.aria-busy]="report.isLoading()">
+    @if (report.isLoading()) {
+      <p role="status" class="message">Cargando estadísticas…</p>
+    } @else if (report.error()) {
+      <p role="alert" class="message error">No pudimos cargar tus estadísticas.</p>
+      <button class="ui-button secondary message" type="button" (click)="report.reload()">
+        Reintentar
+      </button>
+    } @else if (report.hasValue()) {
+      @let totals = report.value();
+      @if (!totals.totalGames) {
+        <p role="status" class="message">No hay juegos que coincidan con los filtros.</p>
+      } @else {
+        <section class="report-sheet" aria-labelledby="breakdown-title">
+          <div class="report-meta">
+            <p>
+              <strong>{{ formatCount(totals.totalGames) }}</strong>
+              {{ totals.totalGames === 1 ? 'juego' : 'juegos' }}
+            </p>
+            <div class="breakdowns" role="group" aria-label="Elegir gráfico">
+              @for (choice of breakdowns; track choice.key) {
+                <button
+                  type="button"
+                  [attr.aria-pressed]="active().key === choice.key"
+                  (click)="active.set(choice)"
+                >
+                  {{ choice.label }}
+                </button>
+              }
+            </div>
+          </div>
+          <div class="report-body">
+            <h2 id="breakdown-title">{{ active().title }}</h2>
+            @if (active().key === 'genre') {
+              <p class="note">Cada juego puede contar en varios géneros.</p>
+            }
+            <div class="chart" [style.height.px]="chartHeight()">
+              <canvas
+                baseChart
+                [type]="'bar'"
+                [data]="chartData()"
+                [options]="chartOptions"
+                aria-hidden="true"
+              ></canvas>
+            </div>
+            @if (rows().length > chartLimit) {
+              <p class="note">
+                El gráfico muestra {{ chartLimit }} categorías. La tabla incluye todas.
+              </p>
+            }
+            <details class="data-table">
+              <summary>Ver datos en tabla</summary>
+              <table>
+                <caption class="sr-only">
+                  {{
+                    active().title
+                  }}
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{{ active().label }}</th>
+                    <th scope="col">Juegos</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of rows(); track row.key) {
+                    <tr>
+                      <th scope="row">{{ row.label }}</th>
+                      <td>{{ formatCount(row.count) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </details>
+          </div>
+        </section>
+      }
+    }
+  </div>
+</section>

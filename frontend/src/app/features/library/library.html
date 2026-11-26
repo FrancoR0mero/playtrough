@@ -19,12 +19,19 @@
         >Volver al perfil</a
       >
     } @else {
-      <a
-        routerLink="/games"
-        [queryParams]="{ focus: 'search' }"
-        class="ui-button inline-flex items-center justify-center bg-accent px-4 py-2 text-white"
-        >Agregar juego</a
-      >
+      <div class="flex flex-wrap items-center gap-2">
+        <a
+          routerLink="/library/statistics"
+          class="ui-button inline-flex min-h-11 items-center border border-slate-600 px-4 py-2 text-white"
+          >Estadísticas</a
+        >
+        <a
+          routerLink="/games"
+          [queryParams]="{ focus: 'search' }"
+          class="ui-button inline-flex items-center justify-center bg-accent px-4 py-2 text-white"
+          >Agregar juego</a
+        >
+      </div>
     }
   </div>
   <div class="library-toolbar">

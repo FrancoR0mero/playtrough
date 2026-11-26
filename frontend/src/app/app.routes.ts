@@ -30,7 +30,9 @@ export const routes: Routes = [
     path: 'subscription',
     canActivate: [authGuard],
     loadComponent: () =>
-      import('./features/subscriptions/account-subscription').then((m) => m.AccountSubscriptionPage),
+      import('./features/subscriptions/account-subscription').then(
+        (m) => m.AccountSubscriptionPage,
+      ),
   },
   {
     path: 'feed',
@@ -73,6 +75,12 @@ export const routes: Routes = [
     path: 'games',
     canActivate: [authGuard],
     loadComponent: () => import('./features/games/games').then((m) => m.GamesComponent),
+  },
+  {
+    path: 'library/statistics',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/reports/library-report').then((m) => m.LibraryReportPage),
   },
   {
     path: 'library',
@@ -128,7 +136,8 @@ export const routes: Routes = [
   {
     path: 'groups/:id',
     canActivate: [authGuard],
-    loadComponent: () => import('./features/groups/group-detail').then((m) => m.GroupDetailComponent),
+    loadComponent: () =>
+      import('./features/groups/group-detail').then((m) => m.GroupDetailComponent),
   },
   {
     path: 'profile/settings/privacy',
