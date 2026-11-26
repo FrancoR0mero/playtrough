@@ -77,6 +77,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/games/games').then((m) => m.GamesComponent),
   },
   {
+    path: 'library/statistics/activity',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/reports/activity-report').then((m) => m.ActivityReportPage),
+  },
+  {
     path: 'library/statistics',
     canActivate: [authGuard],
     loadComponent: () =>

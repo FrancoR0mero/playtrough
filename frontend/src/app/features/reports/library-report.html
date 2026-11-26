@@ -2,6 +2,7 @@
   <header class="report-header">
     <a routerLink="/library" class="back-link">Volver a tu biblioteca</a>
     <h1 id="library-report-title" class="page-heading text-white">Estadísticas de tu biblioteca</h1>
+    <a routerLink="/library/statistics/activity" class="back-link">Ver actividad y rachas</a>
   </header>
 
   <form class="filters" [formGroup]="filters" (ngSubmit)="applyFilters()">
