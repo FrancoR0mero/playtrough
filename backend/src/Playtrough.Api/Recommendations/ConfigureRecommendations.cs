@@ -18,6 +18,7 @@ internal static class ConfigureRecommendations
             .Validate(options => !options.Enabled || options.HasCredential(), "Recommendations:ApiKey requires a valid server secret when enabled.")
             .ValidateOnStart();
         services.AddSingleton<RecommendationProviderBudget>();
+        services.AddScoped<RecommendationContextBuilder>();
         services.AddHttpClient<IRecommendationProvider, GeminiRecommendationProvider>(client => client.Timeout = Timeout.InfiniteTimeSpan)
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
             .RemoveAllLoggers();
