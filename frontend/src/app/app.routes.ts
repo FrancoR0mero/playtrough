@@ -236,6 +236,15 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'admin/reports/subscriptions',
+    canActivate: [authGuard, roleGuard],
+    data: { minRole: 'Admin' },
+    loadComponent: () =>
+      import('./features/reports/subscription-metrics-report').then(
+        (m) => m.SubscriptionMetricsReportPage,
+      ),
+  },
+  {
     path: 'admin/reports/users',
     canActivate: [authGuard, roleGuard],
     data: { minRole: 'Admin' },

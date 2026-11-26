@@ -1,0 +1,127 @@
+<section class="page-container report-page" aria-labelledby="subscription-metrics-title">
+  <header class="report-header">
+    <a routerLink="/admin/roles" class="back-link">Volver a roles de usuarios</a>
+    <h1 id="subscription-metrics-title" class="page-heading text-white">
+      Métricas de suscripciones
+    </h1>
+  </header>
+  <form class="filters activity-filters" [formGroup]="period.filters" (ngSubmit)="period.apply()">
+    <label
+      >Desde
+      <input
+        class="ui-input"
+        type="date"
+        formControlName="from"
+        [attr.aria-invalid]="period.rangeError() ? 'true' : null"
+    /></label>
+    <label
+      >Hasta
+      <input
+        class="ui-input"
+        type="date"
+        formControlName="to"
+        [attr.aria-invalid]="period.rangeError() ? 'true' : null"
+    /></label>
+    <div class="filter-actions">
+      <button class="ui-button primary" type="submit">Aplicar período</button>
+      <button class="ui-button secondary" type="button" (click)="period.clear()">Limpiar</button>
+    </div>
+  </form>
+  @if (period.rangeError()) {
+    <p role="alert" class="message error">
+      La fecha final debe ser igual o posterior a la inicial.
+    </p>
+  }
+  <div [attr.aria-busy]="period.report.isLoading()">
+    @if (period.report.isLoading()) {
+      <p role="status" class="message">Cargando métricas de suscripciones…</p>
+    } @else if (period.report.error()) {
+      <p role="alert" class="message error">{{ period.requestError() }}</p>
+      <button type="button" class="ui-button secondary message" (click)="period.report.reload()">
+        Reintentar
+      </button>
+    } @else if (period.report.hasValue()) {
+      @let result = period.report.value();
+      <p class="period">
+        <time [attr.datetime]="result.from">{{ dayLabel(result.from) }}</time> al
+        <time [attr.datetime]="result.to">{{ dayLabel(result.to) }}</time
+        >. Corte al <time [attr.datetime]="result.asOf">{{ timeLabel(result.asOf) }} UTC</time>.
+      </p>
+      <section class="report-sheet" aria-labelledby="premium-access-title">
+        <div class="report-body">
+          <h2 id="premium-access-title">Acceso Premium</h2>
+          <dl class="streaks">
+            @for (metric of metrics(); track metric.label) {
+              <div>
+                <dt>{{ metric.label }}</dt>
+                <dd>{{ metric.count }}</dd>
+              </div>
+            }
+          </dl>
+          <p class="note">
+            El tiempo pagado y la gracia cuentan mientras sigan vigentes, incluso con la renovación
+            cancelada si el período pagado sigue abierto.
+          </p>
+          @if (result.activeSubscriptions || result.activations || result.accessLosses) {
+            <div class="chart subscription-chart">
+              <canvas
+                baseChart
+                [type]="'bar'"
+                [data]="chartData()"
+                [options]="chartOptions"
+                aria-hidden="true"
+              ></canvas>
+            </div>
+          } @else {
+            <p role="status" class="message">
+              No hubo acceso activo ni cambios de acceso en este período.
+            </p>
+          }
+        </div>
+      </section>
+      <section class="report-sheet" aria-labelledby="subscription-revenue-title">
+        <div class="report-body">
+          <h2 id="subscription-revenue-title">Ingresos estimados por moneda</h2>
+          <p class="note">
+            Cobros aprobados menos devoluciones y contracargos registrados en el período, antes de
+            comisiones.
+          </p>
+          @if (result.byCurrency.length) {
+            <div
+              class="data-table currency-table"
+              role="region"
+              aria-label="Importes por moneda"
+              tabindex="0"
+            >
+              <table>
+                <caption class="sr-only">
+                  Cobros y devoluciones de suscripciones por moneda
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Moneda</th>
+                    <th scope="col">Cobros brutos</th>
+                    <th scope="col">Devoluciones</th>
+                    <th scope="col">Estimado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of result.byCurrency; track row.currency) {
+                    <tr>
+                      <th scope="row">{{ row.currency }}</th>
+                      <td>{{ amountLabel(row.gross) }}</td>
+                      <td>{{ amountLabel(row.refunds) }}</td>
+                      <td>{{ amountLabel(row.estimatedRevenue) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p role="status" class="message">No hubo cobros ni devoluciones en este período.</p>
+          }
+        </div>
+      </section>
+    }
+  </div>
+</section>

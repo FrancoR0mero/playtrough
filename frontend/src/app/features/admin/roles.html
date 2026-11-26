@@ -23,12 +23,20 @@
   <p class="mt-4 max-w-2xl leading-relaxed text-slate-400">
     Buscá una cuenta y administrá su acceso a Playtrough.
   </p>
-  <a
-    routerLink="/admin/reports/users"
-    class="ui-button mt-4 inline-flex min-h-11 items-center border border-slate-600 px-4 text-white"
-  >
-    Ver usuarios y actividad
-  </a>
+  <div class="mt-4 flex flex-wrap gap-2">
+    <a
+      routerLink="/admin/reports/users"
+      class="ui-button inline-flex min-h-11 items-center border border-slate-600 px-4 text-white"
+    >
+      Ver usuarios y actividad
+    </a>
+    <a
+      routerLink="/admin/reports/subscriptions"
+      class="ui-button inline-flex min-h-11 items-center border border-slate-600 px-4 text-white"
+    >
+      Ver métricas de suscripciones
+    </a>
+  </div>
 
   <div
     class="admin-toolbar mt-8 grid gap-4 rounded-xl border border-slate-800 bg-slate-900/40 p-5 sm:grid-cols-[1fr_14rem]"
