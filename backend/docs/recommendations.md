@@ -44,3 +44,21 @@ dotnet test backend/tests/Playtrough.Tests --filter FullyQualifiedName~Recommend
 ```
 
 Los tests cubren la selección de ambos orígenes, el aislamiento entre cuentas, la moderación, los cambios relevantes para el hash, la biblioteca vacía y el límite de contexto. El caso de MySQL usa un esquema local descartable con prefijo `playtrought_recommendation_test_`, configurado por `PLAYTROUGHT_RECOMMENDATION_TEST_MYSQL`.
+
+## Generación, validación y persistencia
+
+`RecommendationGenerationService` prepara el contexto de la cuenta y llama a Gemini fuera de una transacción. Exige que cada ID sea distinto y pertenezca a los candidatos originales. Los motivos son texto de hasta 240 caracteres y se rechazan respuestas con HTML o enlaces. Se descarta la respuesta si cambia el contexto mientras Gemini responde. Una respuesta vacía, inválida o fallida deja la generación sin guardar.
+
+La migración agrega `RecommendationGenerations` y `RecommendationItems`. La generación guarda titular, identificador de operación, versión y hash de contexto, proveedor, modelo, huella de las instrucciones y vigencia de 24 horas. Los ítems guardan ID local, orden y motivo. La cabecera y los ítems se guardan en una transacción. El contexto completo y la respuesta original de Gemini quedan fuera de estas tablas.
+
+La clave de operación es única por cuenta. Repetir una operación guardada devuelve su generación. Dos solicitudes concurrentes con la misma clave pueden llegar a Gemini en esta fase y solo una genera un registro. La reserva de cuota y la coordinación previa a la llamada corresponden a la fase 4.
+
+La lectura del resultado reciente usa siempre el titular de la consulta. Toma el nombre y la portada del catálogo local y construye la URL de detalle a partir del ID. Marca el resultado como desactualizado cuando vence o cambian el contexto, el modelo o las instrucciones. Si un título deja de ser elegible, se omite del resultado devuelto.
+
+### Verificación de la fase 3
+
+```powershell
+dotnet test backend/tests/Playtrough.Tests --filter FullyQualifiedName~RecommendationGenerationTests
+```
+
+Las pruebas simulan el proveedor y cubren aislamiento, persistencia, reintentos, IDs inválidos, motivos con HTML o enlaces, cambio de biblioteca durante la generación y vencimiento. La prueba concurrente usa un esquema MySQL local descartable con prefijo `playtrought_recommendation_generation_test_`, configurado por `PLAYTROUGHT_RECOMMENDATION_GENERATION_TEST_MYSQL`. Los endpoints públicos y el panel se conectan en las fases 4 y 5.

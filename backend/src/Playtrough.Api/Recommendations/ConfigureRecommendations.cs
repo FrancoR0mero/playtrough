@@ -19,6 +19,7 @@ internal static class ConfigureRecommendations
             .ValidateOnStart();
         services.AddSingleton<RecommendationProviderBudget>();
         services.AddScoped<RecommendationContextBuilder>();
+        services.AddScoped<RecommendationGenerationService>();
         services.AddHttpClient<IRecommendationProvider, GeminiRecommendationProvider>(client => client.Timeout = Timeout.InfiniteTimeSpan)
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
             .RemoveAllLoggers();

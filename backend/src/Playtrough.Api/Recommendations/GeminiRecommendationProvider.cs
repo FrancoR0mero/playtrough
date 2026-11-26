@@ -10,6 +10,7 @@ namespace Playtrough.Api.Recommendations;
 internal sealed class GeminiRecommendationProvider(HttpClient http, IOptions<RecommendationOptions> options,
     RecommendationProviderBudget budget, TimeProvider clock) : IRecommendationProvider
 {
+    internal const string ProviderName = "gemini";
     private const int MaxResponseBytes = 32_768;
     private const int MaxItems = 3;
     private const int MaxReasonCharacters = 240;
@@ -72,7 +73,7 @@ internal sealed class GeminiRecommendationProvider(HttpClient http, IOptions<Rec
         {
             Content = JsonContent.Create(new
             {
-                systemInstruction = new { parts = new[] { new { text = Instructions + "\n" + settings.AdditionalInstructions } } },
+                systemInstruction = new { parts = new[] { new { text = SystemInstructions(settings) } } },
                 contents = new[] { new { role = "user", parts = new[] { new { text = input } } } },
                 generationConfig = new
                 {
@@ -112,6 +113,8 @@ internal sealed class GeminiRecommendationProvider(HttpClient http, IOptions<Rec
             throw new RecommendationProviderException(RecommendationFailure.Temporary);
         }
     }
+
+    internal static string SystemInstructions(RecommendationOptions settings) => Instructions + "\n" + settings.AdditionalInstructions;
 
     private static IReadOnlyList<RecommendationSuggestion> Parse(GeminiResponse? response)
     {

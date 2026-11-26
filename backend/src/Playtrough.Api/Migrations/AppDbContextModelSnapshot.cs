@@ -2359,6 +2359,87 @@ namespace Playtrough.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Playtrough.Api.Models.RecommendationGeneration", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("ContextHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("ContextVersion")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("LimitedContext")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("PromptVersion")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("varchar(24)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "OperationId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "CreatedAt", "Id");
+
+                    b.ToTable("RecommendationGenerations", (string)null);
+                });
+
+            modelBuilder.Entity("Playtrough.Api.Models.RecommendationItem", b =>
+                {
+                    b.Property<long>("GenerationId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("GameId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(240)
+                        .HasColumnType("varchar(240)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
+
+                    b.HasKey("GenerationId", "GameId");
+
+                    b.HasIndex("GameId");
+
+                    b.HasIndex("GenerationId", "Position")
+                        .IsUnique();
+
+                    b.ToTable("RecommendationItems", (string)null);
+                });
+
             modelBuilder.Entity("Playtrough.Api.Models.RefreshToken", b =>
                 {
                     b.Property<int>("Id")
@@ -3430,6 +3511,30 @@ namespace Playtrough.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Playtrough.Api.Models.RecommendationGeneration", b =>
+                {
+                    b.HasOne("Playtrough.Api.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Playtrough.Api.Models.RecommendationItem", b =>
+                {
+                    b.HasOne("Playtrough.Api.Models.Game", null)
+                        .WithMany()
+                        .HasForeignKey("GameId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Playtrough.Api.Models.RecommendationGeneration", null)
+                        .WithMany("Items")
+                        .HasForeignKey("GenerationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Playtrough.Api.Models.RefreshToken", b =>
                 {
                     b.HasOne("Playtrough.Api.Models.ApplicationUser", null)
@@ -3657,6 +3762,11 @@ namespace Playtrough.Api.Migrations
             modelBuilder.Entity("Playtrough.Api.Models.ModerationCase", b =>
                 {
                     b.Navigation("Reports");
+                });
+
+            modelBuilder.Entity("Playtrough.Api.Models.RecommendationGeneration", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("Playtrough.Api.Models.SocialGroup", b =>
