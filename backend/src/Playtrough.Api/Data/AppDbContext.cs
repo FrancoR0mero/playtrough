@@ -52,6 +52,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<SubscriptionStateHistory> SubscriptionStateHistory => Set<SubscriptionStateHistory>();
     public DbSet<PlanBenefit> PlanBenefits => Set<PlanBenefit>();
     public DbSet<RecommendationGeneration> RecommendationGenerations => Set<RecommendationGeneration>();
+    public DbSet<RecommendationUsage> RecommendationUsage => Set<RecommendationUsage>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -72,6 +73,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.ApplyConfiguration(new SubscriptionStateHistoryConfiguration());
         builder.ApplyConfiguration(new RecommendationGenerationConfiguration());
         builder.ApplyConfiguration(new RecommendationItemConfiguration());
+        builder.ApplyConfiguration(new RecommendationUsageConfiguration());
         builder.ApplyConfiguration(new GameConfiguration());
         builder.ApplyConfiguration(new ReviewConfiguration());
         builder.ApplyConfiguration(new ReviewReactionConfiguration());

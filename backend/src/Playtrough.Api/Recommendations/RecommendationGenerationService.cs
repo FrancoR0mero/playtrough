@@ -9,9 +9,9 @@ using Playtrough.Api.Models;
 
 namespace Playtrough.Api.Recommendations;
 
-internal sealed record RecommendedGame(int GameId, string Name, string? CoverUrl, string GameDetailsUrl, string Reason);
+public sealed record RecommendedGame(int GameId, string Name, string? CoverUrl, string GameDetailsUrl, string Reason);
 
-internal sealed record RecommendationGenerationView(long Id, DateTime CreatedAt, DateTime ExpiresAt, bool LimitedContext,
+public sealed record RecommendationGenerationView(long Id, DateTime CreatedAt, DateTime ExpiresAt, bool LimitedContext,
     bool IsStale, IReadOnlyList<RecommendedGame> Items);
 
 internal enum RecommendationGenerationFailure { NoCandidates, NoSuggestions, ContextChanged }
@@ -31,11 +31,12 @@ internal sealed class RecommendationGenerationService(AppDbContext db, Recommend
     private readonly string promptVersion = Convert.ToHexString(SHA256.HashData(
         Encoding.UTF8.GetBytes(GeminiRecommendationProvider.SystemInstructions(options.Value))));
 
-    internal async Task<RecommendationGenerationView> GenerateAsync(int userId, Guid operationId, CancellationToken ct = default)
+    internal async Task<RecommendationGenerationView> GenerateAsync(int userId, Guid operationId, CancellationToken ct = default,
+        Func<CancellationToken, Task>? consumeReservation = null)
     {
         if (operationId == Guid.Empty) throw new ArgumentException("An operation ID is required.", nameof(operationId));
-        var existing = await FindOperationAsync(userId, operationId, ct);
-        if (existing is not null) return await DescribeAsync(existing, await contexts.BuildAsync(userId, ct), ct);
+        var existing = await ByOperationAsync(userId, operationId, ct);
+        if (existing is not null) return existing;
 
         var initial = await contexts.BuildAsync(userId, ct);
         if (initial.CandidateIds.Count == 0) throw new RecommendationGenerationException(RecommendationGenerationFailure.NoCandidates);
@@ -43,7 +44,7 @@ internal sealed class RecommendationGenerationService(AppDbContext db, Recommend
         Validate(result, initial.CandidateIds);
         if (result.Items.Count == 0) throw new RecommendationGenerationException(RecommendationGenerationFailure.NoSuggestions);
 
-        try { return await PersistAsync(userId, operationId, initial, result, ct); }
+        try { return await PersistAsync(userId, operationId, initial, result, consumeReservation, ct); }
         catch (DbUpdateException) when (!ct.IsCancellationRequested)
         {
             // Another request may have committed the same operation while Gemini was responding.
@@ -53,11 +54,33 @@ internal sealed class RecommendationGenerationService(AppDbContext db, Recommend
         }
     }
 
+    internal async Task<RecommendationGenerationView?> ByOperationAsync(int userId, Guid operationId, CancellationToken ct)
+    {
+        var existing = await FindOperationAsync(userId, operationId, ct);
+        return existing is null ? null : await DescribeAsync(existing, await contexts.BuildAsync(userId, ct), ct);
+    }
+
     internal async Task<RecommendationGenerationView?> LatestAsync(int userId, CancellationToken ct = default)
     {
         var generation = await Owned(userId).OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id)
             .FirstOrDefaultAsync(ct);
         return generation is null ? null : await DescribeAsync(generation, await contexts.BuildAsync(userId, ct), ct);
+    }
+
+    internal async Task<RecommendationGenerationView?> CompatibleAsync(int userId, CancellationToken ct)
+    {
+        var owned = Owned(userId);
+        var now = clock.GetUtcNow().UtcDateTime;
+        var model = options.Value.Model;
+        var live = owned.Where(item => item.ExpiresAt > now && item.Provider == ProviderName
+            && item.Model == model && item.PromptVersion == promptVersion);
+        if (!await live.AnyAsync(ct)) return null;
+        var context = await contexts.BuildAsync(userId, ct);
+        var matched = await live.Where(item => item.ContextVersion == context.Version && item.ContextHash == context.Hash)
+            .OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id).FirstOrDefaultAsync(ct);
+        if (matched is null) return null;
+        var view = await DescribeAsync(matched, context, ct);
+        return view.IsStale ? null : view;
     }
 
     private IQueryable<RecommendationGeneration> Owned(int userId)
@@ -67,10 +90,11 @@ internal sealed class RecommendationGenerationService(AppDbContext db, Recommend
         => Owned(userId).SingleOrDefaultAsync(item => item.OperationId == operationId, ct);
 
     private async Task<RecommendationGenerationView> PersistAsync(int userId, Guid operationId, RecommendationContext initial,
-        RecommendationResult result, CancellationToken ct)
+        RecommendationResult result, Func<CancellationToken, Task>? consumeReservation, CancellationToken ct)
     {
         // Gemini never runs inside this transaction. Protect the final catalogue and player snapshot through the insert.
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        if (consumeReservation is not null) await consumeReservation(ct);
         var current = await contexts.BuildAsync(userId, ct);
         if (initial.Version != current.Version || initial.Hash != current.Hash)
             throw new RecommendationGenerationException(RecommendationGenerationFailure.ContextChanged);

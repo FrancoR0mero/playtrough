@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Playtrough.Api.Recommendations;
 
-internal sealed class RecommendationOptions
+public sealed class RecommendationOptions
 {
     internal const string SectionName = "Recommendations";
     public bool Enabled { get; set; }
@@ -13,6 +13,7 @@ internal sealed class RecommendationOptions
     [Range(1024, 65536)] public int MaxContextBytes { get; set; } = 16384;
     [Range(128, 4096)] public int MaxOutputTokens { get; set; } = 1024;
     [Range(1, 120)] public int RequestsPerMinute { get; set; } = 10;
+    [Range(1, 30)] public int MaxFailedAttemptsPerDay { get; set; } = 5;
 
     internal bool HasValidModel() => Model.Length is >= 8 and <= 80
         && Model.StartsWith("gemini-", StringComparison.Ordinal)

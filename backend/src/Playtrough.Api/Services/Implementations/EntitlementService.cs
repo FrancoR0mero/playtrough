@@ -5,7 +5,7 @@ using Playtrough.Api.Models;
 
 namespace Playtrough.Api.Services.Implementations;
 
-public sealed class EntitlementService(AppDbContext db, TimeProvider clock)
+public sealed class EntitlementService(AppDbContext db, TimeProvider clock, SubscriptionCatalog catalog)
 {
     internal sealed record Access(UserSubscription? Subscription, DateTime Now, DateTime? AccessEndsAt,
         SubscriptionPlan? EffectivePlan, IReadOnlyList<PlanBenefitDto> Benefits)
@@ -26,6 +26,6 @@ public sealed class EntitlementService(AppDbContext db, TimeProvider clock)
             : await SubscriptionCatalog.CurrentPlans(db).Where(plan => plan.Code == SubscriptionPlanCode.Free)
                 .Include(plan => plan.Benefits).SingleOrDefaultAsync(ct);
         return new(subscription, now, endsAt, effectivePlan,
-            effectivePlan is null ? [] : SubscriptionCatalog.DescribeBenefits(effectivePlan));
+            effectivePlan is null ? [] : catalog.DescribeBenefits(effectivePlan));
     }
 }

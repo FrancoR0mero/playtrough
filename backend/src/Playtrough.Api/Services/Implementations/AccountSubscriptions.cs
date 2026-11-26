@@ -8,7 +8,8 @@ using Playtrough.Api.Subscriptions;
 
 namespace Playtrough.Api.Services.Implementations;
 
-public sealed class AccountSubscriptions(AppDbContext db, EntitlementService entitlements, IOptions<SubscriptionCheckoutOptions> options)
+public sealed class AccountSubscriptions(AppDbContext db, EntitlementService entitlements, IOptions<SubscriptionCheckoutOptions> options,
+    SubscriptionCatalog catalog)
 {
     internal async Task<AccountSubscriptionDto> MineAsync(int userId, CancellationToken ct)
     {
@@ -24,7 +25,7 @@ public sealed class AccountSubscriptions(AppDbContext db, EntitlementService ent
             _ when accessEndsAt is { } end && end <= now => UserSubscriptionStatus.Expired,
             _ => item.Status,
         };
-        var plan = SubscriptionCatalog.Describe(item.Plan);
+        var plan = catalog.Describe(item.Plan);
 
         var renewal = status == UserSubscriptionStatus.Active && item.NextRenewalAt > now ? item.NextRenewalAt : null;
         var canResume = options.Value.Enabled && status == UserSubscriptionStatus.Pending

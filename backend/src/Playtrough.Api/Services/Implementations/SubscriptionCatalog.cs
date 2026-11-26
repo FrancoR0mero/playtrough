@@ -3,11 +3,13 @@ using Microsoft.Extensions.Options;
 using Playtrough.Api.Data;
 using Playtrough.Api.Dtos.Subscriptions;
 using Playtrough.Api.Models;
+using Playtrough.Api.Recommendations;
 using Playtrough.Api.Subscriptions;
 
 namespace Playtrough.Api.Services.Implementations;
 
-public sealed class SubscriptionCatalog(AppDbContext db, IOptions<SubscriptionCheckoutOptions> options)
+public sealed class SubscriptionCatalog(AppDbContext db, IOptions<SubscriptionCheckoutOptions> options,
+    IOptions<RecommendationOptions> recommendations)
 {
     public async Task<IReadOnlyList<SubscriptionPlanDto>> ListAsync(CancellationToken ct)
     {
@@ -27,12 +29,12 @@ public sealed class SubscriptionCatalog(AppDbContext db, IOptions<SubscriptionCh
         => db.SubscriptionPlans.AsNoTracking().Where(plan => plan.IsActive
             && !db.SubscriptionPlans.Any(newer => newer.Code == plan.Code && newer.Version > plan.Version));
 
-    internal static SubscriptionPlanDto Describe(SubscriptionPlan plan)
+    internal SubscriptionPlanDto Describe(SubscriptionPlan plan)
         => new(plan.Code.ToString().ToLowerInvariant(), plan.Version,
             plan.Price, plan.Currency, plan.Interval?.ToString().ToLowerInvariant(), DescribeBenefits(plan));
 
-    internal static IReadOnlyList<PlanBenefitDto> DescribeBenefits(SubscriptionPlan plan)
-        // The catalog stores quotas ahead of their rollout. Expose availability explicitly for clients.
+    internal IReadOnlyList<PlanBenefitDto> DescribeBenefits(SubscriptionPlan plan)
         => plan.Benefits.OrderBy(benefit => benefit.Key, StringComparer.Ordinal)
-            .Select(benefit => new PlanBenefitDto(benefit.Key, benefit.Value, IsAvailable: false)).ToArray();
+            .Select(benefit => new PlanBenefitDto(benefit.Key, benefit.Value,
+                benefit.Key == PlanBenefit.RecommendationsPerDay && benefit.Value > 0 && recommendations.Value.Enabled)).ToArray();
 }

@@ -16,8 +16,9 @@ El backend usa `IRecommendationProvider` para solicitar una salida JSON. El prov
 | `Recommendations__MaxContextBytes` | `16384` | Tamaño máximo en UTF-8 del contexto. |
 | `Recommendations__MaxOutputTokens` | `1024` | Presupuesto de salida por solicitud. |
 | `Recommendations__RequestsPerMinute` | `10` | Máximo de llamadas por minuto por proceso de backend. |
+| `Recommendations__MaxFailedAttemptsPerDay` | `5` | Límite de intentos fallidos por cuenta y día UTC. |
 
-El proveedor pasa la clave a Google en el encabezado `x-goog-api-key`. El límite por proceso protege el acceso al proveedor. La cuota diaria de cada usuario se aplicará desde el servicio de generación. [Modelo por defecto](https://aistudio.google.com/docs/models/gemini-3.1-flash-lite) · [Claves de Gemini](https://aistudio.google.com/docs/api-key).
+El proveedor pasa la clave a Google en el encabezado `x-goog-api-key`. El límite por proceso protege el acceso al proveedor. La cuota diaria del usuario se aplica desde la API. [Modelo por defecto](https://aistudio.google.com/docs/models/gemini-3.1-flash-lite) · [Claves de Gemini](https://aistudio.google.com/docs/api-key).
 
 ### Verificación de la fase 1
 
@@ -51,7 +52,7 @@ Los tests cubren la selección de ambos orígenes, el aislamiento entre cuentas,
 
 La migración agrega `RecommendationGenerations` y `RecommendationItems`. La generación guarda titular, identificador de operación, versión y hash de contexto, proveedor, modelo, huella de las instrucciones y vigencia de 24 horas. Los ítems guardan ID local, orden y motivo. La cabecera y los ítems se guardan en una transacción. El contexto completo y la respuesta original de Gemini quedan fuera de estas tablas.
 
-La clave de operación es única por cuenta. Repetir una operación guardada devuelve su generación. Dos solicitudes concurrentes con la misma clave pueden llegar a Gemini en esta fase y solo una genera un registro. La reserva de cuota y la coordinación previa a la llamada corresponden a la fase 4.
+La clave de operación es única por cuenta. Repetir una operación guardada devuelve su generación. Las solicitudes de la API toman una reserva antes de contactar al proveedor.
 
 La lectura del resultado reciente usa siempre el titular de la consulta. Toma el nombre y la portada del catálogo local y construye la URL de detalle a partir del ID. Marca el resultado como desactualizado cuando vence o cambian el contexto, el modelo o las instrucciones. Si un título deja de ser elegible, se omite del resultado devuelto.
 
@@ -61,4 +62,20 @@ La lectura del resultado reciente usa siempre el titular de la consulta. Toma el
 dotnet test backend/tests/Playtrough.Tests --filter FullyQualifiedName~RecommendationGenerationTests
 ```
 
-Las pruebas simulan el proveedor y cubren aislamiento, persistencia, reintentos, IDs inválidos, motivos con HTML o enlaces, cambio de biblioteca durante la generación y vencimiento. La prueba concurrente usa un esquema MySQL local descartable con prefijo `playtrought_recommendation_generation_test_`, configurado por `PLAYTROUGHT_RECOMMENDATION_GENERATION_TEST_MYSQL`. Los endpoints públicos y el panel se conectan en las fases 4 y 5.
+Las pruebas simulan el proveedor y cubren aislamiento, persistencia, reintentos, IDs inválidos, motivos con HTML o enlaces, cambio de biblioteca durante la generación y vencimiento. La prueba concurrente usa un esquema MySQL local descartable con prefijo `playtrought_recommendation_generation_test_`, configurado por `PLAYTROUGHT_RECOMMENDATION_GENERATION_TEST_MYSQL`.
+
+## Cuota, caché y API
+
+La cuenta se resuelve desde el JWT. Las respuestas usan `Cache-Control: no-store`. Con la integración habilitada, la cuota sale del beneficio efectivo del plan. Los valores iniciales son **3 generaciones diarias para Free** y **15 para Premium**. El corte es a las 00:00 UTC y la generación se carga al día en que se reservó.
+
+| Método y ruta | Respuesta |
+|---|---|
+| `GET /api/recommendations/me` | Disponibilidad y resultado vigente compatible. Si no hay uno, devuelve el último guardado con `isStale`. |
+| `GET /api/recommendations/me/quota` | Plan, límite, consumo, cupo restante, reinicio UTC y si hay una generación en curso. |
+| `POST /api/recommendations/me/generations` | Acepta `operationId` (UUID) y `refresh` opcional. Devuelve `source: cache` o `source: generated` junto al resultado. |
+
+El POST reutiliza el resultado compatible y vigente, salvo que se pida `refresh: true` con un nuevo UUID. Al reintentar una operación guardada, el mismo UUID recupera su resultado. La compatibilidad requiere la misma cuenta, versión y hash de contexto, modelo e instrucciones. Consultar o reutilizar un resultado no gasta cupo ni llama al proveedor.
+
+MySQL conserva una fila de cuota por cuenta. La reserva permite una sola llamada en curso entre sesiones e instancias. Al vencer la reserva, se recupera el cupo y el intento abandonado se cuenta dentro del límite de fallos del día. El éxito guarda resultado y consumo en la misma transacción, con una nueva lectura del plan vigente. Los errores liberan el cupo. El límite de fallos es independiente de las generaciones exitosas.
+
+La API devuelve `409` para generación en curso, contexto cambiado o reserva vencida, `422` si faltan candidatos o sugerencias, y `429` por cuota o intentos agotados. El campo `code` distingue cada caso. Para probar la API con una clave de Gemini en el backend, habilitá `Recommendations__Enabled`, iniciá sesión y consultá la cuota. Hacé un POST con un UUID nuevo y repetilo con el mismo UUID. La segunda respuesta debe venir de caché y conservar el consumo. Luego cambiá el backlog y consultá el resultado reciente para ver `isStale`.

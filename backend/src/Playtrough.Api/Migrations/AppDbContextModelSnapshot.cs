@@ -2440,6 +2440,31 @@ namespace Playtrough.Api.Migrations
                     b.ToTable("RecommendationItems", (string)null);
                 });
 
+            modelBuilder.Entity("Playtrough.Api.Models.RecommendationUsage", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("LeaseExpiresAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("LeaseId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Used")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("WindowStart")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("RecommendationUsage", (string)null);
+                });
+
             modelBuilder.Entity("Playtrough.Api.Models.RefreshToken", b =>
                 {
                     b.Property<int>("Id")
@@ -3531,6 +3556,15 @@ namespace Playtrough.Api.Migrations
                     b.HasOne("Playtrough.Api.Models.RecommendationGeneration", null)
                         .WithMany("Items")
                         .HasForeignKey("GenerationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Playtrough.Api.Models.RecommendationUsage", b =>
+                {
+                    b.HasOne("Playtrough.Api.Models.ApplicationUser", null)
+                        .WithOne()
+                        .HasForeignKey("Playtrough.Api.Models.RecommendationUsage", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

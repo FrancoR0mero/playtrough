@@ -4,7 +4,7 @@
 
 `GET /api/plans` es público. Devuelve los planes vigentes con código, versión, precio decimal, moneda, período y beneficios. Free tiene precio cero y período nulo. Premium v2 cuesta **8.500 ARS por mes**. La versión inicial de Premium conserva su precio nulo en el historial. La migración publica v2 en instalaciones con el catálogo inicial y respeta cualquier versión posterior que ya se haya configurado.
 
-La versión inicial reserva 3 recomendaciones diarias para Free y 15 para Premium. Son valores iniciales configurables por versión. El catálogo expone estas cuotas con `isAvailable: false` hasta integrar la función. Las pantallas deberán mostrar como disponibles los beneficios que indique el servidor.
+La versión inicial configura 3 recomendaciones diarias para Free y 15 para Premium. El catálogo marca este beneficio como disponible cuando el backend tiene activadas las recomendaciones y la cuota del plan es positiva.
 
 `SubscriptionPlans` identifica cada versión por código y número. Sus beneficios pertenecen a esa versión mediante `PlanBenefits`. Para cambiar precio o cuota, se inserta la próxima versión junto con sus beneficios en una sola transacción de MySQL. La versión anterior conserva sus condiciones. Como máximo se publica una versión vigente por código. Si la versión más reciente está desactivada, ese plan desaparece del catálogo hasta publicar una versión activa posterior.
 
@@ -73,7 +73,7 @@ En **Mi suscripción**, abrí **Historial de pagos** para cargar la primera pág
 
 `GET /api/subscriptions/me` incluye `benefits` del plan efectivo en el nivel principal. `plan` sigue mostrando las condiciones de la suscripción asociada. `EntitlementService` lee la suscripción en cada consulta, aplica el inicio del período, el fin pagado y la gracia, y usa la versión vigente de Free si el acceso expiró. Una cancelación confirmada conserva el acceso hasta el fin pagado. Un cambio en los pagos se refleja con la misma sesión.
 
-Los límites reservados para recomendaciones aparecen con `isAvailable: false` hasta que esa función esté habilitada. Los futuros endpoints de recomendaciones y estadísticas avanzadas deberán resolver el beneficio en el servidor en cada solicitud. Angular vuelve a consultar el estado al regresar a la pestaña y muestra los beneficios disponibles que devuelve el servidor.
+La API de recomendaciones aplica el beneficio del plan efectivo en el servidor. Angular vuelve a consultar el estado al regresar a la pestaña y muestra los beneficios disponibles que devuelve el servidor.
 
 ### Prueba de historial y beneficios
 
