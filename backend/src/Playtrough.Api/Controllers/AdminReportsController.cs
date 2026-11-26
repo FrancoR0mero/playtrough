@@ -11,7 +11,7 @@ namespace Playtrough.Api.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
 [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
-public sealed class AdminReportsController(UserActivityReports users, TimeProvider clock) : ControllerBase
+public sealed class AdminReportsController(UserActivityReports users, ModerationMetricsReports moderation, TimeProvider clock) : ControllerBase
 {
     /// <summary>Consultar altas y usuarios activos de la plataforma por período.</summary>
     /// <remarks>Fechas inclusivas en UTC. Se cuentan usuarios distintos y el período admite hasta 366 días.</remarks>
@@ -20,11 +20,24 @@ public sealed class AdminReportsController(UserActivityReports users, TimeProvid
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<UserActivityReportDto>> Users([FromQuery] ActivityReportQuery query, CancellationToken ct)
     {
-        if (ReportPeriod.Resolve(query, clock) is not { } range)
-        {
-            ModelState.AddModelError("range", "Elegí un período de hasta 366 días entre 1970 y hoy, con la fecha inicial primero.");
-            return ValidationProblem(ModelState);
-        }
+        if (ReportPeriod.Resolve(query, clock) is not { } range) return InvalidRange();
         return Ok(await users.ReadAsync(range.From, range.To, ct));
+    }
+
+    /// <summary>Consultar métricas de moderación de los casos creados en el período.</summary>
+    /// <remarks>Fechas inclusivas en UTC. Incluye estados actuales, primer cierre e intervención de IA.</remarks>
+    [HttpGet("moderation")]
+    [ProducesResponseType(typeof(ModerationMetricsReportDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<ModerationMetricsReportDto>> Moderation([FromQuery] ActivityReportQuery query, CancellationToken ct)
+    {
+        if (ReportPeriod.Resolve(query, clock) is not { } range) return InvalidRange();
+        return Ok(await moderation.ReadAsync(range.From, range.To, ct));
+    }
+
+    private ActionResult InvalidRange()
+    {
+        ModelState.AddModelError("range", "Elegí un período de hasta 366 días entre 1970 y hoy, con la fecha inicial primero.");
+        return ValidationProblem(ModelState);
     }
 }

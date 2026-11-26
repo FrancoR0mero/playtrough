@@ -332,6 +332,7 @@ builder.Services.AddScoped<ILibraryService, LibraryService>();
 builder.Services.AddScoped<LibraryReports>();
 builder.Services.AddScoped<ActivityReports>();
 builder.Services.AddScoped<UserActivityReports>();
+builder.Services.AddScoped<ModerationMetricsReports>();
 builder.Services.AddScoped<IReviewService, ReviewService>();
 builder.Services.AddScoped<TimelineWriter>();
 builder.Services.AddScoped<TimelineBackfillService>();

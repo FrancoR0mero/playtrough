@@ -41,3 +41,16 @@ En Angular, entrá a **Tu biblioteca → Estadísticas → Ver actividad y racha
 La base calcula los agregados en una lectura consistente. Los índices de fecha cubren las cuentas y las publicaciones. El índice de biblioteca usa tipo de evento, fecha y usuario.
 
 En Angular, iniciá sesión como Admin y entrá a **Roles de usuarios → Ver usuarios y actividad**. Elegí un período que abarque altas y actividad en más de un mes y compará el gráfico con **Ver datos en tabla**. Usá el JWT de Admin para contrastar los conteos con el endpoint. Probá la misma consulta con un JWT de Usuario o Moderador para confirmar que devuelve `403`.
+
+## Métricas de moderación
+
+`GET /api/admin/reports/moderation` requiere un JWT con rol Admin. Acepta `from` y `to` inclusivos en UTC, con los mismos límites de 90 días por defecto y 366 de máximo. Devuelve exclusivamente agregados y deshabilita el almacenamiento en caché.
+
+- El período selecciona por fecha de creación. Se cuenta cada caso una vez por su ID y se muestra su estado actual. Decisiones y apelaciones posteriores al período pueden cambiar los resultados de esos mismos casos.
+- El tiempo medio, en horas, mide desde la creación hasta el primer cierre como resuelto o descartado. Incluye el rechazo de una apelación cuando cierra por primera vez un caso ocultado automáticamente. Si se reabre o revierte un caso, se conserva el primer cierre. El promedio es `null` cuando ningún caso tiene cierre registrado.
+- La intervención de IA cuenta casos creados por IA, con un análisis completado vinculado o con un ocultamiento automático. El denominador es el total de casos del período.
+- La reversión cuenta ocultamientos automáticos restaurados o con apelación aceptada. El denominador abarca ocultamientos confirmados, restaurados o con apelación resuelta. Una apelación pendiente no suma al denominador. Cada ocultamiento suma una vez aunque tenga confirmación y apelación.
+
+Las consultas de estado, IA y cierres usan los casos y su historial en una misma lectura consistente. La base agrupa los cierres por caso y devuelve únicamente el primer par de fechas para calcular la duración. La migración agrega un índice por fecha de creación y estado.
+
+En Angular, entrá como Admin a **Mi perfil → Moderación → Ver métricas**. Seleccioná el período en que se creó un caso, abrí **Ver datos en tabla** y compará el total con la suma de estados. Confirmá o revertí un ocultamiento automático de prueba y volvé a consultar el informe. Revisá los denominadores y que el total conserve el mismo caso. Probá también un período vacío y consultá el endpoint con un JWT de Moderador para verificar el `403`.

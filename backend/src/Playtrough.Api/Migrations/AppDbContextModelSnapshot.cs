@@ -2043,6 +2043,8 @@ namespace Playtrough.Api.Migrations
 
                     b.HasIndex("EvidenceExpiresAt");
 
+                    b.HasIndex("CreatedAt", "Status");
+
                     b.HasIndex("ContentType", "ContentId", "ContentVersion")
                         .IsUnique()
                         .HasDatabaseName("UX_ModerationCases_TargetVersion");

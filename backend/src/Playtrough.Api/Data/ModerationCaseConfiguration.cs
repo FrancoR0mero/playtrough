@@ -20,6 +20,7 @@ internal sealed class ModerationCaseConfiguration : IEntityTypeConfiguration<Mod
         entity.HasIndex(item => new { item.ContentType, item.ContentId, item.ContentVersion })
             .HasDatabaseName("UX_ModerationCases_TargetVersion").IsUnique();
         entity.HasIndex(item => new { item.Status, item.Priority, item.CreatedAt, item.Id });
+        entity.HasIndex(item => new { item.CreatedAt, item.Status });
         entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.AssignedModeratorId).OnDelete(DeleteBehavior.Restrict);
     }
 }
