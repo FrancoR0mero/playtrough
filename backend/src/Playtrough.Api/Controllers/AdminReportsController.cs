@@ -11,7 +11,8 @@ namespace Playtrough.Api.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
 [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
-public sealed class AdminReportsController(UserActivityReports users, ModerationMetricsReports moderation, TimeProvider clock) : ControllerBase
+public sealed class AdminReportsController(UserActivityReports users, ModerationMetricsReports moderation,
+    SubscriptionMetricsReports subscriptions, TimeProvider clock) : ControllerBase
 {
     /// <summary>Consultar altas y usuarios activos de la plataforma por período.</summary>
     /// <remarks>Fechas inclusivas en UTC. Se cuentan usuarios distintos y el período admite hasta 366 días.</remarks>
@@ -33,6 +34,17 @@ public sealed class AdminReportsController(UserActivityReports users, Moderation
     {
         if (ReportPeriod.Resolve(query, clock) is not { } range) return InvalidRange();
         return Ok(await moderation.ReadAsync(range.From, range.To, ct));
+    }
+
+    /// <summary>Consultar actividad de suscripciones Premium y montos por moneda.</summary>
+    /// <remarks>Fechas inclusivas en UTC. El acceso histórico se calcula al cierre del período.</remarks>
+    [HttpGet("subscriptions")]
+    [ProducesResponseType(typeof(SubscriptionMetricsReportDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<SubscriptionMetricsReportDto>> Subscriptions([FromQuery] ActivityReportQuery query, CancellationToken ct)
+    {
+        if (ReportPeriod.Resolve(query, clock) is not { } range) return InvalidRange();
+        return Ok(await subscriptions.ReadAsync(range.From, range.To, ct));
     }
 
     private ActionResult InvalidRange()

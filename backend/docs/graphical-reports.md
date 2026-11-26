@@ -54,3 +54,16 @@ En Angular, iniciá sesión como Admin y entrá a **Roles de usuarios → Ver us
 Las consultas de estado, IA y cierres usan los casos y su historial en una misma lectura consistente. La base agrupa los cierres por caso y devuelve únicamente el primer par de fechas para calcular la duración. La migración agrega un índice por fecha de creación y estado.
 
 En Angular, entrá como Admin a **Mi perfil → Moderación → Ver métricas**. Seleccioná el período en que se creó un caso, abrí **Ver datos en tabla** y compará el total con la suma de estados. Confirmá o revertí un ocultamiento automático de prueba y volvé a consultar el informe. Revisá los denominadores y que el total conserve el mismo caso. Probá también un período vacío y consultá el endpoint con un JWT de Moderador para verificar el `403`.
+
+## Métricas de suscripciones
+
+`GET /api/admin/reports/subscriptions` requiere un JWT con rol Admin. Acepta `from` y `to` inclusivos en UTC, con 90 días por defecto y hasta 366. Las métricas cubren contratos Premium. El corte usa el final del último día o la hora actual cuando se incluye hoy.
+
+- **Activas al corte.** Se reconstruye el acceso usando el último estado registrado hasta el corte y sus fechas de pago y gracia. Una cancelación con tiempo pagado sigue contando hasta que vence el acceso.
+- **Altas iniciales.** Se cuenta la primera activación registrada de cada contrato en el período. Renovaciones y restablecimientos de un contrato existente conservan el alta original.
+- **Bajas de acceso.** Se cuenta cada contrato que perdió el acceso al menos una vez dentro del período. La pérdida se registra en la fecha de vencimiento efectiva, en el fin de la gracia o al aplicar una reversión que interrumpe el acceso.
+- **Ingresos estimados.** Por cada moneda, los cobros brutos se agrupan por fecha de aprobación y las devoluciones y contracargos por fecha de registro. Se resta la devolución aunque el cobro original pertenezca a otro período. El resultado es anterior a comisiones e impuestos. Un resultado negativo puede aparecer en un período con más devoluciones que cobros.
+
+La migración recupera los reembolsos totales y contracargos históricos con el importe original. Para fechar esos movimientos usa la última fecha disponible del proveedor, después la de aprobación y finalmente la fecha de migración. Registra desde este cambio cada incremento de devolución, incluidos los parciales. Los importes parciales anteriores se incorporan si el proveedor vuelve a informar el acumulado. La gracia anterior se recupera cuando queda respaldada por el estado reciente. Los contratos previos sin historial se incorporan desde la migración.
+
+En Angular, entrá como Admin a **Roles → Ver métricas de suscripciones**. Seleccioná dos períodos a ambos lados del vencimiento de una suscripción cancelada. Verificá que salga de las activas en el corte correspondiente y aparezca en bajas. Contrastá cobros, devoluciones y estimado de cada moneda con los datos del entorno de prueba y con el endpoint. Un JWT de Moderador debe recibir `403`.
