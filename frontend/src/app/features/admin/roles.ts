@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import {
   BehaviorSubject,
   EMPTY,
@@ -43,7 +44,7 @@ interface Notice {
 
 @Component({
   selector: 'app-admin-roles',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './roles.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

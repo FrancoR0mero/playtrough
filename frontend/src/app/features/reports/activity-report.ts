@@ -39,46 +39,7 @@ const dates = new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium', timeZone: 
     }),
   ],
   templateUrl: './activity-report.html',
-  styleUrl: './library-report.css',
-  styles: `
-    .activity-filters {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .filters.activity-filters label:first-child {
-      grid-column: auto;
-    }
-    .activity-filters .filter-actions {
-      grid-column: 1 / -1;
-    }
-    .period {
-      color: var(--muted);
-      font-size: 0.875rem;
-      margin-top: 0.4rem;
-    }
-    .activity-chart {
-      height: 17rem;
-    }
-    .streaks {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 0.75rem;
-      width: 100%;
-    }
-    .streaks dt {
-      color: var(--muted);
-      font-size: 0.875rem;
-    }
-    .streaks dd {
-      font-size: 1.4rem;
-      font-weight: 650;
-      font-variant-numeric: tabular-nums;
-    }
-    .data-table td,
-    .data-table thead th:not(:first-child) {
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-    }
-  `,
+  styleUrls: ['./library-report.css', './period-report.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ActivityReportPage {

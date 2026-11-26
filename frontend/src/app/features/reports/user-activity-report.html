@@ -1,0 +1,108 @@
+<section class="page-container report-page" aria-labelledby="user-activity-title">
+  <header class="report-header">
+    <a routerLink="/admin/roles" class="back-link">Volver a roles de usuarios</a>
+    <h1 id="user-activity-title" class="page-heading text-white">Usuarios y actividad</h1>
+  </header>
+  <form class="filters activity-filters" [formGroup]="filters" (ngSubmit)="apply()">
+    <label
+      >Desde
+      <input
+        class="ui-input"
+        type="date"
+        formControlName="from"
+        [attr.aria-invalid]="rangeError() ? 'true' : null"
+    /></label>
+    <label
+      >Hasta
+      <input
+        class="ui-input"
+        type="date"
+        formControlName="to"
+        [attr.aria-invalid]="rangeError() ? 'true' : null"
+    /></label>
+    <div class="filter-actions">
+      <button class="ui-button primary" type="submit">Aplicar período</button>
+      <button class="ui-button secondary" type="button" (click)="clear()">Limpiar</button>
+    </div>
+  </form>
+  @if (rangeError()) {
+    <p role="alert" class="message error">
+      La fecha final debe ser igual o posterior a la inicial.
+    </p>
+  }
+  <div [attr.aria-busy]="report.isLoading()">
+    @if (report.isLoading()) {
+      <p role="status" class="message">Cargando métricas de usuarios…</p>
+    } @else if (report.error()) {
+      <p role="alert" class="message error">{{ requestError() }}</p>
+      <button type="button" class="ui-button secondary message" (click)="report.reload()">
+        Reintentar
+      </button>
+    } @else if (report.hasValue()) {
+      @let result = report.value();
+      <section class="report-sheet" aria-labelledby="monthly-title">
+        <div class="report-meta">
+          <dl class="streaks admin-totals">
+            <div>
+              <dt>Altas en el período</dt>
+              <dd>{{ result.registrations }}</dd>
+            </div>
+            <div>
+              <dt>Usuarios activos únicos</dt>
+              <dd>{{ result.activeUsers }}</dd>
+            </div>
+          </dl>
+        </div>
+        <div class="report-body">
+          <h2 id="monthly-title">Altas y actividad por mes</h2>
+          <p class="period">
+            <time [attr.datetime]="result.from">{{ dayLabel(result.from) }}</time> al
+            <time [attr.datetime]="result.to">{{ dayLabel(result.to) }}</time>
+          </p>
+          <p class="note">
+            Se cuenta como activo a quien registró un alta o cambio de estado en la biblioteca, o
+            publicó una reseña. Cada cuenta se cuenta una sola vez por mes y una sola vez en el
+            total del período. Fechas UTC.
+          </p>
+          @if (result.registrations || result.activeUsers) {
+            <div class="chart activity-chart">
+              <canvas
+                baseChart
+                [type]="'bar'"
+                [data]="chartData()"
+                [options]="chartOptions"
+                aria-hidden="true"
+              ></canvas>
+            </div>
+          } @else {
+            <p role="status" class="message">No hubo altas ni usuarios activos en este período.</p>
+          }
+          <details class="data-table">
+            <summary>Ver datos en tabla</summary>
+            <table>
+              <caption class="sr-only">
+                Altas y actividad por mes
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Mes</th>
+                  <th scope="col">Altas de usuarios</th>
+                  <th scope="col">Usuarios activos</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (month of result.months; track month.month) {
+                  <tr>
+                    <th scope="row">{{ monthLabel(month.month) }}</th>
+                    <td>{{ month.registrations }}</td>
+                    <td>{{ month.activeUsers }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </details>
+        </div>
+      </section>
+    }
+  </div>
+</section>
