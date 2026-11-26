@@ -40,6 +40,7 @@
       </button>
     } @else if (period.report.hasValue()) {
       @let result = period.report.value();
+      <app-report-download [path]="period.path" [filters]="{ from: result.from, to: result.to }" />
       <section class="report-sheet" aria-labelledby="moderation-status-title">
         <div class="report-body">
           <h2 id="moderation-status-title">Casos por estado actual</h2>

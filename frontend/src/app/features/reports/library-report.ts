@@ -7,6 +7,7 @@ import type { ChartData, ChartOptions } from 'chart.js';
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
 import { LIBRARY_STATUSES, LibraryStatus } from '../library/models/library';
 import { LibraryReportApi, LibraryReportFilters } from './library-report-api';
+import { ReportDownload } from './report-download';
 
 const breakdowns = [
   { key: 'status', label: 'Estado', title: 'Juegos por estado actual' },
@@ -37,7 +38,7 @@ const score = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
 
 @Component({
   selector: 'app-library-report',
-  imports: [BaseChartDirective, ReactiveFormsModule, RouterLink],
+  imports: [BaseChartDirective, ReactiveFormsModule, RouterLink, ReportDownload],
   providers: [
     provideCharts({
       registerables: [BarController, BarElement, CategoryScale, LinearScale, Tooltip],
@@ -50,6 +51,7 @@ const score = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
 export class LibraryReportPage {
   private readonly api = inject(LibraryReportApi);
   private readonly query = signal<LibraryReportFilters>({});
+  protected readonly appliedFilters = this.query.asReadonly();
   protected readonly report = rxResource({
     params: () => this.query(),
     stream: ({ params }) => this.api.get(params),

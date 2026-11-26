@@ -63,6 +63,7 @@
         Reintentar
       </button>
     } @else if (report.hasValue()) {
+      <app-report-download path="/reports/me/library" [filters]="appliedFilters()" />
       @let totals = report.value();
       @if (!totals.totalGames) {
         <p role="status" class="message">No hay juegos que coincidan con los filtros.</p>

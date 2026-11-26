@@ -5,6 +5,7 @@ import { BarController, BarElement, CategoryScale, Legend, LinearScale, Tooltip 
 import type { ChartData, ChartOptions } from 'chart.js';
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
 import { createPeriodReport, reportDateLabel } from './period-report';
+import { ReportDownload } from './report-download';
 
 interface UserActivityMonth {
   month: string;
@@ -28,7 +29,7 @@ const months = new Intl.DateTimeFormat('es-AR', {
 
 @Component({
   selector: 'app-user-activity-report',
-  imports: [BaseChartDirective, ReactiveFormsModule, RouterLink],
+  imports: [BaseChartDirective, ReactiveFormsModule, RouterLink, ReportDownload],
   providers: [
     provideCharts({
       registerables: [BarController, BarElement, CategoryScale, Legend, LinearScale, Tooltip],

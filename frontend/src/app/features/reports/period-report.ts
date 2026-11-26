@@ -42,5 +42,5 @@ export function createPeriodReport<T>(path: string, failureMessage: string) {
     filters.reset();
     apply();
   };
-  return { filters, rangeError, report, requestError, apply, clear };
+  return { path, filters, rangeError, report, requestError, apply, clear };
 }
