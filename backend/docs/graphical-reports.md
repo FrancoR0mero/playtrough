@@ -17,3 +17,15 @@
 4. Con el JWT de esa cuenta, compará la pantalla con `GET /api/reports/me/library?status=backlog&fromYear=2020&toYear=2025`. Repetí con otra cuenta para comprobar que recibe cifras de su propia biblioteca.
 
 El gráfico muestra hasta diez categorías para conservar etiquetas legibles. La tabla incluye el desglose completo. Las pruebas de integración usan SQLite y un esquema MySQL local descartable con prefijo `playtrought_library_report_test_`, configurado por `PLAYTROUGHT_LIBRARY_REPORT_TEST_MYSQL`.
+
+## Actividad mensual y rachas
+
+`GET /api/reports/me/activity` usa el titular del JWT. Acepta `from` y `to` en formato `YYYY-MM-DD`, ambos inclusivos. El informe abarca hasta 366 días, hasta la fecha UTC de hoy. Si se omite el inicio, muestra los 90 días que terminan en `to` o en hoy, limitados a partir de 1970.
+
+- La biblioteca aporta altas y cambios de estado en la fecha efectiva informada al guardar. Las copias en la línea de tiempo quedan fuera del cálculo.
+- Las reseñas aportan una publicación por creación, según su fecha UTC. Editar o borrar una reseña no genera actividad adicional. Una publicación conserva su registro si la reseña se borra más adelante.
+- Un día con una o más acciones suma una vez a la racha. La racha al cierre termina en la última fecha seleccionada y vale cero si ese día no hubo actividad. La racha más larga se calcula dentro del período.
+
+La migración incorpora una tabla con el identificador de la reseña, el titular y la fecha UTC de creación. Recupera el historial de las reseñas que existían al aplicar la migración. Las borradas antes de esa fecha no tienen datos recuperables.
+
+En Angular, entrá a **Tu biblioteca → Estadísticas → Ver actividad y rachas**. Elegí un período que incluya un alta, un cambio de estado y una reseña publicada. Contrastá las dos series con **Ver datos en tabla** y probá un tramo sin actividad. Podés comparar los valores con `GET /api/reports/me/activity?from=2026-01-01&to=2026-02-01` usando el JWT de la misma cuenta.

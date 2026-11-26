@@ -14,6 +14,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<RoleChangeLog> RoleChangeLogs => Set<RoleChangeLog>();
     public DbSet<Game> Games => Set<Game>();
     public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<ReviewPublicationEvent> ReviewPublicationEvents => Set<ReviewPublicationEvent>();
     public DbSet<ReviewReaction> ReviewReactions => Set<ReviewReaction>();
     public DbSet<FriendRequest> FriendRequests => Set<FriendRequest>();
     public DbSet<UserBlock> UserBlocks => Set<UserBlock>();
@@ -76,6 +77,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.ApplyConfiguration(new RecommendationUsageConfiguration());
         builder.ApplyConfiguration(new GameConfiguration());
         builder.ApplyConfiguration(new ReviewConfiguration());
+        builder.ApplyConfiguration(new ReviewPublicationEventConfiguration());
         builder.ApplyConfiguration(new ReviewReactionConfiguration());
         builder.ApplyConfiguration(new FriendRequestConfiguration());
         builder.ApplyConfiguration(new FriendshipConfiguration());

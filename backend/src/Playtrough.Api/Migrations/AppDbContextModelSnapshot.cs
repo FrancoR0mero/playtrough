@@ -2568,6 +2568,24 @@ namespace Playtrough.Api.Migrations
                     b.HasAnnotation("MySQL:Charset", "utf8mb4");
                 });
 
+            modelBuilder.Entity("Playtrough.Api.Models.ReviewPublicationEvent", b =>
+                {
+                    b.Property<int>("ReviewId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("ReviewId");
+
+                    b.HasIndex("UserId", "RecordedAt");
+
+                    b.ToTable("ReviewPublicationEvents", (string)null);
+                });
+
             modelBuilder.Entity("Playtrough.Api.Models.ReviewReaction", b =>
                 {
                     b.Property<int>("ReviewId")
@@ -3586,6 +3604,15 @@ namespace Playtrough.Api.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Playtrough.Api.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Playtrough.Api.Models.ReviewPublicationEvent", b =>
+                {
                     b.HasOne("Playtrough.Api.Models.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")

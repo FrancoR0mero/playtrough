@@ -152,6 +152,7 @@ public sealed class ReviewService(AppDbContext db, TimeProvider time, TimelineWr
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         TimelineEntry? timelineEntry = null;
+        ReviewPublicationEvent? publication = null;
         try
         {
             if (created)
@@ -197,6 +198,12 @@ public sealed class ReviewService(AppDbContext db, TimeProvider time, TimelineWr
             // before reporting corruption: a concurrent edit/delete must be retried.
             await db.SaveChangesAsync(ct);
             if (affected != 1) throw new InvalidOperationException("Review counters are inconsistent.");
+            if (created)
+            {
+                publication = new ReviewPublicationEvent { ReviewId = review.Id, UserId = review.UserId, RecordedAt = review.CreatedAt };
+                db.ReviewPublicationEvents.Add(publication);
+                await db.SaveChangesAsync(ct);
+            }
             if (!delete && review.Text is not null && moderation is not null)
                 await moderation.EnqueueAsync(ReportContentType.Review, review.Id, ct);
             var summary = await GetSummaryAsync(review.GameId, ct);
@@ -207,6 +214,7 @@ public sealed class ReviewService(AppDbContext db, TimeProvider time, TimelineWr
         {
             // Failed writes, execution-strategy retries and later saves cannot reuse stale state.
             if (timelineEntry is not null) db.Entry(timelineEntry).State = EntityState.Detached;
+            if (publication is not null) db.Entry(publication).State = EntityState.Detached;
             db.Entry(review).State = EntityState.Detached;
         }
     }

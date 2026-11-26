@@ -9,7 +9,7 @@ namespace Playtrough.Api.Controllers;
 
 [ApiController, Authorize, Route("api/reports/me"), Tags("Reports")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class PersonalReportsController(LibraryReports library) : ControllerBase
+public sealed class PersonalReportsController(LibraryReports library, ActivityReports activity) : ControllerBase
 {
     /// <summary>Consultar estadísticas de la biblioteca de la cuenta autenticada.</summary>
     /// <remarks>Los años de lanzamiento son inclusivos. Un juego multigénero cuenta una vez por género y una vez en el total.</remarks>
@@ -26,5 +26,22 @@ public sealed class PersonalReportsController(LibraryReports library) : Controll
             return ValidationProblem(ModelState);
         }
         return Ok(await library.ReadAsync(int.Parse(subject, CultureInfo.InvariantCulture), filter, ct));
+    }
+
+    /// <summary>Consultar actividad mensual y rachas de la cuenta autenticada.</summary>
+    /// <remarks>El período es inclusivo y admite hasta 366 días. Por defecto abarca los últimos 90 días UTC.</remarks>
+    [HttpGet("activity")]
+    [ProducesResponseType(typeof(ActivityReportDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<ActivityReportDto>> Activity([FromQuery] ActivityReportQuery query, CancellationToken ct)
+    {
+        if (JwtHubUserIdProvider.GetUserId(User) is not { } subject) return Challenge();
+        if (activity.ResolveRange(query) is not { } range)
+        {
+            ModelState.AddModelError("range", "Elegí un período de hasta 366 días entre 1970 y hoy, con la fecha inicial primero.");
+            return ValidationProblem(ModelState);
+        }
+        return Ok(await activity.ReadAsync(int.Parse(subject, CultureInfo.InvariantCulture), range.From, range.To, ct));
     }
 }
