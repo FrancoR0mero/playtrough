@@ -18,6 +18,7 @@ using Microsoft.OpenApi;
 using Playtrough.Api.Data;
 using Playtrough.Api.Models;
 using Playtrough.Api.Moderation;
+using Playtrough.Api.Recommendations;
 using Playtrough.Api.Subscriptions;
 using Playtrough.Api.OpenApi;
 using Playtrough.Api.Repositories.Implementations;
@@ -458,6 +459,7 @@ builder.Services.AddScoped<NotificationCenter>();
 builder.Services.AddScoped<NotificationPreferences>();
 builder.Services.AddScoped<ContentReportService>();
 builder.Services.AddTextModeration(builder.Configuration);
+builder.Services.AddRecommendations(builder.Configuration);
 if (!builder.Environment.IsEnvironment("Testing"))
     builder.Services.AddHostedService<TextModerationWorker>();
 builder.Services.AddScoped<ModerationQueue>();
