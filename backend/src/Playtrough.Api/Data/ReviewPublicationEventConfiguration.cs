@@ -13,6 +13,7 @@ internal sealed class ReviewPublicationEventConfiguration : IEntityTypeConfigura
         entity.Property(item => item.ReviewId).ValueGeneratedNever();
         entity.Property(item => item.RecordedAt).HasConversion(LibraryConversions.Utc);
         entity.HasIndex(item => new { item.UserId, item.RecordedAt });
+        entity.HasIndex(item => new { item.RecordedAt, item.UserId });
         entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }

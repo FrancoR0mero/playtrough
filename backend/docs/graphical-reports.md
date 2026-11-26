@@ -29,3 +29,15 @@ El gráfico muestra hasta diez categorías para conservar etiquetas legibles. La
 La migración incorpora una tabla con el identificador de la reseña, el titular y la fecha UTC de creación. Recupera el historial de las reseñas que existían al aplicar la migración. Las borradas antes de esa fecha no tienen datos recuperables.
 
 En Angular, entrá a **Tu biblioteca → Estadísticas → Ver actividad y rachas**. Elegí un período que incluya un alta, un cambio de estado y una reseña publicada. Contrastá las dos series con **Ver datos en tabla** y probá un tramo sin actividad. Podés comparar los valores con `GET /api/reports/me/activity?from=2026-01-01&to=2026-02-01` usando el JWT de la misma cuenta.
+
+## Usuarios y actividad de la plataforma
+
+`GET /api/admin/reports/users` requiere un JWT con rol Admin. Usa las mismas reglas de fechas inclusivas y UTC que el informe personal. Muestra 90 días por defecto y admite hasta 366.
+
+- Las altas se cuentan según la fecha UTC de creación de la cuenta.
+- Una cuenta está activa si agregó un juego a su biblioteca, cambió el estado de una entrada o publicó una reseña. Para la actividad de plataforma se usa la fecha UTC de registro de la acción, aunque la biblioteca permita indicar una fecha efectiva distinta.
+- Cada cuenta activa aporta una unidad al mes en que actuó. Si actuó en más de un mes, aporta una sola unidad al total del período. Los meses sin acciones se incluyen con cero.
+
+La base calcula los agregados en una lectura consistente. Los índices de fecha cubren las cuentas y las publicaciones. El índice de biblioteca usa tipo de evento, fecha y usuario.
+
+En Angular, iniciá sesión como Admin y entrá a **Roles de usuarios → Ver usuarios y actividad**. Elegí un período que abarque altas y actividad en más de un mes y compará el gráfico con **Ver datos en tabla**. Usá el JWT de Admin para contrastar los conteos con el endpoint. Probá la misma consulta con un JWT de Usuario o Moderador para confirmar que devuelve `403`.

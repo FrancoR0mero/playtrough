@@ -3,13 +3,14 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Playtrough.Api.Dtos.Reports;
 using Playtrough.Api.Hubs;
+using Playtrough.Api.Services.Contracts;
 using Playtrough.Api.Services.Implementations;
 
 namespace Playtrough.Api.Controllers;
 
 [ApiController, Authorize, Route("api/reports/me"), Tags("Reports")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class PersonalReportsController(LibraryReports library, ActivityReports activity) : ControllerBase
+public sealed class PersonalReportsController(LibraryReports library, ActivityReports activity, TimeProvider clock) : ControllerBase
 {
     /// <summary>Consultar estadísticas de la biblioteca de la cuenta autenticada.</summary>
     /// <remarks>Los años de lanzamiento son inclusivos. Un juego multigénero cuenta una vez por género y una vez en el total.</remarks>
@@ -37,7 +38,7 @@ public sealed class PersonalReportsController(LibraryReports library, ActivityRe
     public async Task<ActionResult<ActivityReportDto>> Activity([FromQuery] ActivityReportQuery query, CancellationToken ct)
     {
         if (JwtHubUserIdProvider.GetUserId(User) is not { } subject) return Challenge();
-        if (activity.ResolveRange(query) is not { } range)
+        if (ReportPeriod.Resolve(query, clock) is not { } range)
         {
             ModelState.AddModelError("range", "Elegí un período de hasta 366 días entre 1970 y hoy, con la fecha inicial primero.");
             return ValidationProblem(ModelState);

@@ -299,6 +299,8 @@ namespace Playtrough.Api.Migrations
 
                     b.HasIndex("AvatarFileName");
 
+                    b.HasIndex("CreatedAt");
+
                     b.HasIndex("NormalizedEmail")
                         .IsUnique()
                         .HasDatabaseName("EmailIndex");
@@ -1819,6 +1821,8 @@ namespace Playtrough.Api.Migrations
 
                     b.HasIndex("UserId", "GameId");
 
+                    b.HasIndex("Type", "RecordedAt", "UserId");
+
                     b.HasIndex("UserId", "OccurredOn", "Id");
 
                     b.ToTable("LibraryEvents", (string)null);
@@ -2580,6 +2584,8 @@ namespace Playtrough.Api.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("ReviewId");
+
+                    b.HasIndex("RecordedAt", "UserId");
 
                     b.HasIndex("UserId", "RecordedAt");
 

@@ -6,18 +6,8 @@ using Playtrough.Api.Models;
 
 namespace Playtrough.Api.Services.Implementations;
 
-public sealed class ActivityReports(AppDbContext db, TimeProvider clock)
+public sealed class ActivityReports(AppDbContext db)
 {
-    internal (DateOnly From, DateOnly To)? ResolveRange(ActivityReportQuery query)
-    {
-        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
-        var minimum = new DateOnly(1970, 1, 1);
-        var to = query.To ?? today;
-        if (to < minimum || to > today) return null;
-        var from = query.From ?? DateOnly.FromDayNumber(Math.Max(minimum.DayNumber, to.DayNumber - 89));
-        return from >= minimum && to >= from && to.DayNumber - from.DayNumber < 366 ? (from, to) : null;
-    }
-
     internal async Task<ActivityReportDto> ReadAsync(int userId, DateOnly from, DateOnly to, CancellationToken ct)
     {
         var first = from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);

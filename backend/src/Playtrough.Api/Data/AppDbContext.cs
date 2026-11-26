@@ -146,6 +146,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 value => value, value => value.HasValue ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc) : value);
             entity.Property(u => u.CreatedAt).HasConversion(
                 value => value, value => DateTime.SpecifyKind(value, DateTimeKind.Utc));
+            entity.HasIndex(u => u.CreatedAt);
             entity.HasIndex(u => u.NormalizedUserName).IsUnique();
             entity.HasIndex(u => u.NormalizedEmail).IsUnique();
         });
