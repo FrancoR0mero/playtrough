@@ -43,8 +43,14 @@ describe('Pantallas de suscripción', () => {
 
   afterEach(() => http.verify());
 
-  it('reuses the same intent after a pending response and offers the returned checkout', async () => {
+  it('reuses a pending intent and redirects as soon as Mercado Pago returns the checkout', async () => {
     const fixture = TestBed.createComponent(CheckoutAction);
+    const redirect = vi
+      .spyOn(
+        fixture.componentInstance as unknown as { redirectToCheckout(url: string): void },
+        'redirectToCheckout',
+      )
+      .mockImplementation(() => undefined);
     fixture.componentRef.setInput('planVersion', 2);
     const view = render(fixture);
     const url = `${environment.apiUrl}/subscriptions`;
@@ -58,6 +64,7 @@ describe('Pantallas de suscripción', () => {
     await fixture.whenStable();
     render(fixture);
     expect(view.querySelector('[role="status"]')?.textContent).toContain('pendiente');
+    expect(redirect).not.toHaveBeenCalled();
     button().click();
     render(fixture);
     const retry = http.expectOne({ method: 'POST', url });
@@ -67,7 +74,25 @@ describe('Pantallas de suscripción', () => {
     retry.flush({ status: 'ready', checkoutUrl });
     await fixture.whenStable();
     render(fixture);
+    expect(redirect).toHaveBeenCalledExactlyOnceWith(checkoutUrl);
     expect(view.querySelector('a[href^="https://"]')?.getAttribute('href')).toBe(checkoutUrl);
+  });
+
+  it('keeps the user on Playtrough when the checkout link is invalid', async () => {
+    const fixture = TestBed.createComponent(CheckoutAction);
+    fixture.componentRef.setInput('planVersion', 2);
+    const view = render(fixture);
+    view.querySelector('button')!.click();
+    http.expectOne({ method: 'POST', url: `${environment.apiUrl}/subscriptions` }).flush({
+      status: 'ready',
+      checkoutUrl: 'https://another.example/subscriptions/checkout?preapproval_id=example',
+    });
+    await fixture.whenStable();
+    render(fixture);
+    expect(view.querySelector('[role="alert"]')?.textContent).toContain(
+      'enlace de checkout inválido',
+    );
+    expect(view.querySelector('a')).toBeNull();
   });
 
   function render<T>(fixture: ComponentFixture<T>): HTMLElement {
@@ -104,6 +129,46 @@ describe('Pantallas de suscripción', () => {
     await fixture.whenStable();
     render(fixture);
     expect(view.textContent).toContain('Todavía no hay planes disponibles');
+  });
+
+  it('checks a pending subscription again and stops when Premium is active', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const fixture = TestBed.createComponent(AccountSubscriptionPage);
+    try {
+      const view = render(fixture);
+      const url = `${environment.apiUrl}/subscriptions/me`;
+      const pending: AccountSubscription = {
+        status: 'pending',
+        effectivePlan: 'free',
+        plan: premium,
+        nextRenewalAt: null,
+        accessEndsAt: null,
+      };
+      http.expectOne(url).flush(pending);
+      await fixture.whenStable();
+      render(fixture);
+      expect(view.textContent).toContain('Pendiente de confirmación');
+
+      await vi.advanceTimersByTimeAsync(15_000);
+      render(fixture);
+      http.expectOne(url).flush({
+        ...pending,
+        status: 'active',
+        effectivePlan: 'premium',
+        accessEndsAt: date,
+      });
+      await fixture.whenStable();
+      render(fixture);
+      expect(view.textContent).toContain('Activa');
+      expect(view.textContent).not.toContain('Pendiente de confirmación');
+
+      await vi.advanceTimersByTimeAsync(15_000);
+      render(fixture);
+      http.expectNone(url);
+    } finally {
+      fixture.destroy();
+      vi.useRealTimers();
+    }
   });
 
   it('waits for confirmed cancellation and keeps the paid access date', async () => {
@@ -192,14 +257,12 @@ describe('Pantallas de suscripción', () => {
 
     panel.querySelector('button')!.click();
     render(fixture);
-    http
-      .expectOne(`${url}?cursor=after-first`)
-      .flush({
-        items: [
-          { ...refunded, amount: 8500, currency: 'ARS', status: 'approved', reference: 'second' },
-        ],
-        nextCursor: null,
-      });
+    http.expectOne(`${url}?cursor=after-first`).flush({
+      items: [
+        { ...refunded, amount: 8500, currency: 'ARS', status: 'approved', reference: 'second' },
+      ],
+      nextCursor: null,
+    });
     await fixture.whenStable();
     render(fixture);
     expect(panel.querySelectorAll('li')).toHaveLength(2);

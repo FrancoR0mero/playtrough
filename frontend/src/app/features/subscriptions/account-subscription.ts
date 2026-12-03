@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
@@ -25,6 +25,16 @@ export class AccountSubscriptionPage {
   protected readonly confirmCancellation = signal(false);
   protected readonly canceling = signal(false);
   protected readonly cancellationError = signal(false);
+
+  constructor() {
+    effect((onCleanup) => {
+      if (!this.result.hasValue() || this.result.value().status !== 'pending') return;
+      const timer = window.setInterval(() => {
+        if (!this.result.isLoading()) this.result.reload();
+      }, 15_000);
+      onCleanup(() => window.clearInterval(timer));
+    });
+  }
 
   protected cancel(): void {
     if (this.canceling()) return;

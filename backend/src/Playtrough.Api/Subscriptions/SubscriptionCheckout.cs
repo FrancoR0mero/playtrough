@@ -114,6 +114,7 @@ public sealed class SubscriptionCheckout(AppDbContext db, ISubscriptionPaymentGa
         var email = await db.Users.Where(item => item.Id == userId && item.EmailConfirmed)
             .Select(item => item.Email).SingleOrDefaultAsync(ct);
         if (string.IsNullOrWhiteSpace(email)) return (null, "checkout_email_required");
+        if (options.Value.SandboxBuyerEmail.Length > 0) email = options.Value.SandboxBuyerEmail;
 
         var subscription = new UserSubscription
         {

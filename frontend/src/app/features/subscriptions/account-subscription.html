@@ -10,7 +10,7 @@
     </header>
 
     <div [attr.aria-busy]="result.isLoading()">
-      @if (result.isLoading()) {
+      @if (result.isLoading() && !result.hasValue()) {
         <p role="status" class="text-slate-300">Cargando suscripción…</p>
       } @else if (result.error()) {
         <p role="alert" class="text-red-200">No pudimos cargar tu suscripción.</p>
@@ -81,6 +81,13 @@
             <p class="mt-5 text-sm text-slate-300">
               Tu plan se actualiza cuando se confirma el pago.
             </p>
+            <button
+              type="button"
+              class="ui-button mt-3 min-h-11 border border-slate-600 px-4"
+              (click)="result.reload()"
+            >
+              Actualizar estado
+            </button>
             @if (account.canResumeCheckout && account.plan; as plan) {
               <div class="mt-3">
                 <app-checkout-action

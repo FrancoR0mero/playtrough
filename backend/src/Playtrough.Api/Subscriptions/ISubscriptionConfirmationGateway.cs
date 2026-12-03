@@ -15,7 +15,8 @@ public sealed record ProviderInvoice(long Id, string AgreementId, string? Refere
     string Currency, DateTimeOffset DebitDate, long? PaymentId);
 
 public sealed record ProviderPayment(long Id, long? PayerId, string Status, decimal Price, string Currency,
-    DateTimeOffset? DateApproved, bool? LiveMode, DateTimeOffset? LastUpdated = null, decimal? RefundedAmount = null);
+    DateTimeOffset? DateApproved, bool? LiveMode, DateTimeOffset? LastUpdated = null, decimal? RefundedAmount = null,
+    bool MatchesSandboxAccounts = false);
 
 public interface ISubscriptionCancellationGateway
 {

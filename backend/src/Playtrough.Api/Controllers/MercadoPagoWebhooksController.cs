@@ -35,9 +35,8 @@ public sealed class MercadoPagoWebhooksController(MercadoPagoWebhooks hooks, IOp
             || Identifier(id) != resource.ToString() || !MercadoPagoWebhookSignature.IsIdentifier(Identifier(notification)))
             return BadRequest();
 
+        // The simulator can send a different query topic. Dispatch using the body and the verified resource ID.
         var topic = type.GetString()!;
-        if (Request.Query.TryGetValue("type", out var queryType) && (queryType.Count != 1 || queryType.ToString() != topic))
-            return BadRequest();
         if (body.TryGetProperty("live_mode", out var live) && live.ValueKind != JsonValueKind.False)
             return BadRequest();
         if (topic is "subscription_preapproval" or "subscription_authorized_payment" or "payment")

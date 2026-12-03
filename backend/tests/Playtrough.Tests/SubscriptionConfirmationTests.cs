@@ -56,6 +56,22 @@ public sealed class SubscriptionConfirmationTests
     }
 
     [Fact]
+    public async Task SignedSimulationUsesTheBodyTopicWhenTheUrlTopicDiffers()
+    {
+        var clock = Clock();
+        using var context = Context(new ConfirmationGateway(), clock);
+        using var client = context.Factory.CreateClient();
+        await using var scope = context.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        using var response = await Send(client, clock.UtcNow, 123456, Authorization, "123456", queryTopic: "subscriptions");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var receipt = Assert.Single(await db.PaymentWebhookReceipts.ToArrayAsync());
+        Assert.Equal(Authorization, receipt.Topic);
+        Assert.Equal("123456", receipt.ResourceId);
+    }
+
+    [Fact]
     public Task OnlyApprovedMatchingPaymentsActivateAndLateInvoicesCannotExtendTheRenewalTwice()
         => VerifyConfirmationAsync((gateway, clock) => Context(gateway, clock));
 
@@ -147,6 +163,64 @@ public sealed class SubscriptionConfirmationTests
     }
 
     [Fact]
+    public async Task SignedWebhookActivatesPremiumWhilePeriodicConfirmationIsPaused()
+    {
+        var clock = Clock();
+        var gateway = new ConfirmationGateway();
+        var deadline = clock.UtcNow.AddHours(1);
+        using var context = Context(gateway, clock, services =>
+            services.PostConfigure<SubscriptionCheckoutOptions>(options => options.PausePeriodicConfirmationUntil = deadline));
+        using var author = await context.AuthenticatedClientAsync();
+        using var provider = context.Factory.CreateClient();
+        await using var scope = context.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await SetUpAsync(db, gateway);
+        gateway.AddInvoice(101, 301, clock.UtcNow);
+        var reconciliation = scope.ServiceProvider.GetRequiredService<SubscriptionReconciliation>();
+
+        await reconciliation.ReconcileDueAsync(default);
+        Assert.Equal("free", (await Account(author)).EffectivePlan);
+        Assert.Equal(0, gateway.AgreementReads);
+
+        using var response = await Send(provider, clock.UtcNow, 1, InvoiceTopic, "101");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await scope.ServiceProvider.GetRequiredService<OutboxProcessor>().ProcessBatchAsync(default);
+        Assert.Equal("premium", (await Account(author)).EffectivePlan);
+        Assert.Equal(1, gateway.AgreementReads);
+
+        clock.UtcNow = deadline;
+        await reconciliation.ReconcileDueAsync(default);
+        Assert.Equal(2, gateway.AgreementReads);
+        Assert.Single(await db.PaymentRecords.ToArrayAsync());
+    }
+
+    [Fact]
+    public async Task RecentPendingCheckoutCanConfirmOnTheNextShortIntervalWithoutAWebhook()
+    {
+        var clock = Clock();
+        var gateway = new ConfirmationGateway();
+        using var context = Context(gateway, clock);
+        using var author = await context.AuthenticatedClientAsync();
+        await using var scope = context.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await SetUpAsync(db, gateway, clock.UtcNow.UtcDateTime);
+        var reconciliation = scope.ServiceProvider.GetRequiredService<SubscriptionReconciliation>();
+        await reconciliation.ReconcileDueAsync(default);
+        Assert.Equal("free", (await Account(author)).EffectivePlan);
+
+        clock.UtcNow = clock.UtcNow.AddSeconds(14);
+        gateway.AddInvoice(101, 301, clock.UtcNow);
+        await reconciliation.ReconcileDueAsync(default);
+        Assert.Equal(1, gateway.AgreementReads);
+
+        clock.UtcNow = clock.UtcNow.AddSeconds(1);
+        await reconciliation.ReconcileDueAsync(default);
+        Assert.Equal("premium", (await Account(author)).EffectivePlan);
+        Assert.Equal(2, gateway.AgreementReads);
+        Assert.Single(await db.PaymentRecords.ToArrayAsync());
+    }
+
+    [Fact]
     public async Task PeriodicReconciliationRecoversAMissingWebhookAndWaitsForAnEarlyPaidPeriod()
     {
         var clock = Clock();
@@ -172,6 +246,50 @@ public sealed class SubscriptionConfirmationTests
         Assert.Equal(UserSubscriptionStatus.Active, subscription.Status);
         Assert.Equal(start.AddMonths(1).UtcDateTime, subscription.PaidThrough);
         Assert.Single(await db.PaymentRecords.ToArrayAsync());
+    }
+
+    [Fact]
+    public async Task ReconciliationAcceptsAnApprovedPaymentOnlyAfterTheSandboxAccountsMatch()
+    {
+        var clock = Clock();
+        var gateway = new ConfirmationGateway();
+        using var context = Context(gateway, clock);
+        using var author = await context.AuthenticatedClientAsync();
+        await using var scope = context.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await SetUpAsync(db, gateway);
+        gateway.AddInvoice(101, 301, clock.UtcNow);
+        gateway.Payments[301] = gateway.Payments[301] with { LiveMode = true };
+        var reconciliation = scope.ServiceProvider.GetRequiredService<SubscriptionReconciliation>();
+
+        await reconciliation.ReconcileDueAsync(default);
+        Assert.Equal("free", (await Account(author)).EffectivePlan);
+        Assert.Empty(await db.PaymentRecords.ToArrayAsync());
+
+        gateway.Payments[301] = gateway.Payments[301] with { MatchesSandboxAccounts = true };
+        clock.UtcNow = clock.UtcNow.AddMinutes(5);
+        await reconciliation.ReconcileDueAsync(default);
+        Assert.Equal("premium", (await Account(author)).EffectivePlan);
+        Assert.Single(await db.PaymentRecords.ToArrayAsync());
+    }
+
+    [Theory]
+    [InlineData(42, 99, true)]
+    [InlineData(43, 99, false)]
+    [InlineData(42, 100, false)]
+    public async Task AdapterSupportsTheHostedSandboxPaymentResponse(int buyerId, int sellerId, bool matches)
+    {
+        using var http = new HttpClient(new Transport(sellerId));
+        var gateway = new MercadoPagoSubscriptionGateway(http, Options.Create(new SubscriptionCheckoutOptions
+            { Enabled = true, AccessToken = "APP_USR-fixture", SandboxBuyerId = buyerId }));
+
+        var agreement = await gateway.GetAgreementAsync(External, default);
+        var invoice = Assert.Single(await gateway.FindInvoicesAsync(agreement.Id, null, default));
+        var payment = await gateway.GetPaymentAsync(invoice.PaymentId!.Value, default);
+
+        Assert.True(agreement.Version < 0);
+        Assert.True(payment.LiveMode);
+        Assert.Equal(matches, payment.MatchesSandboxAccounts);
     }
 
     [Fact]
@@ -337,7 +455,7 @@ public sealed class SubscriptionConfirmationTests
             => confirmation.RecordAsync(id, gateway.Agreement, gateway.Invoices[invoice], payment, default);
     }
 
-    private static async Task SetUpAsync(AppDbContext db, ConfirmationGateway gateway)
+    private static async Task SetUpAsync(AppDbContext db, ConfirmationGateway gateway, DateTime createdAt = default)
     {
         var userId = await db.Users.Where(item => item.UserName == "games_user_1").Select(item => item.Id).SingleAsync();
         var plan = new SubscriptionPlan { Code = SubscriptionPlanCode.Premium, Version = 2, Price = 8500m, Currency = "ARS",
@@ -345,6 +463,7 @@ public sealed class SubscriptionConfirmationTests
         var operation = new SubscriptionOperation
         {
             UserId = userId, PayerEmail = "buyer@example.test", IdempotencyKey = Guid.NewGuid(), Status = SubscriptionOperationStatus.Ready,
+            CreatedAt = createdAt,
             Subscription = new UserSubscription { UserId = userId, CheckoutOwnerId = userId, Provider = "mercadopago", Plan = plan,
                 ExternalSubscriptionId = External },
         };
@@ -357,9 +476,9 @@ public sealed class SubscriptionConfirmationTests
         => (await client.GetFromJsonAsync<AccountSubscriptionDto>("/api/subscriptions/me"))!;
 
     private static async Task<HttpResponseMessage> Send(HttpClient client, DateTimeOffset now, int eventId, string topic,
-        string resource, string secret = Secret, string? bodyResource = null)
+        string resource, string secret = Secret, string? bodyResource = null, string? queryTopic = null)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{Route}?data.id={resource}&type={topic}");
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{Route}?data.id={resource}&type={queryTopic ?? topic}");
         var ts = now.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
         const string requestId = "sample-notification-request";
         var json = new { id = eventId, type = topic, live_mode = false, data = new { id = bodyResource ?? resource } };
@@ -427,12 +546,18 @@ public sealed class SubscriptionConfirmationTests
                 .ToArray());
     }
 
-    private sealed class Transport : HttpMessageHandler
+    private sealed class Transport(int? sandboxCollectorId = null) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var json = request.RequestUri!.AbsolutePath switch
             {
+                "/users/me" => """{"id":99,"tags":["test_user"]}""",
+                "/preapproval/agreement123" when sandboxCollectorId.HasValue => """
+                    {"id":"agreement123","external_reference":"reference","status":"authorized","payer_id":42,
+                     "last_modified":"2026-11-25T09:00:00-03:00",
+                     "auto_recurring":{"frequency":1,"frequency_type":"months","transaction_amount":"8500","currency_id":"ARS"}}
+                    """,
                 "/preapproval/agreement123" => """
                     {"id":"agreement123","external_reference":"reference","version":2,"status":"authorized","payer_id":42,
                      "auto_recurring":{"frequency":1,"frequency_type":"months","transaction_amount":"8500","currency_id":"ARS"}}
@@ -440,6 +565,15 @@ public sealed class SubscriptionConfirmationTests
                 "/authorized_payments/101" => """
                     {"id":101,"preapproval_id":"agreement123","external_reference":"reference","transaction_amount":8500,
                      "currency_id":"ARS","debit_date":"2026-11-25T09:00:00-03:00","payment":{"id":301}}
+                    """,
+                "/authorized_payments/search" when request.RequestUri.Query.Contains("limit=10", StringComparison.Ordinal) => """
+                    {"paging":{"offset":0,"total":1},"results":[{"id":101,"preapproval_id":"agreement123",
+                     "external_reference":"reference","transaction_amount":8500,"currency_id":"ARS",
+                     "debit_date":"2026-11-25T09:00:00-03:00","payment":{"id":301}}]}
+                    """,
+                "/v1/payments/301" when sandboxCollectorId.HasValue => $$"""
+                    {"id":301,"payer":{"id":"42"},"collector_id":{{sandboxCollectorId}},"transaction_amount":8500,
+                     "currency_id":"ARS","status":"approved","date_approved":"2026-11-25T09:05:00-03:00","live_mode":true}
                     """,
                 "/v1/payments/301" => """
                     {"id":301,"payer":{"id":"42"},"transaction_amount":8500,"currency_id":"ARS","status":"approved",

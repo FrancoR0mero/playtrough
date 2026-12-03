@@ -45,8 +45,16 @@ export class CheckoutAction {
       )
       .subscribe({
         next: (result) => {
-          this.checkoutUrl.set(result.checkoutUrl);
           this.pending.set(result.status === 'pending');
+          if (result.status === 'ready' && result.checkoutUrl) {
+            const url = this.validCheckoutUrl(result.checkoutUrl);
+            if (!url) {
+              this.error.set('Mercado Pago devolvió un enlace de checkout inválido.');
+              return;
+            }
+            this.checkoutUrl.set(url);
+            this.redirectToCheckout(url);
+          }
         },
         error: (failure: unknown) => {
           if (failure instanceof HttpErrorResponse && failure.status === 422)
@@ -57,5 +65,30 @@ export class CheckoutAction {
           );
         },
       });
+  }
+
+  private validCheckoutUrl(value: string): string | null {
+    if (!URL.canParse(value)) return null;
+    const url = new URL(value);
+    const hosts = [
+      'www.mercadopago.com.ar',
+      'sandbox.mercadopago.com.ar',
+      'sandbox.mercadopago.com',
+    ];
+    return url.protocol === 'https:' &&
+      !url.port &&
+      !url.username &&
+      !url.password &&
+      !url.hash &&
+      hosts.includes(url.hostname) &&
+      url.pathname === '/subscriptions/checkout' &&
+      url.searchParams.getAll('preapproval_id').length === 1 &&
+      !!url.searchParams.get('preapproval_id')
+      ? url.href
+      : null;
+  }
+
+  protected redirectToCheckout(url: string): void {
+    window.location.assign(url);
   }
 }

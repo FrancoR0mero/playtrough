@@ -159,6 +159,34 @@ public sealed class SubscriptionCheckoutTests
     }
 
     [Fact]
+    public async Task SandboxCheckoutStoresTheTestBuyerEmailWithoutChangingTheAccountEmail()
+    {
+        const string buyer = "test_user_123@testuser.com";
+        var gateway = new Gateway
+        {
+            OnCreate = (terms, _) =>
+            {
+                Assert.Equal(buyer, terms.PayerEmail);
+                return Task.FromResult(Ready);
+            },
+        };
+        using var context = Enabled(gateway, configure: services =>
+            services.PostConfigure<SubscriptionCheckoutOptions>(options => options.SandboxBuyerEmail = buyer));
+        using var user = await context.AuthenticatedClientAsync();
+        await using var scope = context.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await PublishOffer(db);
+
+        using var response = await Start(user, Guid.NewGuid());
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var operation = await db.SubscriptionOperations.AsNoTracking().SingleAsync();
+        Assert.Equal(buyer, operation.PayerEmail);
+        Assert.Equal("games_user_1@example.com", await db.Users.Where(item => item.Id == operation.UserId)
+            .Select(item => item.Email).SingleAsync());
+    }
+
+    [Fact]
     public async Task DefinitiveRejectionKeepsTheOldKeyRejectedAndFreesTheCheckoutSlot()
     {
         var gateway = new Gateway { OnCreate = (_, _) => throw new SubscriptionGatewayException(rejected: true) };
@@ -223,6 +251,61 @@ public sealed class SubscriptionCheckoutTests
         var terms = new SubscriptionCheckoutTerms("myreference", "buyer@example.test", 8500m, "ARS");
         Assert.Equal(new ProviderSubscription("fixture123", "authorized", null), await gateway.FindAsync(terms, default));
         Assert.Null(await gateway.FindAsync(terms with { Reference = "absent" }, default));
+    }
+
+    [Theory]
+    [InlineData("{\"id\":42,\"tags\":[\"test_user\"]}", true)]
+    [InlineData("{\"id\":42,\"tags\":[\"normal\"]}", false)]
+    [InlineData("{\"id\":42}", false)]
+    [InlineData("{\"tags\":[\"test_user\"]}", false)]
+    public async Task AppUserCredentialRequiresAProviderVerifiedTestSellerBeforeCheckout(string seller, bool allowed)
+    {
+        var settings = Settings();
+        settings.AccessToken = "APP_USR-fixture";
+        var checkoutRequests = 0;
+        var searches = 0;
+        var verifications = 0;
+        var handler = new Transport((request, _) =>
+        {
+            Assert.Equal(settings.AccessToken, request.Headers.Authorization?.Parameter);
+            if (request.RequestUri!.AbsolutePath == "/users/me")
+            {
+                Assert.Equal(HttpMethod.Get, request.Method);
+                Assert.False(request.Headers.Contains("X-scope"));
+                verifications++;
+                return Task.FromResult(Json(seller));
+            }
+
+            if (request.RequestUri.AbsolutePath == "/preapproval/search")
+            {
+                Assert.Equal(HttpMethod.Get, request.Method);
+                Assert.False(request.Headers.Contains("X-scope"));
+                searches++;
+                return Task.FromResult(Json("""{"paging":{"offset":0,"total":0},"results":[]}"""));
+            }
+
+            checkoutRequests++;
+            Assert.Equal(HttpMethod.Post, request.Method);
+            Assert.Equal("/preapproval", request.RequestUri.AbsolutePath);
+            Assert.False(request.Headers.Contains("X-scope"));
+            return Task.FromResult(Json("""
+                {"id":"fixture123","external_reference":"myreference","status":"pending",
+                 "init_point":"https://www.mercadopago.com.ar/subscriptions/checkout?preapproval_id=fixture123",
+                 "auto_recurring":{"frequency":1,"frequency_type":"months","transaction_amount":8500,"currency_id":"ARS"}}
+                """));
+        });
+        using var http = new HttpClient(handler);
+        var gateway = new MercadoPagoSubscriptionGateway(http, Options.Create(settings));
+        var terms = new SubscriptionCheckoutTerms("myreference", "buyer@example.test", 8500m, "ARS");
+        if (allowed)
+        {
+            Assert.Null(await gateway.FindAsync(terms, default));
+            Assert.Equal(Ready, await gateway.CreateAsync(terms, default));
+        }
+        else await Assert.ThrowsAsync<SubscriptionGatewayException>(() => gateway.CreateAsync(terms, default));
+        Assert.Equal(1, verifications);
+        Assert.Equal(allowed ? 1 : 0, checkoutRequests);
+        Assert.Equal(allowed ? 1 : 0, searches);
     }
 
     private static HttpResponseMessage Json(string text) => new(HttpStatusCode.OK) { Content = new StringContent(text, Encoding.UTF8, "application/json") };

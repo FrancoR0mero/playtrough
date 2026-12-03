@@ -12,6 +12,9 @@
     {{ busy() ? 'Preparando checkout…' : pending() ? 'Volver a consultar' : label() }}
   </button>
 }
+<p class="mt-2 text-sm text-slate-300">
+  Para la demo, abrí Playtrough en incógnito y usá la cuenta compradora de prueba en Mercado Pago.
+</p>
 @if (pending()) {
   <p class="mt-2 text-sm text-slate-300" role="status">
     La solicitud está pendiente. Podés volver a consultar en unos segundos.

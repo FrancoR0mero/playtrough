@@ -32,13 +32,18 @@ internal sealed class SubscriptionReconciliation(AppDbContext db, ISubscriptionP
 
     internal async Task ReconcileDueAsync(CancellationToken ct)
     {
-        if (!options.Value.Enabled)
+        if (options.Value.Enabled)
         {
-            await expiration.ExpireDueAsync(ct);
-            return;
+            await cancellation.ReconcileDueAsync(ct);
+            var now = clock.GetUtcNow();
+            if (options.Value.PausePeriodicConfirmationUntil is not { } deadline || deadline <= now)
+                await ReconcilePaymentsAsync(now.UtcDateTime, ct);
         }
-        await cancellation.ReconcileDueAsync(ct);
-        var now = clock.GetUtcNow().UtcDateTime;
+        await expiration.ExpireDueAsync(ct);
+    }
+
+    private async Task ReconcilePaymentsAsync(DateTime now, CancellationToken ct)
+    {
         var due = db.UserSubscriptions.AsNoTracking().Where(item => item.Provider == MercadoPagoSubscriptionGateway.Provider
             && item.CheckoutOwnerId != null && (item.Status == UserSubscriptionStatus.Pending
                 || item.Status == UserSubscriptionStatus.Active || item.Status == UserSubscriptionStatus.PastDue
@@ -47,14 +52,17 @@ internal sealed class SubscriptionReconciliation(AppDbContext db, ISubscriptionP
         var ids = await due.OrderBy(item => item.NextReconcileAt).ThenBy(item => item.Id).Select(item => item.Id).Take(20).ToArrayAsync(ct);
         foreach (var id in ids)
         {
-            var next = now.AddMinutes(5);
-            if (await due.Where(item => item.Id == id).ExecuteUpdateAsync(set => set.SetProperty(item => item.NextReconcileAt, next), ct) == 0)
-                continue;
             try
             {
                 var operation = await db.SubscriptionOperations.AsNoTracking().Include(item => item.Subscription).ThenInclude(item => item.Plan)
                     .SingleOrDefaultAsync(item => item.SubscriptionId == id, ct);
                 var externalId = operation?.Subscription.ExternalSubscriptionId;
+                var recentCheckout = externalId is not null && operation is { Subscription.Status: UserSubscriptionStatus.Pending }
+                    && operation.CreatedAt > now.AddMinutes(-15);
+                var next = recentCheckout ? now.AddSeconds(15) : now.AddMinutes(5);
+                if (await due.Where(item => item.Id == id).ExecuteUpdateAsync(set => set.SetProperty(item => item.NextReconcileAt, next), ct) == 0)
+                    continue;
+
                 if (operation is { Status: SubscriptionOperationStatus.Uncertain } && externalId is null)
                 {
                     var plan = operation.Subscription.Plan;
@@ -68,7 +76,6 @@ internal sealed class SubscriptionReconciliation(AppDbContext db, ISubscriptionP
                 logger.LogWarning("Subscription reconciliation failed for {SubscriptionId} ({FailureType}).", id, error.GetType().Name);
             }
         }
-        await expiration.ExpireDueAsync(ct);
     }
 
     private async Task SyncAsync(string externalId, CancellationToken ct)
@@ -107,7 +114,7 @@ internal sealed class SubscriptionReconciliationWorker(IServiceScopeFactory scop
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
         try
         {
             while (await timer.WaitForNextTickAsync(stoppingToken))

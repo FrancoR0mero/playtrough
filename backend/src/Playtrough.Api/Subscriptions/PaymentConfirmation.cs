@@ -45,7 +45,8 @@ internal sealed class PaymentConfirmation(AppDbContext db, TimeProvider clock, I
         var approvedAt = payment.DateApproved?.UtcDateTime;
         if (invoice.AgreementId != agreement.Id || (invoice.Reference is not null && invoice.Reference != agreement.Reference)
             || invoice.PaymentId != payment.Id || agreement.PayerId is not > 0 || payment.PayerId != agreement.PayerId
-            || state is not ("approved" or "rejected" or "refunded" or "charged_back") || payment.LiveMode == true
+            || state is not ("approved" or "rejected" or "refunded" or "charged_back")
+            || payment.LiveMode == true && !payment.MatchesSandboxAccounts
             || state == "approved" && approvedAt is null || approvedAt > now.AddMinutes(5)
             || invoice.Price != agreement.Price || payment.Price != agreement.Price
             || invoice.Currency != agreement.Currency || payment.Currency != agreement.Currency
