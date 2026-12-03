@@ -82,7 +82,17 @@ internal sealed record ReportDocument(string Name, string Title, string Scope, s
             new("Resumen", "", "Reversiones sobre revisados", Percentage(data.ReversedAutomaticHides, data.ReviewedAutomaticHides), "%"),
         };
         rows.AddRange(data.ByStatus.Select(item => new ReportRow("Estado actual", ModerationStatus(item.Status), "Cantidad", item.Count, "casos")));
-        return new("moderation", "Métricas de moderación", "Casos creados en el período, agrupados según su estado actual.",
+        foreach (var item in data.AutomaticHideBreakdown)
+        {
+            var policy = item.PolicyVersionId?.ToString(CultureInfo.InvariantCulture) ?? "Sin registro";
+            var detail = $"{item.Model ?? "Sin registro"} / Política {policy} / {item.Category ?? "Sin registro"}";
+            rows.Add(new("Desglose de ocultamientos automáticos", detail, "Revisados", item.Reviewed, "ocultamientos"));
+            rows.Add(new("Desglose de ocultamientos automáticos", detail, "Revertidos", item.Reversed, "ocultamientos"));
+            rows.Add(new("Desglose de ocultamientos automáticos", detail, "Reversiones sobre revisados",
+                Percentage(item.Reversed, item.Reviewed), "%"));
+        }
+        return new("moderation", "Métricas de moderación",
+            "Casos creados en el período. La tasa solo representa los ocultamientos automáticos que llegaron a revisión.",
             PeriodLabel(data.From, data.To), rows);
     }
 

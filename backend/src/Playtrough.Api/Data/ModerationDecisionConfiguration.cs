@@ -16,6 +16,8 @@ internal sealed class ModerationDecisionConfiguration : IEntityTypeConfiguration
         entity.Property(item => item.PreviousVisibility).HasConversion<string>().HasMaxLength(24);
         entity.Property(item => item.ResultingVisibility).HasConversion<string>().HasMaxLength(24);
         entity.Property(item => item.Source).HasConversion<string>().HasMaxLength(16);
+        entity.Property(item => item.AutomaticCategory).HasMaxLength(128);
+        entity.Property(item => item.AutomaticModel).HasMaxLength(128);
         entity.Property(item => item.CreatedAt).HasConversion(LibraryConversions.Utc);
         entity.HasOne<ModerationCase>().WithMany().HasForeignKey(item => item.CaseId).OnDelete(DeleteBehavior.Restrict);
         entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.ActorId).OnDelete(DeleteBehavior.Restrict);

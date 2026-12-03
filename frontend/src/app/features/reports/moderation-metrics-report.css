@@ -23,3 +23,29 @@
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
+
+.reversal-breakdown {
+  border-top: 1px solid var(--line);
+}
+
+.reversal-breakdown .note {
+  max-width: 70ch;
+}
+
+.reversal-table {
+  overflow-x: auto;
+}
+
+.reversal-table table {
+  min-width: 42rem;
+}
+
+.reversal-table :is(thead th, tbody td):nth-child(-n + 3) {
+  text-align: start;
+}
+
+.reversal-table :is(th, td):nth-child(n + 4) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

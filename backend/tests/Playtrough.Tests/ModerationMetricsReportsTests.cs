@@ -59,15 +59,19 @@ public sealed class ModerationMetricsReportsTests
         var rejected = Case(5, ModerationCaseStatus.Resolved, ModerationCaseSource.Ai);
         var human = Case(6, ModerationCaseStatus.Resolved);
         var failed = Case(7, ModerationCaseStatus.Open);
-        db.AddRange(pending, assisted, reversed, dismissed, rejected, human, failed,
-            Case(8, ModerationCaseStatus.Open, ModerationCaseSource.Ai, first.AddTicks(-10)),
-            Case(9, ModerationCaseStatus.Open, ModerationCaseSource.Ai, first.AddDays(2)));
+        var outside = Case(9, ModerationCaseStatus.Resolved, ModerationCaseSource.Ai, first.AddDays(2));
+        db.AddRange(pending, assisted, reversed, dismissed, rejected, human, failed, outside,
+            Case(8, ModerationCaseStatus.Open, ModerationCaseSource.Ai, first.AddTicks(-10)));
         await db.SaveChangesAsync();
 
-        var pendingHide = Decision(pending, ModerationAction.Hide, ModerationCaseStatus.Open, 0, ModerationCaseSource.Ai);
-        var reversedHide = Decision(reversed, ModerationAction.Hide, ModerationCaseStatus.Open, 0, ModerationCaseSource.Ai);
+        var pendingHide = Decision(pending, ModerationAction.Hide, ModerationCaseStatus.Open, 0,
+            ModerationCaseSource.Ai, "model-b", 4, "hate");
+        var reversedHide = Decision(reversed, ModerationAction.Hide, ModerationCaseStatus.Open, 0,
+            ModerationCaseSource.Ai, "model-a", 3, "harassment");
         var rejectedHide = Decision(rejected, ModerationAction.Hide, ModerationCaseStatus.Open, 0, ModerationCaseSource.Ai);
         db.AddRange(pendingHide, reversedHide, rejectedHide,
+            Decision(outside, ModerationAction.Hide, ModerationCaseStatus.Open, 48, ModerationCaseSource.Ai, "other-model", 3, "hate"),
+            Decision(outside, ModerationAction.Restore, ModerationCaseStatus.Resolved, 49),
             Decision(reversed, ModerationAction.ConfirmHide, ModerationCaseStatus.Resolved, 4),
             Decision(reversed, ModerationAction.Restore, ModerationCaseStatus.Resolved, 9),
             Decision(dismissed, ModerationAction.Dismiss, ModerationCaseStatus.Dismissed, 2),
@@ -103,20 +107,33 @@ public sealed class ModerationMetricsReportsTests
         Assert.Equal(4, report.AiAssistedCases);
         Assert.Equal(2, report.ReviewedAutomaticHides);
         Assert.Equal(1, report.ReversedAutomaticHides);
+        Assert.Equal(new AutomaticHideBreakdownRow[]
+        {
+            new(null, null, null, 1, 0), new("model-a", 3, "harassment", 1, 1), new("model-b", 4, "hate", 0, 0),
+        }, report.AutomaticHideBreakdown);
+        using var csv = await admin.GetAsync(Route + "/export?format=csv&from=2026-02-01&to=2026-02-02");
+        Assert.Equal(HttpStatusCode.OK, csv.StatusCode);
+        var exported = await csv.Content.ReadAsStringAsync();
+        Assert.Contains("model-a / Política 3 / harassment", exported);
+        Assert.Contains("Sin registro / Política Sin registro / Sin registro", exported);
+        Assert.DoesNotContain("other-model", exported);
 
         var empty = (await admin.GetFromJsonAsync<ModerationMetricsReportDto>(Route + "?from=2026-02-04&to=2026-02-04"))!;
         Assert.Equal(0, empty.TotalCases);
         Assert.All(empty.ByStatus, row => Assert.Equal(0, row.Count));
         Assert.Null(empty.AverageResolutionHours);
+        Assert.Empty(empty.AutomaticHideBreakdown);
 
         ModerationCase Case(long id, ModerationCaseStatus status, ModerationCaseSource source = ModerationCaseSource.Human, DateTime? created = null)
             => new() { ContentId = id, ContentType = ReportContentType.Review, ContentOwnerId = owner, Status = status,
                 Source = source, ContentVersion = "v1", CreatedAt = created ?? first, AnalysisEvidence = "evidence-fixture" };
 
         ModerationDecision Decision(ModerationCase item, ModerationAction action, ModerationCaseStatus status,
-            int hours, ModerationCaseSource source = ModerationCaseSource.Human)
+            int hours, ModerationCaseSource source = ModerationCaseSource.Human, string? model = null,
+            int? policy = null, string? category = null)
             => new() { CaseId = item.Id, Action = action, ResultingStatus = status, CreatedAt = first.AddHours(hours),
-                Source = source, ContentVersion = "v1", Reason = "evidence-fixture" };
+                Source = source, ContentVersion = "v1", Reason = "evidence-fixture", AutomaticModel = model,
+                AutomaticPolicyVersionId = policy, AutomaticCategory = category };
 
         ModerationAppeal Appeal(ModerationDecision decision, ModerationAppealStatus status, DateTime? resolvedAt)
             => new() { Decision = decision, OwnerId = owner, Status = status, CreatedAt = first, ResolvedAt = resolvedAt, Reason = "evidence-fixture" };

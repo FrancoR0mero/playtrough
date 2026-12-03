@@ -2068,6 +2068,17 @@ namespace Playtrough.Api.Migrations
                     b.Property<int?>("ActorId")
                         .HasColumnType("int");
 
+                    b.Property<string>("AutomaticCategory")
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("AutomaticModel")
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<int?>("AutomaticPolicyVersionId")
+                        .HasColumnType("int");
+
                     b.Property<long>("CaseId")
                         .HasColumnType("bigint");
 

@@ -38,8 +38,18 @@ public sealed class ModerationMetricsReports(AppDbContext db)
         var reviewed = automaticHides.Where(hide => reversed.Any(item => item.Id == hide.Id)
             || confirmed.Any(item => item.CaseId == hide.CaseId)
             || closedAppeals.Any(item => item.DecisionId == hide.Id));
-        var reviewedCount = await reviewed.CountAsync(ct);
-        var reversedCount = await reversed.CountAsync(ct);
+        var breakdown = await automaticHides.Select(hide => new
+            {
+                hide.AutomaticModel, hide.AutomaticPolicyVersionId, hide.AutomaticCategory,
+                Reviewed = reviewed.Any(item => item.Id == hide.Id) ? 1 : 0,
+                Reversed = reversed.Any(item => item.Id == hide.Id) ? 1 : 0,
+            })
+            .GroupBy(item => new { item.AutomaticModel, item.AutomaticPolicyVersionId, item.AutomaticCategory })
+            .OrderBy(group => group.Key.AutomaticModel).ThenBy(group => group.Key.AutomaticPolicyVersionId)
+            .ThenBy(group => group.Key.AutomaticCategory)
+            .Select(group => new AutomaticHideBreakdownRow(group.Key.AutomaticModel, group.Key.AutomaticPolicyVersionId,
+                group.Key.AutomaticCategory, group.Sum(item => item.Reviewed), group.Sum(item => item.Reversed)))
+            .ToArrayAsync(ct);
 
         var closures = decisions
             .Where(item => item.ResultingStatus == ModerationCaseStatus.Resolved || item.ResultingStatus == ModerationCaseStatus.Dismissed)
@@ -67,6 +77,7 @@ public sealed class ModerationMetricsReports(AppDbContext db)
             .Select(status => new ModerationStatusCount(JsonNamingPolicy.CamelCase.ConvertName(status.ToString()),
                 stateCounts.GetValueOrDefault(status))).ToArray();
         return new(from, to, states.Sum(state => state.Count), states, closedCases,
-            closedCases == 0 ? null : totalHours / closedCases, assistedCases, reviewedCount, reversedCount);
+            closedCases == 0 ? null : totalHours / closedCases, assistedCases,
+            breakdown.Sum(row => row.Reviewed), breakdown.Sum(row => row.Reversed), breakdown);
     }
 }

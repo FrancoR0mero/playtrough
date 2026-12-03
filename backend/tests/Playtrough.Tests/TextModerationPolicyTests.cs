@@ -16,7 +16,7 @@ namespace Playtrough.Tests;
 public sealed class TextModerationPolicyTests
 {
     private const string Queue = "/api/moderation/cases";
-    private const string Rules = """{"harassment":{"reviewAt":0.55,"hideAt":0.8}}""";
+    private const string Rules = """{"harassment":{"reviewAt":0.55,"hideAt":0.8},"hate":{"hideAt":0.8}}""";
 
     [Theory]
     [InlineData(0.5499, true, false, "Allow")]
@@ -27,9 +27,10 @@ public sealed class TextModerationPolicyTests
     [InlineData(0.0, false, true, "Review")]
     public void ThresholdsAreInclusiveAndHidingRequiresAnExplicitPolicySwitch(double score, bool hide, bool flagged, string expected)
     {
-        var recommendation = TextModerationPolicy.Evaluate(Policy(hide),
+        var (recommendation, category) = TextModerationPolicy.Evaluate(Policy(hide),
             new TextModerationResult("test", flagged, new Dictionary<string, ModerationSignal> { ["harassment"] = new(flagged, score) }));
         Assert.Equal(expected, recommendation.ToString());
+        Assert.Equal(expected == "Hide" ? "harassment" : null, category);
     }
 
     [Fact]
@@ -125,7 +126,12 @@ public sealed class TextModerationPolicyTests
     [Fact]
     public async Task AutomaticHideIsAtomicAndHumanRestorePreventsAnotherHide()
     {
-        using var context = Configured(new SimulatedTextModerationProvider());
+        var provider = new SimulatedTextModerationProvider
+        {
+            OnAnalyze = (_, _) => Task.FromResult(new TextModerationResult("effective-fixture-model", true,
+                new Dictionary<string, ModerationSignal> { ["harassment"] = new(true, 0.8), ["hate"] = new(true, 0.9) })),
+        };
+        using var context = Configured(provider);
         using var author = await context.AuthenticatedClientAsync();
         using var moderator = await context.AuthenticatedClientAsync("Moderator");
         using var admin = await context.AuthenticatedClientAsync("Admin");
@@ -141,7 +147,14 @@ public sealed class TextModerationPolicyTests
         var worker = scope.ServiceProvider.GetRequiredService<TextModerationProcessor>();
         await worker.ProcessBatchAsync(default);
         await worker.ProcessBatchAsync(default);
-        Assert.Equal(2, await db.ModerationDecisions.CountAsync());
+        var hides = await db.ModerationDecisions.AsNoTracking().ToArrayAsync();
+        Assert.Equal(2, hides.Length);
+        Assert.All(hides, row =>
+        {
+            Assert.Equal("harassment", row.AutomaticCategory);
+            Assert.Equal("effective-fixture-model", row.AutomaticModel);
+            Assert.Equal(2, row.AutomaticPolicyVersionId);
+        });
         Assert.Equal(0, await db.Games.Select(row => row.RatingCount).SingleAsync());
         Assert.Equal(0m, await db.Games.Select(row => row.RatingSum).SingleAsync());
         Assert.Equal(0, await db.TimelineEntries.Select(row => row.CommentCount).SingleAsync());

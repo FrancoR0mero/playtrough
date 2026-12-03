@@ -33,6 +33,10 @@ describe('Métricas de moderación', () => {
     aiAssistedCases: 4,
     reviewedAutomaticHides: 2,
     reversedAutomaticHides: 1,
+    automaticHideBreakdown: [
+      { model: 'modelo-ejemplo', policyVersionId: 2, category: 'harassment', reviewed: 2, reversed: 1 },
+      { model: null, policyVersionId: null, category: null, reviewed: 0, reversed: 0 },
+    ],
   };
   let fixture: ComponentFixture<ModerationMetricsReportPage>;
   let http: HttpTestingController;
@@ -65,7 +69,7 @@ describe('Métricas de moderación', () => {
     render();
     expect(root.querySelector('canvas')?.getAttribute('aria-hidden')).toBe('true');
     expect(root.querySelector('time')?.getAttribute('datetime')).toBe('2026-02-01');
-    expect([...root.querySelectorAll('tbody td')].map((cell) => cell.textContent?.trim())).toEqual([
+    expect([...root.querySelectorAll('details tbody td')].map((cell) => cell.textContent?.trim())).toEqual([
       '2',
       '1',
       '3',
@@ -76,6 +80,21 @@ describe('Métricas de moderación', () => {
     expect(root.textContent).toContain('4 de 7 casos cerrados al menos una vez');
     expect(root.textContent).toContain('57,1');
     expect(root.textContent).toContain('1 de 2 ocultamientos automáticos revisados');
+  });
+
+  it('shows reversal counts and rates by model, policy and triggering category', async () => {
+    http.expectOne(url).flush(sample);
+    await fixture.whenStable();
+    render();
+    const breakdown = root.querySelector('[aria-labelledby="moderation-reversals-title"]')!;
+    const rows = [...breakdown.querySelectorAll('tbody tr')].map((row) =>
+      [...row.children].map((cell) => cell.textContent?.trim()),
+    );
+    expect(rows).toEqual([
+      ['modelo-ejemplo', '2', 'harassment', '2', '1', '50%'],
+      ['Sin registro', 'Sin registro', 'Sin registro', '0', '0', 'Sin datos'],
+    ]);
+    expect(breakdown.textContent).toContain('Esa muestra');
   });
 
   it('retries the selected period and displays missing denominators as empty states', async () => {
@@ -111,6 +130,7 @@ describe('Métricas de moderación', () => {
       aiAssistedCases: 0,
       reviewedAutomaticHides: 0,
       reversedAutomaticHides: 0,
+      automaticHideBreakdown: [],
     });
     await fixture.whenStable();
     render();
@@ -118,5 +138,6 @@ describe('Métricas de moderación', () => {
     expect(root.querySelector('canvas')).toBeNull();
     expect(root.textContent).toContain('Sin casos cerrados');
     expect(root.textContent).toContain('Sin ocultamientos automáticos revisados');
+    expect(root.textContent).toContain('Sin ocultamientos automáticos en los casos de este período.');
   });
 });

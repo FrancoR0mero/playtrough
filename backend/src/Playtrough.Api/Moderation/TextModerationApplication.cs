@@ -20,8 +20,8 @@ internal sealed class TextModerationApplication(AppDbContext db, IDataProtection
         var owned = db.ModerationAnalyses.Where(item => item.Id == job.Id && item.LeaseId == lease
             && item.Status == ModerationAnalysisStatus.Processing);
         var policy = await db.ModerationPolicyVersions.AsNoTracking().SingleAsync(item => item.Id == job.PolicyVersionId, ct);
-        ModerationRecommendation recommendation;
-        try { recommendation = TextModerationPolicy.Evaluate(policy, result); }
+        (ModerationRecommendation Recommendation, string? HideCategory) evaluation;
+        try { evaluation = TextModerationPolicy.Evaluate(policy, result); }
         catch (Exception error) when (error is JsonException or InvalidOperationException)
         {
             var now = Now();
@@ -32,6 +32,7 @@ internal sealed class TextModerationApplication(AppDbContext db, IDataProtection
             return;
         }
 
+        var recommendation = evaluation.Recommendation;
         var payload = JsonSerializer.Serialize(result, Json);
         if (recommendation == ModerationRecommendation.Allow)
         {
@@ -47,7 +48,7 @@ internal sealed class TextModerationApplication(AppDbContext db, IDataProtection
             try
             {
                 var applied = await db.Database.CreateExecutionStrategy().ExecuteAsync(
-                    token => ApplyCaseAsync(owned, cases, job, source, recommendation, result.Model, payload, token), ct);
+                    token => ApplyCaseAsync(owned, cases, job, source, evaluation, result.Model, payload, token), ct);
                 if (!applied) await TextModerationSource.MarkSupersededAsync(owned, Now(), ct);
                 return;
             }
@@ -60,8 +61,10 @@ internal sealed class TextModerationApplication(AppDbContext db, IDataProtection
     }
 
     private async Task<bool> ApplyCaseAsync(IQueryable<ModerationAnalysis> owned, IQueryable<ModerationCase> cases,
-        ModerationAnalysis job, TextModerationSource source, ModerationRecommendation recommendation, string model, string payload, CancellationToken ct)
+        ModerationAnalysis job, TextModerationSource source,
+        (ModerationRecommendation Recommendation, string? HideCategory) evaluation, string model, string payload, CancellationToken ct)
     {
+        var (recommendation, hideCategory) = evaluation;
         await using var transaction = db.Database.ProviderName == "MySql.EntityFrameworkCore"
             ? await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct)
             : await db.Database.BeginTransactionAsync(ct);
@@ -108,6 +111,7 @@ internal sealed class TextModerationApplication(AppDbContext db, IDataProtection
                 {
                     CaseId = @case.Id, Action = ModerationAction.Hide, CreatedAt = now, Source = ModerationCaseSource.Ai,
                     Reason = "Ocultación automática según el umbral de la política de moderación.",
+                    AutomaticCategory = hideCategory, AutomaticModel = model, AutomaticPolicyVersionId = job.PolicyVersionId,
                     ContentVersion = job.ContentVersion, PreviousStatus = @case.Status, ResultingStatus = @case.Status,
                     PreviousVisibility = change.Before, ResultingVisibility = change.After,
                 };

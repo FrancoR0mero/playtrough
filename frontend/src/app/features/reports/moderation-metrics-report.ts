@@ -18,6 +18,13 @@ interface ModerationMetricsReport {
   aiAssistedCases: number;
   reviewedAutomaticHides: number;
   reversedAutomaticHides: number;
+  automaticHideBreakdown: {
+    model: string | null;
+    policyVersionId: number | null;
+    category: string | null;
+    reviewed: number;
+    reversed: number;
+  }[];
 }
 
 const stateColors: Record<string, string> = {

@@ -132,6 +132,51 @@
             </div>
           </dl>
         </div>
+        <section
+          class="report-body reversal-breakdown"
+          aria-labelledby="moderation-reversals-title"
+        >
+          <h2 id="moderation-reversals-title">Desglose de ocultamientos automáticos</h2>
+          <p class="note">
+            La tasa se calcula sobre los ocultamientos automáticos que llegaron a revisión. Esa
+            muestra puede diferir del conjunto de ocultamientos automáticos.
+          </p>
+          @if (result.automaticHideBreakdown.length) {
+            <div
+              class="data-table reversal-table"
+              tabindex="0"
+              role="region"
+              aria-labelledby="moderation-reversals-title"
+            >
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Modelo efectivo</th>
+                    <th scope="col">Versión de política</th>
+                    <th scope="col">Categoría</th>
+                    <th scope="col">Revisados</th>
+                    <th scope="col">Revertidos</th>
+                    <th scope="col">Tasa de reversión</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of result.automaticHideBreakdown; track $index) {
+                    <tr>
+                      <th scope="row">{{ row.model ?? 'Sin registro' }}</th>
+                      <td>{{ row.policyVersionId ?? 'Sin registro' }}</td>
+                      <td>{{ row.category ?? 'Sin registro' }}</td>
+                      <td>{{ row.reviewed }}</td>
+                      <td>{{ row.reversed }}</td>
+                      <td>{{ row.reviewed ? percentage(row.reversed, row.reviewed) : 'Sin datos' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p class="note">Sin ocultamientos automáticos en los casos de este período.</p>
+          }
+        </section>
       </section>
     }
   </div>

@@ -16,5 +16,8 @@ public sealed class ModerationDecision
     public ModerationContentState PreviousVisibility { get; init; }
     public ModerationContentState ResultingVisibility { get; init; }
     public ModerationCaseSource Source { get; init; }
+    public string? AutomaticCategory { get; init; }
+    public string? AutomaticModel { get; init; }
+    public int? AutomaticPolicyVersionId { get; init; }
     public DateTime CreatedAt { get; init; }
 }
