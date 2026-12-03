@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.EnvironmentVariables;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Playtrough.Api.Recommendations;
 using Xunit;
@@ -37,7 +38,9 @@ public sealed class GeminiRecommendationProviderTests
             Assert.Equal(512, config.GetProperty("maxOutputTokens").GetInt32());
             var format = config.GetProperty("responseFormat").GetProperty("text");
             Assert.Equal("APPLICATION_JSON", format.GetProperty("mimeType").GetString());
-            Assert.Equal(3, format.GetProperty("schema").GetProperty("properties").GetProperty("items").GetProperty("maxItems").GetInt32());
+            var items = format.GetProperty("schema").GetProperty("properties").GetProperty("items");
+            Assert.Equal(1, items.GetProperty("minItems").GetInt32());
+            Assert.Equal(1, items.GetProperty("maxItems").GetInt32());
             return Answer(Output, includeThought: true);
         }, settings =>
         {
@@ -62,7 +65,7 @@ public sealed class GeminiRecommendationProviderTests
     [InlineData("""{"items":[{"gameId":42,"reason":"Motivo","url":"https://example.test"}]}""")]
     [InlineData("""{"items":[{"gameId":42,"gameId":43,"reason":"Motivo"}]}""")]
     [InlineData("""{"items":[{"gameId":42,"reason":"Primero"},{"gameId":42,"reason":"Segundo"}]}""")]
-    [InlineData("""{"items":[{"gameId":1,"reason":"A"},{"gameId":2,"reason":"B"},{"gameId":3,"reason":"C"},{"gameId":4,"reason":"D"}]}""")]
+    [InlineData("""{"items":[]}""")]
     public async Task RejectsInvalidStructuredOutput(string text)
     {
         using var fixture = new Fixture((_, _) => Task.FromResult(Answer(text)));
@@ -73,12 +76,35 @@ public sealed class GeminiRecommendationProviderTests
     public async Task AcceptsAnEmptyFinishedAnswerAndRejectsATruncatedAnswerOrAnOverlongReason()
     {
         using var empty = new Fixture((_, _) => Task.FromResult(Answer("""{"items":[]}""")));
-        Assert.Empty((await empty.GenerateAsync()).Items);
+        Assert.Empty((await empty.GenerateAsync("""{"candidates":[]}""")).Items);
         using var stopped = new Fixture((_, _) => Task.FromResult(Answer(Output, finish: "MAX_TOKENS")));
         await Failure(stopped, RecommendationFailure.InvalidResponse);
         var oversized = JsonSerializer.Serialize(new { items = new[] { new { gameId = 42, reason = new string('a', 241) } } });
         using var longReason = new Fixture((_, _) => Task.FromResult(Answer(oversized)));
         await Failure(longReason, RecommendationFailure.InvalidResponse);
+    }
+
+    [Fact]
+    public async Task ExpectsFiveItemsWhenAtLeastFiveCandidatesAreAvailable()
+    {
+        var candidates = Enumerable.Range(1, 6).Select(gameId => new { gameId }).ToArray();
+        var context = JsonSerializer.Serialize(new { candidates });
+        var suggestions = candidates.Select(candidate => new { candidate.gameId, reason = "Motivo" }).ToArray();
+        using var exact = new Fixture(async (request, ct) =>
+        {
+            using var payload = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+            var items = payload.RootElement.GetProperty("generationConfig").GetProperty("responseFormat").GetProperty("text")
+                .GetProperty("schema").GetProperty("properties").GetProperty("items");
+            Assert.Equal(5, items.GetProperty("minItems").GetInt32());
+            Assert.Equal(5, items.GetProperty("maxItems").GetInt32());
+            return Answer(JsonSerializer.Serialize(new { items = suggestions[..5] }));
+        });
+        Assert.Equal(5, (await exact.GenerateAsync(context)).Items.Count);
+
+        using var tooFew = new Fixture((_, _) => Task.FromResult(Answer(JsonSerializer.Serialize(new { items = suggestions[..4] }))));
+        using var tooMany = new Fixture((_, _) => Task.FromResult(Answer(JsonSerializer.Serialize(new { items = suggestions }))));
+        await Failure(tooFew, RecommendationFailure.InvalidResponse, context);
+        await Failure(tooMany, RecommendationFailure.InvalidResponse, context);
     }
 
     [Theory]
@@ -140,24 +166,26 @@ public sealed class GeminiRecommendationProviderTests
         Assert.Equal(1, enabled.Calls);
     }
 
-    [Fact]
-    public void EnabledOptionsRequireAPrivateCredentialAndAValidModel()
+    [Theory]
+    [InlineData(Key)]
+    [InlineData("AQ.fixture-not-a-real-gemini-key")]
+    public void EnabledOptionsRequireAPrivateCredentialAndAValidModel(string key)
     {
         var publicConfiguration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Recommendations:Enabled"] = "true",
-            ["Recommendations:ApiKey"] = Key,
+            ["Recommendations:ApiKey"] = key,
         }).Build();
         using var invalid = new ServiceCollection().AddRecommendations(publicConfiguration).BuildServiceProvider();
         var error = Assert.Throws<OptionsValidationException>(() => invalid.GetRequiredService<IOptions<RecommendationOptions>>().Value);
         Assert.Contains("Recommendations:ApiKey", error.Message);
-        Assert.DoesNotContain(Key, error.Message);
+        Assert.DoesNotContain(key, error.Message);
 
         var privateConfiguration = new ConfigurationBuilder().AddConfiguration(publicConfiguration)
             .AddEnvironmentVariables("PLAYTROUGHT_TEST_GEMINI_").Build();
-        privateConfiguration.Providers.OfType<EnvironmentVariablesConfigurationProvider>().Single().Set("Recommendations:ApiKey", Key);
+        privateConfiguration.Providers.OfType<EnvironmentVariablesConfigurationProvider>().Single().Set("Recommendations:ApiKey", key);
         using var valid = new ServiceCollection().AddRecommendations(privateConfiguration).BuildServiceProvider();
-        Assert.Equal(Key, valid.GetRequiredService<IOptions<RecommendationOptions>>().Value.ApiKey);
+        Assert.Equal(key, valid.GetRequiredService<IOptions<RecommendationOptions>>().Value.ApiKey);
         Assert.IsType<GeminiRecommendationProvider>(valid.GetRequiredService<IRecommendationProvider>());
 
         privateConfiguration["Recommendations:Model"] = "gemini-fixture/../../path";
@@ -198,7 +226,8 @@ public sealed class GeminiRecommendationProviderTests
                 Calls++;
                 return respond(request, ct);
             })) { Timeout = Timeout.InfiniteTimeSpan };
-            provider = new GeminiRecommendationProvider(client, options, budget, TimeProvider.System);
+            provider = new GeminiRecommendationProvider(client, options, budget, TimeProvider.System,
+                NullLogger<GeminiRecommendationProvider>.Instance);
         }
 
         internal async Task<RecommendationResult> GenerateAsync(string input = Context, CancellationToken ct = default)
