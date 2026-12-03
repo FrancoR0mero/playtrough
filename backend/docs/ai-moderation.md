@@ -116,7 +116,7 @@ El análisis usa [el script de medición](../scripts/measure-moderation-calibrat
 
 ## Prueba local de punta a punta
 
-Desde la raíz, con MySQL de desarrollo disponible:
+Desde la raíz, con MySQL de desarrollo disponible, aplicá las migraciones con una cuenta que tenga permiso para crear triggers y arrancá la API.
 
 ```powershell
 dotnet ef database update --project backend/src/Playtrough.Api -- --environment Development
@@ -129,7 +129,14 @@ En otra terminal:
 npm --prefix frontend start
 ```
 
-1. Abrí la app con cuentas Autor, Moderator y Admin en sesiones distintas. Con el proveedor habilitado y su credencial configurada en el servidor, verificá que la política vigente permita el análisis. Publicá una reseña o comentario desde Autor y buscá su análisis desde **Análisis de IA** con Admin.
-2. Comprobá el estado y la recomendación. Si el resultado abre una revisión, abrí su caso como Moderator. Si un caso termina oculto, completá el [flujo manual de apelación](#prueba-manual) para verificar el aviso, el estado y la restauración.
-3. Si hay un trabajo fallido del contenido vigente, filtrá por **Fallido** y elegí **Reencolar análisis**. Verificá que sale de ese filtro, vuelve a la cola y conserva el total de intentos.
-4. Para reproducir cuota, timeout, vencimiento de reserva y recuperación en forma determinista, ejecutá las pruebas de `OpenAiModerationProviderTests` y `TextModerationPipelineTests`. La suite de MySQL verifica recuperar un trabajo abandonado, aplicar una sola ocultación y restaurar el comentario al aceptar la apelación.
+1. Abrí la app con cuentas Autor, Moderator y Admin en sesiones distintas. Con el proveedor habilitado y su credencial configurada, verificá en **Política de IA** que el análisis y el envío de resultados marcados a revisión estén activos y que la ocultación automática esté desactivada.
+2. Como autor, publicá el ejemplo ficticio `C13` del [corpus de calibración](moderation-calibration/corpus.es.json) como comentario en una entrada propia. Si necesitás una entrada para la prueba, publicá primero una reseña con calificación. En **Análisis de IA**, Admin debe ver un análisis completo con recomendación **Revisar**. Comprobá que la publicación sigue visible mientras espera una decisión.
+3. Como Moderator, abrí la **Cola de moderación**, filtrá por origen **IA** y abrí el caso del comentario. Confirmá que el detalle muestra el modelo, la política y la señal `harassment`. Elegí **Reclamar caso**, luego **Ocultar**, ingresá un motivo y confirmá. El caso debe pasar a **Resuelto**.
+4. Con la cuenta autora, verificá que el comentario desapareció del listado y que la campana lleva a **Moderación de mi contenido**, donde figura la decisión humana. Con Admin, buscá el mismo caso en **Auditoría de decisiones** y comprobá que la decisión es del moderador. Para probar la restauración, continuá con el [flujo de apelación](#prueba-manual).
+5. Si hay un trabajo fallido del contenido vigente, filtrá por **Fallido** y elegí **Reencolar análisis**. Verificá que sale de ese filtro, vuelve a la cola y conserva el total de intentos. Las pruebas de `OpenAiModerationProviderTests` y `TextModerationPipelineTests` reproducen cuota, timeout y recuperación de forma determinista.
+
+### Verificación del 3 de diciembre de 2026
+
+Se aplicaron las migraciones hasta `20261203091630_RecordAutomaticModerationDecisionAttribution` en un esquema MySQL descartable y se probaron tres cuentas separadas. El comentario `C13` completó el análisis en un intento con `omni-moderation-latest` y la política v1. La recomendación fue `review`, con la señal `harassment` marcada y un puntaje de 0,886. El comentario permaneció visible con la ocultación automática desactivada.
+
+En Angular, la cuenta Moderator abrió el caso desde la cola, inspeccionó sus señales, lo reclamó y confirmó **Ocultar**. El caso pasó a **Resuelto** y el comentario dejó de aparecer en el listado. La API de auditoría devolvió una decisión `hide` de origen `human`, atribuida a la cuenta moderadora. El autor recibió el aviso con enlace a su historial y pudo ver el ocultamiento en **Moderación de mi contenido**.
