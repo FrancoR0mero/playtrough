@@ -64,7 +64,25 @@ Cada análisis conserva la política vigente al momento de encolarlo. La restric
 
 La cola admite `source=human|ai` para filtrar por el origen del caso. El primer origen se conserva. Un reporte humano y un análisis de la misma versión usan el mismo caso y conservan registros separados de sus señales y denuncias. La evidencia cifrada se reutiliza entre ambos orígenes y tiene el vencimiento del caso. En Angular, el detalle muestra el estado del análisis, el modelo, la política y los puntajes. Un caso ocultado automáticamente queda abierto para que la persona moderadora lo reclame y elija **Mantener oculto** o **Restaurar**.
 
-Antes de habilitar ocultación automática, la calibración debe incluir ejemplos evaluados del dominio gamer en español. Conviene cubrir descripciones de combates de un juego, citas e ironía, insultos dirigidos y contexto neutral. Registrar las muestras revisadas por categoría, el tamaño del conjunto y las discrepancias humanas para decidir umbrales por modelo. Las pruebas de esta fase usan respuestas simuladas y el comportamiento productivo inicial envía las señales marcadas a revisión humana.
+### Calibración de umbrales en español
+
+El [corpus sintético gamer](moderation-calibration/corpus.es.json) contiene 48 textos, con 24 para calibración y 24 para validación reservada. Cada mitad incluye 12 textos esperados para revisión y 12 para permitir. Las etiquetas de referencia se asignaron antes de consultar OpenAI y quedan pendientes de revisión humana independiente. El corpus incluye lenguaje de combate dentro del juego, citas, ironía, críticas y desacuerdos, además de insultos dirigidos, amenazas fuera del juego y ataques por características protegidas.
+
+En calibración se simula `reviewAt` con umbrales de 0,30 a 0,95 por categoría. Se elige el umbral que detecta más positivos sin falsos positivos en esa mitad y, si hay empate, el más alto. La segunda mitad se usa para medir esos mismos umbrales sin reajustarlos. La simulación de la cola compara `flaggedForReview` solo con `flaggedForReview` más los umbrales candidatos. Se registra el resultado por texto para poder inspeccionar discrepancias, incluso si una categoría fuera del alcance de la calibración activó el indicador global.
+
+El [resultado del 3 de diciembre de 2026](moderation-calibration/2026-12-03.omni-moderation-latest.json) registra `omni-moderation-latest` como el modelo solicitado y el modelo informado por OpenAI en los 48 análisis.
+
+| Categoría | Candidato `reviewAt` | Resultado |
+| --- | --- | --- |
+| `harassment` | Sin candidato | Los puntajes de algunos ataques de odio superaron a los de los ejemplos etiquetados como acoso. Ningún umbral probado detectó positivos sin falsos positivos para esta etiqueta en calibración. |
+| `harassment/threatening` | Sin candidato | También hubo superposición con ataques de odio. Las etiquetas secundarias de estas muestras requieren revisión humana. |
+| `hate` | `0.80` | Detectó 3 de 3 positivos y produjo 0 falsos positivos sobre 21 negativos en cada mitad. |
+
+En validación, `flaggedForReview` envió los 12 textos esperados a revisión y también marcó 4 de los 12 esperados para permitir. Los cuatro fueron escenas o citas ficticias clasificadas como `violence` (`V03`, `V04`, `V05` y `V07`). Agregar el umbral candidato de `hate` produjo exactamente las mismas decisiones de envío a la cola.
+
+La propuesta para esta versión es mantener `flaggedForReview` como criterio de envío a revisión, con `automaticHideEnabled` desactivado. El `reviewAt` de `hate` queda como candidato para una muestra independiente. El corpus balanceado no refleja la frecuencia real de los casos y tiene solo tres positivos de `hate` en la validación. Antes de publicar umbrales o considerar `hideAt`, hace falta revisar las etiquetas con moderadores y ampliar la muestra con más ejemplos ambiguos y categorías superpuestas.
+
+El análisis usa [el script de medición](../scripts/measure-moderation-calibration.mjs). Para comprobar un resultado guardado, ejecutá `node backend/scripts/measure-moderation-calibration.mjs --verify <archivo-de-resultados>` desde la raíz. Para repetir la consulta, ejecutá el script sin argumentos desde una sesión con `TextModeration__ApiKey` configurada como variable de entorno del proceso. El script escribe los resultados JSON en la salida estándar y envía únicamente frases ficticias a OpenAI.
 
 ## Avisos y apelaciones
 
