@@ -3,8 +3,10 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using MySql.Data.MySqlClient;
 using Playtrough.Api.Data;
 using Playtrough.Api.Dtos.Reports;
 using Playtrough.Api.Dtos.Timeline;
@@ -17,6 +19,58 @@ namespace Playtrough.Tests;
 public sealed class TextModerationPipelineTests
 {
     private const string Operations = "/api/admin/moderation/analyses";
+
+    [Fact]
+    public Task ConcurrentIdenticalReviewEditsEnqueueOnlyOneAnalysisForTheWinningRevision()
+        => VerifyConcurrentIdenticalReviewEditsAsync();
+
+    [ModerationMySqlFact]
+    public Task MySqlConcurrentIdenticalReviewEditsEnqueueOnlyOneAnalysisForTheWinningRevision()
+        => VerifyConcurrentIdenticalReviewEditsAsync("edit");
+
+    private static async Task VerifyConcurrentIdenticalReviewEditsAsync(string? mysqlSchemaSuffix = null)
+    {
+        var observer = new ReviewSqlObserver();
+        var provider = new SimulatedTextModerationProvider();
+        using var context = new GamesApiTestContext(concurrent: true, configure: services =>
+        {
+            if (mysqlSchemaSuffix is not null) UseMySqlRaceSchema(services, mysqlSchemaSuffix);
+            RegisterProvider(services, provider);
+            services.AddDbContext<AppDbContext>(options => options.AddInterceptors(observer));
+        });
+        using var author = await context.AuthenticatedClientAsync();
+        using var sameAuthor = await context.LoginClientAsync();
+        await using var scope = context.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var game = await AddGame(db);
+        var url = $"/api/games/{game.Id}/reviews/me";
+        await Expect(HttpStatusCode.Created, author.PutAsJsonAsync(url, new { rating = 3m }));
+
+        var bothRead = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reads = 0;
+        observer.AfterReviewRead = async ct =>
+        {
+            if (Interlocked.Increment(ref reads) == 2) bothRead.TrySetResult();
+            await bothRead.Task.WaitAsync(ct);
+        };
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var edit = new { rating = 4m, text = "La misma edición en ambas solicitudes" };
+        await Task.WhenAll(
+            Expect(HttpStatusCode.OK, author.PutAsJsonAsync(url, edit, deadline.Token)),
+            Expect(HttpStatusCode.OK, sameAuthor.PutAsJsonAsync(url, edit, deadline.Token)));
+
+        // Both requests try to update the review. Only the winning update can enqueue its revision.
+        Assert.Equal(2, observer.Commands.Count(sql => sql.StartsWith("UPDATE \"Reviews\"", StringComparison.Ordinal)
+            || sql.StartsWith("UPDATE `Reviews`", StringComparison.Ordinal)));
+        var review = await db.Reviews.AsNoTracking().SingleAsync(deadline.Token);
+        var job = await db.ModerationAnalyses.AsNoTracking().SingleAsync(deadline.Token);
+        Assert.Equal(edit.text, review.Text);
+        Assert.Equal(ReportContentType.Review, job.ContentType);
+        Assert.Equal(review.Id, job.ContentId);
+        Assert.Equal(review.ModerationRevision, job.Revision);
+        Assert.Equal(1, job.PolicyVersionId);
+        Assert.Equal(4m, await db.Games.Select(row => row.RatingSum).SingleAsync(deadline.Token));
+    }
 
     [Fact]
     public async Task PublishesImmediatelyAndDropsAnEditedOrDeletedVersionWhileProviderRuns()
@@ -260,6 +314,22 @@ public sealed class TextModerationPipelineTests
         services.PostConfigure<TextModerationOptions>(options => { options.Enabled = true; options.ApiKey = "test-only"; });
         services.RemoveAll<ITextModerationProvider>();
         services.AddSingleton<ITextModerationProvider>(provider);
+    }
+
+    internal static void UseMySqlRaceSchema(IServiceCollection services, string suffix)
+    {
+        var connection = new MySqlConnectionStringBuilder(
+            Environment.GetEnvironmentVariable(ModerationResolutionTests.MySqlTestConnection));
+        if (connection.Server is not ("127.0.0.1" or "localhost") ||
+            !connection.Database.StartsWith("playtrought_moderation_test_", StringComparison.Ordinal))
+            throw new InvalidOperationException("Use a dedicated local MySQL schema named playtrought_moderation_test_*.");
+        connection.Database += $"_{suffix}";
+        using var schema = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseMySQL(connection.ConnectionString).Options);
+        schema.Database.EnsureCreated();
+        services.RemoveAll<AppDbContext>();
+        services.RemoveAll<DbContextOptions<AppDbContext>>();
+        services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
+        services.AddDbContext<AppDbContext>(options => options.UseMySQL(connection.ConnectionString));
     }
 
     private static async Task<Game> AddGame(AppDbContext db)

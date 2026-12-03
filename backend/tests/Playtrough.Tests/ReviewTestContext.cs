@@ -124,7 +124,8 @@ internal sealed class ReviewSqlObserver : DbCommandInterceptor
     public override async ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command, CommandExecutedEventData eventData,
         DbDataReader result, CancellationToken cancellationToken = default)
     {
-        if (command.CommandText.StartsWith("SELECT") && command.CommandText.Contains("FROM \"Reviews\"") && !command.CommandText.Contains("JOIN") &&
+        if (command.CommandText.StartsWith("SELECT") && !command.CommandText.Contains("JOIN") &&
+            (command.CommandText.Contains("FROM \"Reviews\"") || command.CommandText.Contains("FROM `Reviews`")) &&
             AfterReviewRead is { } callback)
             await callback(cancellationToken);
         return result;

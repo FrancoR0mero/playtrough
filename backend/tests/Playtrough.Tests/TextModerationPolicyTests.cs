@@ -1,6 +1,8 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Playtrough.Api.Data;
 using Playtrough.Api.Dtos.Reports;
@@ -62,6 +64,62 @@ public sealed class TextModerationPolicyTests
         Assert.NotNull(await db.ModerationCases.Select(row => row.AnalysisEvidence).SingleAsync());
         Assert.Empty(await db.ModerationDecisions.ToArrayAsync());
         Assert.False(await db.Reviews.Select(review => review.HiddenByModeration).SingleAsync());
+    }
+
+    [Fact]
+    public Task ReportThatReadBeforeAiOpenedTheCaseRetriesAgainstTheSameCase()
+        => VerifyConcurrentReportAsync();
+
+    [ModerationMySqlFact]
+    public Task MySqlReportThatReadBeforeAiOpenedTheCaseRetriesAgainstTheSameCase()
+        => VerifyConcurrentReportAsync("report");
+
+    private static async Task VerifyConcurrentReportAsync(string? mysqlSchemaSuffix = null)
+    {
+        var gate = new ReportTransactionGate();
+        using var context = new GamesApiTestContext(concurrent: true, configure: services =>
+        {
+            if (mysqlSchemaSuffix is not null) TextModerationPipelineTests.UseMySqlRaceSchema(services, mysqlSchemaSuffix);
+            TextModerationPipelineTests.RegisterProvider(services, new SimulatedTextModerationProvider());
+            services.AddDbContext<AppDbContext>(options => options.AddInterceptors(gate));
+        });
+        using var author = await context.AuthenticatedClientAsync();
+        using var reporter = await context.AuthenticatedClientAsync();
+        await using var scope = context.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var game = await Game(db);
+        const string text = "Reseña con reporte y análisis concurrentes";
+        await Expect(HttpStatusCode.Created, author.PutAsJsonAsync($"/api/games/{game.Id}/reviews/me",
+            new { rating = 4m, text }));
+        var job = await db.ModerationAnalyses.AsNoTracking().SingleAsync();
+        var body = new { contentType = "review", targetId = job.ContentId.ToString(), reason = "harassment" };
+
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        gate.Arm();
+        var report = Expect(HttpStatusCode.Accepted, reporter.PostAsJsonAsync("/api/reports", body, deadline.Token));
+        try
+        {
+            // The report has looked up the case and is about to insert its own.
+            await gate.Entered.Task.WaitAsync(deadline.Token);
+            Assert.Empty(await db.ModerationCases.ToListAsync(deadline.Token));
+            await scope.ServiceProvider.GetRequiredService<TextModerationProcessor>().ProcessBatchAsync(deadline.Token);
+            Assert.Equal(ModerationCaseSource.Ai, await db.ModerationCases.Select(row => row.Source).SingleAsync(deadline.Token));
+        }
+        finally { gate.Release.TrySetResult(); }
+        await report;
+        await Expect(HttpStatusCode.Accepted, reporter.PostAsJsonAsync("/api/reports", body, deadline.Token));
+
+        var @case = await db.ModerationCases.AsNoTracking().SingleAsync(deadline.Token);
+        var human = await db.ContentReports.AsNoTracking().SingleAsync(deadline.Token);
+        var analysis = await db.ModerationAnalyses.AsNoTracking().SingleAsync(deadline.Token);
+        Assert.Equal(@case.Id, human.CaseId);
+        Assert.Equal(@case.Id, analysis.CaseId);
+        Assert.Equal(job.ContentVersion, @case.ContentVersion);
+        Assert.Equal(ModerationAnalysisStatus.Completed, analysis.Status);
+        Assert.Equal(ModerationRecommendation.Review, analysis.Recommendation);
+        Assert.NotNull(@case.AnalysisEvidence);
+        Assert.Null(human.Evidence);
+        Assert.Empty(await db.ModerationDecisions.ToListAsync(deadline.Token));
     }
 
     [Fact]
@@ -231,5 +289,25 @@ public sealed class TextModerationPolicyTests
     {
         using var response = await request;
         Assert.Equal(status, response.StatusCode);
+    }
+
+    private sealed class ReportTransactionGate : DbTransactionInterceptor
+    {
+        private int armed;
+        internal TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        internal void Arm() => Volatile.Write(ref armed, 1);
+
+        public override async ValueTask<InterceptionResult<DbTransaction>> TransactionStartingAsync(DbConnection connection,
+            TransactionStartingEventData eventData, InterceptionResult<DbTransaction> result, CancellationToken cancellationToken = default)
+        {
+            if (Interlocked.Exchange(ref armed, 0) == 1)
+            {
+                Entered.TrySetResult();
+                await Release.Task.WaitAsync(cancellationToken);
+            }
+            return result;
+        }
     }
 }
