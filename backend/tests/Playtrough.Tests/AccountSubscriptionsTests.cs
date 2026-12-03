@@ -47,7 +47,7 @@ public sealed class AccountSubscriptionsTests
         Assert.Null(empty.Plan);
         Assert.Null(empty.AccessEndsAt);
         Assert.Null(empty.NextRenewalAt);
-        Assert.Equal(new PlanBenefitDto("recommendationsPerDay", 3, false), Assert.Single(empty.Benefits));
+        Assert.Equal(new PlanBenefitDto(PlanBenefit.RecommendationsPerDay, 5, false), Assert.Single(empty.Benefits));
     }
 
     [Theory]
@@ -85,8 +85,9 @@ public sealed class AccountSubscriptionsTests
         Assert.Equal(expectedPlan, response.EffectivePlan);
         Assert.Equal(endDays is { } end ? now.AddDays(end) : (DateTime?)null, response.AccessEndsAt);
         Assert.Equal(renews ? now.AddDays(3) : (DateTime?)null, response.NextRenewalAt);
-        var benefit = Assert.Single(response.Benefits, item => item.Key == PlanBenefit.RecommendationsPerDay);
-        Assert.Equal(expectedPlan == "premium" ? 15 : 3, benefit.Value);
+        var benefitKey = expectedPlan == "premium" ? PlanBenefit.RecommendationsUnlimited : PlanBenefit.RecommendationsPerDay;
+        var benefit = Assert.Single(response.Benefits, item => item.Key == benefitKey);
+        Assert.Equal(expectedPlan == "premium" ? 1 : 5, benefit.Value);
         Assert.False(benefit.IsAvailable);
         Assert.Equal(expectedPlan == "premium",
             response.Benefits.Any(item => item.Key == PlanBenefit.ActivityComparison && item.IsAvailable));
@@ -115,26 +116,26 @@ public sealed class AccountSubscriptionsTests
         db.UserSubscriptions.Add(subscription);
         await db.SaveChangesAsync();
 
-        await Expect("premium", 17);
+        await Expect("premium", PlanBenefit.RecommendationsUnlimited, 1);
         subscription.PaidThrough = null;
         subscription.CurrentPeriodStart = null;
         await db.SaveChangesAsync();
-        await Expect("free", 3);
+        await Expect("free", PlanBenefit.RecommendationsPerDay, 5);
 
         subscription.Status = UserSubscriptionStatus.PastDue;
         subscription.PaidThrough = now;
         subscription.CurrentPeriodStart = now.AddDays(-2);
         subscription.GraceUntil = now.AddMinutes(1);
         await db.SaveChangesAsync();
-        await Expect("premium", 17);
+        await Expect("premium", PlanBenefit.RecommendationsUnlimited, 1);
         clock.UtcNow = clock.UtcNow.AddMinutes(1);
-        await Expect("free", 3);
+        await Expect("free", PlanBenefit.RecommendationsPerDay, 5);
 
-        async Task Expect(string plan, int limit)
+        async Task Expect(string plan, string benefit, int value)
         {
             var account = (await owner.GetFromJsonAsync<AccountSubscriptionDto>(Route))!;
             Assert.Equal(plan, account.EffectivePlan);
-            Assert.Equal(new PlanBenefitDto("recommendationsPerDay", limit, false), Assert.Single(account.Benefits));
+            Assert.Equal(new PlanBenefitDto(benefit, value, false), Assert.Single(account.Benefits));
             Assert.Equal(2, account.Plan!.Version);
         }
     }

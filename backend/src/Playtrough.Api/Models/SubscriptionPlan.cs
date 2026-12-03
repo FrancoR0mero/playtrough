@@ -18,6 +18,7 @@ public sealed class SubscriptionPlan
 public sealed class PlanBenefit
 {
     internal const string RecommendationsPerDay = "recommendationsPerDay";
+    internal const string RecommendationsUnlimited = "recommendationsUnlimited";
     internal const string ActivityComparison = "activityComparison";
 
     public int PlanId { get; init; }

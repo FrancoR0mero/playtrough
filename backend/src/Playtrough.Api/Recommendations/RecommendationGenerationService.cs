@@ -9,12 +9,13 @@ using Playtrough.Api.Models;
 
 namespace Playtrough.Api.Recommendations;
 
-public sealed record RecommendedGame(int GameId, string Name, string? CoverUrl, string GameDetailsUrl, string Reason);
+public sealed record RecommendedGame(int GameId, string Name, string? CoverUrl, string GameDetailsUrl, string Reason,
+    bool? IsHelpful = null);
 
 public sealed record RecommendationGenerationView(long Id, DateTime CreatedAt, DateTime ExpiresAt, bool LimitedContext,
     bool IsStale, IReadOnlyList<RecommendedGame> Items);
 
-internal enum RecommendationGenerationFailure { NoCandidates, NoSuggestions, ContextChanged }
+internal enum RecommendationGenerationFailure { NoCandidates, NoNewCandidates, NoSuggestions, ContextChanged }
 
 internal sealed class RecommendationGenerationException(RecommendationGenerationFailure failure)
     : Exception($"Recommendation generation failure: {failure}.")
@@ -26,6 +27,7 @@ internal sealed class RecommendationGenerationService(AppDbContext db, Recommend
     IRecommendationProvider provider, IOptions<RecommendationOptions> options, TimeProvider clock)
 {
     private const string ProviderName = GeminiRecommendationProvider.ProviderName;
+    private const int RotationWindow = 3;
     private static readonly Regex Link = new(@"//|\bwww\.|\]\s*\(|\b(?:javascript|data|mailto):",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
     private readonly string promptVersion = Convert.ToHexString(SHA256.HashData(
@@ -38,14 +40,18 @@ internal sealed class RecommendationGenerationService(AppDbContext db, Recommend
         var existing = await ByOperationAsync(userId, operationId, ct);
         if (existing is not null) return existing;
 
-        var initial = await contexts.BuildAsync(userId, ct);
+        var recent = await FindRecentAsync(userId, ct);
+        var initial = await contexts.BuildAsync(userId, ct, ExcludedGames(recent));
         if (initial.CandidateIds.Count == 0) throw new RecommendationGenerationException(RecommendationGenerationFailure.NoCandidates);
-        var result = await provider.GenerateAsync(initial.Payload, ct);
-        Validate(result, initial.CandidateIds);
+        var (payload, candidates) = initial.GenerationInput!;
+        if (candidates.Count == 0) throw new RecommendationGenerationException(RecommendationGenerationFailure.NoNewCandidates);
+        var result = await provider.GenerateAsync(payload, ct);
+        Validate(result, candidates);
         if (result.Items.Count == 0) throw new RecommendationGenerationException(RecommendationGenerationFailure.NoSuggestions);
 
-        try { return await PersistAsync(userId, operationId, initial, result, consumeReservation, ct); }
-        catch (DbUpdateException) when (!ct.IsCancellationRequested)
+        try { return await PersistAsync(userId, operationId, initial, result, consumeReservation, recent, ct); }
+        catch (Exception error) when (!ct.IsCancellationRequested && error is
+            (DbUpdateException or RecommendationGenerationException { Failure: RecommendationGenerationFailure.ContextChanged }))
         {
             // Another request may have committed the same operation while Gemini was responding.
             var winner = await FindOperationAsync(userId, operationId, ct);
@@ -62,25 +68,23 @@ internal sealed class RecommendationGenerationService(AppDbContext db, Recommend
 
     internal async Task<RecommendationGenerationView?> LatestAsync(int userId, CancellationToken ct = default)
     {
-        var generation = await Owned(userId).OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id)
-            .FirstOrDefaultAsync(ct);
+        var generation = await FindLatestAsync(userId, ct);
         return generation is null ? null : await DescribeAsync(generation, await contexts.BuildAsync(userId, ct), ct);
     }
 
     internal async Task<RecommendationGenerationView?> CompatibleAsync(int userId, CancellationToken ct)
     {
-        var owned = Owned(userId);
-        var now = clock.GetUtcNow().UtcDateTime;
-        var model = options.Value.Model;
-        var live = owned.Where(item => item.ExpiresAt > now && item.Provider == ProviderName
-            && item.Model == model && item.PromptVersion == promptVersion);
-        if (!await live.AnyAsync(ct)) return null;
-        var context = await contexts.BuildAsync(userId, ct);
-        var matched = await live.Where(item => item.ContextVersion == context.Version && item.ContextHash == context.Hash)
-            .OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id).FirstOrDefaultAsync(ct);
-        if (matched is null) return null;
-        var view = await DescribeAsync(matched, context, ct);
-        return view.IsStale ? null : view;
+        var latest = await LatestAsync(userId, ct);
+        return latest is { IsStale: false } ? latest : null;
+    }
+
+    internal async Task<bool> SetFeedbackAsync(int userId, long generationId, int gameId, bool? isHelpful, CancellationToken ct)
+    {
+        var item = db.Set<RecommendationItem>().Where(item => item.GenerationId == generationId && item.GameId == gameId
+            && db.RecommendationGenerations.Any(generation => generation.Id == item.GenerationId && generation.UserId == userId));
+        var matched = await item.ExecuteUpdateAsync(set => set.SetProperty(item => item.IsHelpful, isHelpful), ct);
+        // A provider may report only changed rows when a request repeats the saved value.
+        return matched > 0 || await item.AnyAsync(ct);
     }
 
     private IQueryable<RecommendationGeneration> Owned(int userId)
@@ -89,14 +93,30 @@ internal sealed class RecommendationGenerationService(AppDbContext db, Recommend
     private Task<RecommendationGeneration?> FindOperationAsync(int userId, Guid operationId, CancellationToken ct)
         => Owned(userId).SingleOrDefaultAsync(item => item.OperationId == operationId, ct);
 
+    private Task<RecommendationGeneration?> FindLatestAsync(int userId, CancellationToken ct)
+        => NewestFirst(userId).FirstOrDefaultAsync(ct);
+
+    private Task<RecommendationGeneration[]> FindRecentAsync(int userId, CancellationToken ct)
+        => NewestFirst(userId).Take(RotationWindow).ToArrayAsync(ct);
+
+    private IOrderedQueryable<RecommendationGeneration> NewestFirst(int userId)
+        => Owned(userId).OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id);
+
+    private static HashSet<int> ExcludedGames(IEnumerable<RecommendationGeneration> generations)
+        => generations.SelectMany(generation => generation.Items).Select(item => item.GameId).ToHashSet();
+
     private async Task<RecommendationGenerationView> PersistAsync(int userId, Guid operationId, RecommendationContext initial,
-        RecommendationResult result, Func<CancellationToken, Task>? consumeReservation, CancellationToken ct)
+        RecommendationResult result, Func<CancellationToken, Task>? consumeReservation, RecommendationGeneration[] recent,
+        CancellationToken ct)
     {
         // Gemini never runs inside this transaction. Protect the final catalogue and player snapshot through the insert.
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         if (consumeReservation is not null) await consumeReservation(ct);
-        var current = await contexts.BuildAsync(userId, ct);
-        if (initial.Version != current.Version || initial.Hash != current.Hash)
+        var currentRecent = await FindRecentAsync(userId, ct);
+        var current = await contexts.BuildAsync(userId, ct, ExcludedGames(currentRecent));
+        if (initial.Version != current.Version || initial.Hash != current.Hash
+            || !recent.Select(item => item.Id).SequenceEqual(currentRecent.Select(item => item.Id))
+            || initial.GenerationInput!.Payload.GetRawText() != current.GenerationInput!.Payload.GetRawText())
             throw new RecommendationGenerationException(RecommendationGenerationFailure.ContextChanged);
 
         var now = clock.GetUtcNow().UtcDateTime;
@@ -129,14 +149,14 @@ internal sealed class RecommendationGenerationService(AppDbContext db, Recommend
     private async Task<RecommendationGenerationView> DescribeAsync(RecommendationGeneration generation,
         RecommendationContext context, CancellationToken ct)
     {
-        var ids = generation.Items.Select(item => item.GameId).Intersect(context.CandidateIds).ToArray();
+        var ids = generation.Items.Select(item => item.GameId).Where(context.AvailableGameIds.Contains).ToArray();
         var games = ids.Length == 0 ? [] : await db.Games.AsNoTracking().Where(game => ids.Contains(game.Id))
             .Select(game => new { game.Id, game.Name, game.CoverImageUrl }).ToArrayAsync(ct);
         var items = (from item in generation.Items
                      join game in games on item.GameId equals game.Id
                      orderby item.Position
                      select new RecommendedGame(game.Id, game.Name, CoverUrl(game.CoverImageUrl),
-                         FormattableString.Invariant($"/api/games/local/{game.Id}"), item.Reason)).ToArray();
+                         FormattableString.Invariant($"/api/games/local/{game.Id}"), item.Reason, item.IsHelpful)).ToArray();
         var isStale = generation.ExpiresAt <= clock.GetUtcNow().UtcDateTime || generation.ContextHash != context.Hash
             || generation.ContextVersion != context.Version || generation.Provider != ProviderName
             || generation.Model != options.Value.Model || generation.PromptVersion != promptVersion || items.Length != generation.Items.Count;
@@ -149,7 +169,7 @@ internal sealed class RecommendationGenerationService(AppDbContext db, Recommend
 
     private void Validate(RecommendationResult result, IReadOnlyList<int> candidates)
     {
-        if (result.Model != options.Value.Model || result.Items.Count > 3)
+        if (result.Model != options.Value.Model || result.Items.Count > GeminiRecommendationProvider.MaxItems)
             throw new RecommendationProviderException(RecommendationFailure.InvalidResponse);
         var seen = new HashSet<int>();
         foreach (var item in result.Items)

@@ -7,7 +7,7 @@ using Playtrough.Api.Services.Implementations;
 
 namespace Playtrough.Api.Recommendations;
 
-public sealed record RecommendationQuotaView(string Plan, int Limit, int Used, int Remaining, DateTime ResetsAt,
+public sealed record RecommendationQuotaView(string Plan, int? Limit, int Used, int? Remaining, DateTime ResetsAt,
     bool Available, bool InProgress, bool CanGenerate);
 
 internal enum RecommendationQuotaFailure { Disabled, AlreadyRunning, LimitReached, AttemptsReached, ReservationExpired }
@@ -21,17 +21,21 @@ internal sealed class RecommendationQuotaException(RecommendationQuotaFailure fa
 internal sealed class RecommendationQuota(AppDbContext db, EntitlementService entitlements,
     IOptions<RecommendationOptions> options, TimeProvider clock)
 {
+    private static readonly TimeZoneInfo QuotaTimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Argentina/Buenos_Aires");
+
     internal async Task<RecommendationQuotaView> ReadAsync(int userId, CancellationToken ct)
     {
         var access = await entitlements.ResolveAsync(userId, ct);
         var row = await Owned(userId).AsNoTracking().SingleOrDefaultAsync(ct);
         var now = clock.GetUtcNow().UtcDateTime;
+        var window = WindowDate(now);
         var limit = Limit(access);
-        var (used, failed, running) = Usage(row, now);
-        var reservedToday = running && row!.WindowStart == now.Date;
-        var remaining = Math.Max(0, limit - used - (reservedToday ? 1 : 0));
-        return new(access.PlanCode, limit, used, remaining, now.Date.AddDays(1), limit > 0, running,
-            remaining > 0 && !running && failed < options.Value.MaxFailedAttemptsPerDay);
+        var (used, failed, running) = Usage(row, now, window);
+        var reservedToday = running && IsCurrentWindow(row!, now, window);
+        int? remaining = limit is int capped ? Math.Max(0, capped - used - (reservedToday ? 1 : 0)) : null;
+        var resetsAt = TimeZoneInfo.ConvertTimeToUtc(window.AddDays(1), QuotaTimeZone);
+        return new(access.PlanCode, limit, used, remaining, resetsAt, limit != 0, running,
+            (remaining is null or > 0) && !running && failed < options.Value.MaxFailedAttemptsPerDay);
     }
 
     internal async Task<Guid> ReserveAsync(int userId, CancellationToken ct)
@@ -45,17 +49,18 @@ internal sealed class RecommendationQuota(AppDbContext db, EntitlementService en
         var row = await owned.AsNoTracking().SingleAsync(ct);
         var access = await entitlements.ResolveAsync(userId, ct);
         var now = clock.GetUtcNow().UtcDateTime;
+        var window = WindowDate(now);
         var limit = Limit(access);
-        var (used, failed, running) = Usage(row, now);
+        var (used, failed, running) = Usage(row, now, window);
         if (limit == 0) throw new RecommendationQuotaException(RecommendationQuotaFailure.Disabled);
         if (running) throw new RecommendationQuotaException(RecommendationQuotaFailure.AlreadyRunning);
-        if (used >= limit) throw new RecommendationQuotaException(RecommendationQuotaFailure.LimitReached);
+        if (limit is int capped && used >= capped) throw new RecommendationQuotaException(RecommendationQuotaFailure.LimitReached);
         if (failed >= options.Value.MaxFailedAttemptsPerDay)
             throw new RecommendationQuotaException(RecommendationQuotaFailure.AttemptsReached);
 
         var lease = Guid.NewGuid();
         var expiry = now.AddSeconds(options.Value.TimeoutSeconds + 90);
-        await owned.ExecuteUpdateAsync(set => set.SetProperty(row => row.WindowStart, now.Date)
+        await owned.ExecuteUpdateAsync(set => set.SetProperty(row => row.WindowStart, window)
             .SetProperty(row => row.Used, used).SetProperty(row => row.FailedAttempts, failed)
             .SetProperty(row => row.LeaseId, lease).SetProperty(row => row.LeaseExpiresAt, expiry), ct);
         await transaction.CommitAsync(ct);
@@ -73,7 +78,7 @@ internal sealed class RecommendationQuota(AppDbContext db, EntitlementService en
             throw new RecommendationQuotaException(RecommendationQuotaFailure.ReservationExpired);
         var limit = Limit(access);
         if (limit == 0) throw new RecommendationQuotaException(RecommendationQuotaFailure.Disabled);
-        if (row.Used >= limit) throw new RecommendationQuotaException(RecommendationQuotaFailure.LimitReached);
+        if (limit is int capped && row.Used >= capped) throw new RecommendationQuotaException(RecommendationQuotaFailure.LimitReached);
         await owned.ExecuteUpdateAsync(set => set.SetProperty(row => row.Used, row => row.Used + 1)
             .SetProperty(row => row.LeaseId, (Guid?)null).SetProperty(row => row.LeaseExpiresAt, (DateTime?)null), ct);
     }
@@ -87,7 +92,7 @@ internal sealed class RecommendationQuota(AppDbContext db, EntitlementService en
     {
         var owned = Owned(userId);
         if (await owned.AnyAsync(ct)) return;
-        var row = new RecommendationUsage { UserId = userId, WindowStart = clock.GetUtcNow().UtcDateTime.Date };
+        var row = new RecommendationUsage { UserId = userId, WindowStart = WindowDate(clock.GetUtcNow().UtcDateTime) };
         db.RecommendationUsage.Add(row);
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateException) when (!ct.IsCancellationRequested)
@@ -102,13 +107,22 @@ internal sealed class RecommendationQuota(AppDbContext db, EntitlementService en
     private static Task LockAsync(IQueryable<RecommendationUsage> owned, CancellationToken ct)
         => owned.ExecuteUpdateAsync(set => set.SetProperty(row => row.Used, row => row.Used), ct);
 
-    private static int Limit(EntitlementService.Access access)
-        => access.Benefits.SingleOrDefault(benefit => benefit.IsAvailable && benefit.Key == PlanBenefit.RecommendationsPerDay)?.Value ?? 0;
+    private static int? Limit(EntitlementService.Access access)
+        => access.Benefits.Any(benefit => benefit.IsAvailable && benefit.Key == PlanBenefit.RecommendationsUnlimited)
+            ? null
+            : access.Benefits.SingleOrDefault(benefit => benefit.IsAvailable && benefit.Key == PlanBenefit.RecommendationsPerDay)?.Value ?? 0;
 
-    private static (int Used, int Failed, bool Running) Usage(RecommendationUsage? row, DateTime now)
+    private static DateTime WindowDate(DateTime now)
+        => DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeFromUtc(now, QuotaTimeZone).Date, DateTimeKind.Unspecified);
+
+    // A row from an older deployment may already have rolled over at midnight UTC.
+    private static bool IsCurrentWindow(RecommendationUsage row, DateTime now, DateTime window)
+        => row.WindowStart == window || row.WindowStart == now.Date;
+
+    private static (int Used, int Failed, bool Running) Usage(RecommendationUsage? row, DateTime now, DateTime window)
     {
         var running = row?.LeaseId is not null && row.LeaseExpiresAt > now;
-        return row?.WindowStart == now.Date
+        return row is not null && IsCurrentWindow(row, now, window)
             ? (row.Used, row.FailedAttempts + (!running && row.LeaseId is not null ? 1 : 0), running)
             : (0, 0, running);
     }

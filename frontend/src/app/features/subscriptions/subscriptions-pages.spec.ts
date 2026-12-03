@@ -16,7 +16,7 @@ describe('Pantallas de suscripción', () => {
     price: 8500,
     currency: 'ARS',
     interval: 'month',
-    benefits: [{ key: 'recommendationsPerDay', value: 15, isAvailable: false }],
+    benefits: [{ key: 'recommendationsUnlimited', value: 1, isAvailable: false }],
   };
   const free: SubscriptionPlan = {
     code: 'free',
@@ -297,12 +297,12 @@ describe('Pantallas de suscripción', () => {
       plan: premium,
       nextRenewalAt: null,
       accessEndsAt: date,
-      benefits: [{ key: 'recommendationsPerDay', value: 15, isAvailable: true }],
+      benefits: [{ key: 'recommendationsUnlimited', value: 1, isAvailable: true }],
     };
     http.expectOne(url).flush(account);
     await fixture.whenStable();
     render(fixture);
-    expect(view.textContent).toContain('15 recomendaciones diarias');
+    expect(view.textContent).toContain('Generaciones de recomendaciones sin límite diario');
 
     window.dispatchEvent(new Event('focus'));
     render(fixture);
@@ -310,12 +310,12 @@ describe('Pantallas de suscripción', () => {
       ...account,
       status: 'expired',
       effectivePlan: 'free',
-      benefits: [{ key: 'recommendationsPerDay', value: 3, isAvailable: false }],
+      benefits: [{ key: 'recommendationsPerDay', value: 5, isAvailable: true }],
     });
     await fixture.whenStable();
     render(fixture);
     expect(view.textContent).toContain('Free');
-    expect(view.textContent).not.toContain('recomendaciones diarias');
+    expect(view.textContent).toContain('5 generaciones de recomendaciones por día');
   });
 
   it.each([

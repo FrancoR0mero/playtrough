@@ -13,12 +13,12 @@ describe('Panel de recomendaciones', () => {
   const used: RecommendationQuota = {
     plan: 'free',
     available: true,
-    limit: 3,
+    limit: 5,
     used: 1,
-    remaining: 2,
+    remaining: 4,
     inProgress: false,
     canGenerate: true,
-    resetsAt: '2026-11-28T00:00:00Z',
+    resetsAt: '2026-11-28T03:00:00Z',
   };
   const generation: RecommendationGeneration = {
     id: 8,
@@ -27,7 +27,13 @@ describe('Panel de recomendaciones', () => {
     isStale: false,
     limitedContext: false,
     items: [
-      { gameId: 42, name: 'Bosque encantado', coverUrl: null, reason: 'Exploración cooperativa.' },
+      {
+        gameId: 42,
+        name: 'Bosque encantado',
+        coverUrl: null,
+        reason: 'Exploración cooperativa.',
+        isHelpful: null,
+      },
     ],
   };
   let fixture: ComponentFixture<RecommendationButton>;
@@ -97,7 +103,8 @@ describe('Panel de recomendaciones', () => {
     expect(panel.textContent).toContain('Bosque encantado');
     expect(panel.textContent).toContain('Exploración cooperativa.');
     expect(panel.textContent).toContain('sugerencias generales');
-    expect(panel.textContent).toContain('2 de 3');
+    expect(panel.textContent).toContain('4 de 5');
+    expect(panel.textContent).toContain('Se renueva el');
     http.expectNone(`${url}/generations`);
     expect(router.url).toBe(path);
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
@@ -110,7 +117,7 @@ describe('Panel de recomendaciones', () => {
 
   it('submits once, retries with the same UUID and renders cached or fresh responses', async () => {
     const panel = await open();
-    getState(null, { ...used, used: 0, remaining: 3 });
+    getState(null, { ...used, used: 0, remaining: 5 });
     const button = actions(panel, 'Generar recomendaciones');
     button.click();
     button.click();
@@ -134,15 +141,58 @@ describe('Panel de recomendaciones', () => {
     expect(refresh.request.body.refresh).toBe(true);
     expect(refresh.request.body.operationId).not.toBe(first.request.body.operationId);
     refresh.flush({ source: 'generated', generation: { ...generation, id: 9 } });
-    http.expectOne(`${url}/quota`).flush({ ...used, used: 2, remaining: 1 });
+    http.expectOne(`${url}/quota`).flush({ ...used, used: 2, remaining: 3 });
     render();
     expect(panel.textContent).toContain('Nuevas recomendaciones disponibles.');
-    expect(panel.textContent).toContain('1 de 3');
+    expect(panel.textContent).toContain('3 de 5');
+  });
+
+  it('shows unlimited Premium generations and keeps regeneration enabled after fifteen uses', async () => {
+    const panel = await open();
+    getState(generation, { ...used, plan: 'premium', used: 16, limit: null, remaining: null });
+    expect(panel.textContent).toContain('Generaciones sin límite diario');
+    expect(panel.textContent).not.toContain('Se renueva el');
+    expect(actions(panel, 'Regenerar recomendaciones').disabled).toBe(false);
+  });
+
+  it('restores saved feedback, supports clearing it and preserves it if the next save fails', async () => {
+    const panel = await open();
+    getState({ ...generation, items: [{ ...generation.items[0], isHelpful: true }] });
+    const helpful = actions(panel, 'Me sirvió');
+    const unhelpful = actions(panel, 'No me sirvió');
+    const feedbackUrl = `${url}/generations/8/items/42/feedback`;
+    expect(helpful.getAttribute('aria-pressed')).toBe('true');
+    helpful.click();
+    helpful.click();
+    const clear = http.expectOne({ method: 'PUT', url: feedbackUrl });
+    expect(clear.request.body).toEqual({ isHelpful: null });
+    clear.flush(null, { status: 204, statusText: 'No Content' });
+    render();
+    expect(helpful.getAttribute('aria-pressed')).toBe('false');
+
+    unhelpful.click();
+    const vote = http.expectOne({ method: 'PUT', url: feedbackUrl });
+    expect(vote.request.body).toEqual({ isHelpful: false });
+    vote.flush(null, { status: 204, statusText: 'No Content' });
+    render();
+    expect(unhelpful.getAttribute('aria-pressed')).toBe('true');
+
+    helpful.click();
+    http.expectOne({ method: 'PUT', url: feedbackUrl }).flush(null, {
+      status: 503,
+      statusText: 'Unavailable',
+    });
+    render();
+    expect(unhelpful.getAttribute('aria-pressed')).toBe('true');
+    expect(panel.querySelector('[role="alert"]')?.textContent).toContain(
+      'No pudimos guardar tu valoración',
+    );
+    http.expectNone(`${url}/quota`);
   });
 
   it('shows stale and exhausted states and recovers quota by reading it again', async () => {
     const panel = await open();
-    const empty = { ...used, used: 3, remaining: 0, canGenerate: false };
+    const empty = { ...used, used: 5, remaining: 0, canGenerate: false };
     getState({ ...generation, isStale: true, items: [] }, empty);
     expect(panel.textContent).toContain('selección está desactualizada');
     expect(panel.textContent).toContain('Se renueva el');

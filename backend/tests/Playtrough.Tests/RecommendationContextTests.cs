@@ -68,6 +68,55 @@ public sealed class RecommendationContextTests
     }
 
     [Fact]
+    public async Task FeedbackBoostsRelatedGenresAndOnlyDemotesTheExactDislikedGame()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var owner = await AddUserAsync(db, "owner");
+        var other = await AddUserAsync(db, "other");
+        var helpful = Game(1, "Rol que sirvió", 0, "RPG");
+        var related = Game(2, "Rol nuevo", 1, "rpg");
+        var disliked = Game(3, "Aventura que no sirvió", 1000, "Aventura");
+        var sameGenre = Game(4, "Otra aventura", 100, "Aventura");
+        var popular = Game(5, "Deportes populares", 500, "Deportes");
+        var alternatives = Enumerable.Range(6, 3).Select(id => Game(id, $"Juego de estrategia {id}", 10, "Estrategia")).ToArray();
+        db.Games.AddRange([helpful, related, disliked, sameGenre, popular, .. alternatives]);
+        await db.SaveChangesAsync();
+        db.RecommendationGenerations.AddRange(
+            Feedback(owner, helpful, true, Now.AddDays(-2)),
+            Feedback(owner, helpful, true, Now.AddDays(-1)),
+            Feedback(owner, disliked, true, Now.AddDays(-1)),
+            Feedback(owner, disliked, false, Now),
+            Feedback(other, popular, true, Now));
+        await db.SaveChangesAsync();
+
+        var builder = CreateBuilder(db);
+        var context = await builder.BuildAsync(owner.Id, excludedFromGeneration: new HashSet<int>());
+        Assert.False(context.LimitedContext);
+        Assert.Equal("rpg", Assert.Single(context.Payload.GetProperty("preferredGenres").EnumerateArray()).GetString());
+
+        var (payload, candidates) = context.GenerationInput!;
+        Assert.Equal(related.Id, candidates[0]);
+        Assert.Contains(sameGenre.Id, candidates);
+        Assert.Contains(popular.Id, candidates);
+        Assert.DoesNotContain(disliked.Id, candidates);
+        var affinities = payload.GetProperty("candidates").EnumerateArray().ToDictionary(
+            item => item.GetProperty("gameId").GetInt32(), item => item.GetProperty("helpfulGenreMatches").GetInt32());
+        Assert.Equal(1, affinities[related.Id]);
+        Assert.Equal(0, affinities[popular.Id]);
+
+        var regenerated = await builder.BuildAsync(owner.Id,
+            excludedFromGeneration: new HashSet<int> { helpful.Id, related.Id, popular.Id });
+        var fallback = regenerated.GenerationInput!.CandidateIds;
+        Assert.Equal(context.Hash, regenerated.Hash);
+        Assert.Equal(5, fallback.Count);
+        Assert.Equal(disliked.Id, fallback[^1]);
+        Assert.DoesNotContain(related.Id, fallback);
+    }
+
+    [Fact]
     public async Task LargeLibrariesAreBoundedAndContextFitsTheProviderByteBudget()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
@@ -121,7 +170,7 @@ public sealed class RecommendationContextTests
         var builder = CreateBuilder(db);
         var context = await builder.BuildAsync(owner.Id);
         Assert.False(context.LimitedContext);
-        Assert.Equal(1, context.Version);
+        Assert.Equal(2, context.Version);
         Assert.Equal(new[] { backlog.Id, related.Id, outside.Id }, context.CandidateIds);
         Assert.Equal(new[] { "rpg", "aventura" },
             context.Payload.GetProperty("preferredGenres").EnumerateArray().Select(value => value.GetString()));
@@ -153,6 +202,15 @@ public sealed class RecommendationContextTests
     private static RecommendationContextBuilder CreateBuilder(AppDbContext db, int maxBytes = 16384)
         => new(db, Options.Create(new RecommendationOptions { MaxContextBytes = maxBytes }),
             new CatalogPersistenceClock { UtcNow = Now });
+
+    private static RecommendationGeneration Feedback(ApplicationUser user, Game game, bool helpful, DateTimeOffset createdAt)
+        => new()
+        {
+            UserId = user.Id, OperationId = Guid.NewGuid(), ContextVersion = 1, ContextHash = "fixture",
+            Provider = "gemini", Model = "gemini-fixture", PromptVersion = "fixture",
+            CreatedAt = createdAt.UtcDateTime, ExpiresAt = createdAt.UtcDateTime.AddHours(24),
+            Items = { new RecommendationItem { GameId = game.Id, Reason = "Motivo", IsHelpful = helpful } },
+        };
 
     private static Game Game(int externalId, string name, int ratings, params string[] genres)
         => new() { ExternalId = externalId, Provider = "fake", Name = name, Genres = genres.ToList(), RatingCount = ratings,

@@ -2439,6 +2439,9 @@ namespace Playtrough.Api.Migrations
                     b.Property<int>("GameId")
                         .HasColumnType("int");
 
+                    b.Property<bool?>("IsHelpful")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<int>("Position")
                         .HasColumnType("int");
 

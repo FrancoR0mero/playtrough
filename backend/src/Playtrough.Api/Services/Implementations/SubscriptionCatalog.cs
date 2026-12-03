@@ -11,6 +11,8 @@ namespace Playtrough.Api.Services.Implementations;
 public sealed class SubscriptionCatalog(AppDbContext db, IOptions<SubscriptionCheckoutOptions> options,
     IOptions<RecommendationOptions> recommendations)
 {
+    private const int FreeDailyRecommendations = 5;
+
     public async Task<IReadOnlyList<SubscriptionPlanDto>> ListAsync(CancellationToken ct)
     {
         var plans = await CurrentPlans(db)
@@ -34,11 +36,15 @@ public sealed class SubscriptionCatalog(AppDbContext db, IOptions<SubscriptionCh
             plan.Price, plan.Currency, plan.Interval?.ToString().ToLowerInvariant(), DescribeBenefits(plan));
 
     internal IReadOnlyList<PlanBenefitDto> DescribeBenefits(SubscriptionPlan plan)
-        => plan.Benefits.OrderBy(benefit => benefit.Key, StringComparer.Ordinal)
-            .Select(benefit => new PlanBenefitDto(benefit.Key, benefit.Value, benefit.Value > 0 && (benefit.Key switch
-            {
-                PlanBenefit.RecommendationsPerDay => recommendations.Value.Enabled,
-                PlanBenefit.ActivityComparison => plan.Code == SubscriptionPlanCode.Premium,
-                _ => false,
-            }))).ToArray();
+    {
+        var premium = plan.Code == SubscriptionPlanCode.Premium;
+        // The recommendation policy applies to every version of the effective plan.
+        var recommendation = premium
+            ? new PlanBenefitDto(PlanBenefit.RecommendationsUnlimited, 1, recommendations.Value.Enabled)
+            : new PlanBenefitDto(PlanBenefit.RecommendationsPerDay, FreeDailyRecommendations, recommendations.Value.Enabled);
+        return plan.Benefits.Where(benefit => benefit.Key is not (PlanBenefit.RecommendationsPerDay or PlanBenefit.RecommendationsUnlimited))
+            .Select(benefit => new PlanBenefitDto(benefit.Key, benefit.Value,
+                benefit.Value > 0 && benefit.Key == PlanBenefit.ActivityComparison && premium))
+            .Append(recommendation).OrderBy(benefit => benefit.Key, StringComparer.Ordinal).ToArray();
+    }
 }

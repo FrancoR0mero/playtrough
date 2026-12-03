@@ -61,7 +61,11 @@
               @for (benefit of plan.benefits; track benefit.key) {
                 @if (benefit.isAvailable && benefit.key === 'recommendationsPerDay') {
                   <p class="mt-4 border-t border-slate-700 pt-3 text-sm text-slate-200">
-                    {{ benefit.value }} recomendaciones de juegos por día
+                    {{ benefit.value }} generaciones de recomendaciones por día
+                  </p>
+                } @else if (benefit.isAvailable && benefit.key === 'recommendationsUnlimited') {
+                  <p class="mt-4 border-t border-slate-700 pt-3 text-sm text-slate-200">
+                    Generaciones de recomendaciones sin límite diario
                   </p>
                 } @else if (benefit.isAvailable && benefit.key === 'activityComparison') {
                   <p class="mt-4 border-t border-slate-700 pt-3 text-sm text-slate-200">

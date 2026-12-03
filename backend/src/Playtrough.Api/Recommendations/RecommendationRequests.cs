@@ -1,6 +1,9 @@
+using System.Text.Json.Serialization;
+
 namespace Playtrough.Api.Recommendations;
 
 public sealed record GenerateRecommendationsRequest(Guid OperationId, bool Refresh = false);
+public sealed record RecommendationFeedbackRequest([property: JsonRequired] bool? IsHelpful);
 public sealed record RecommendationStateView(bool Available, RecommendationGenerationView? Generation);
 public sealed record RecommendationRequestView(string Source, RecommendationGenerationView Generation);
 
@@ -20,11 +23,15 @@ public sealed class RecommendationRequests
 
     internal Task<RecommendationQuotaView> QuotaAsync(int userId, CancellationToken ct) => quota.ReadAsync(userId, ct);
 
+    internal Task<bool> SetFeedbackAsync(int userId, long generationId, int gameId, RecommendationFeedbackRequest request,
+        CancellationToken ct)
+        => generations.SetFeedbackAsync(userId, generationId, gameId, request.IsHelpful, ct);
+
     internal async Task<RecommendationStateView> CurrentAsync(int userId, CancellationToken ct)
     {
         var usage = await quota.ReadAsync(userId, ct);
         if (!usage.Available) return new(false, null);
-        var generation = await generations.CompatibleAsync(userId, ct) ?? await generations.LatestAsync(userId, ct);
+        var generation = await generations.LatestAsync(userId, ct);
         return new(true, generation);
     }
 
@@ -50,7 +57,8 @@ public sealed class RecommendationRequests
             cached = await CachedAsync(userId, request, ct);
             if (cached is not null) return new("cache", cached);
             failed = true;
-            var generated = await generations.GenerateAsync(userId, request.OperationId, ct, token => quota.ConsumeAsync(userId, lease, token));
+            var generated = await generations.GenerateAsync(userId, request.OperationId, ct,
+                token => quota.ConsumeAsync(userId, lease, token));
             failed = false;
             return new("generated", generated);
         }
@@ -59,7 +67,8 @@ public sealed class RecommendationRequests
             failed = false;
             throw;
         }
-        catch (RecommendationGenerationException error) when (error.Failure == RecommendationGenerationFailure.NoCandidates)
+        catch (RecommendationGenerationException error) when (error.Failure is
+            RecommendationGenerationFailure.NoCandidates or RecommendationGenerationFailure.NoNewCandidates)
         {
             failed = false;
             throw;

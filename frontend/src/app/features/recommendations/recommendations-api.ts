@@ -7,6 +7,7 @@ export interface RecommendedGame {
   name: string;
   coverUrl: string | null;
   reason: string;
+  isHelpful: boolean | null;
 }
 
 export interface RecommendationGeneration {
@@ -25,9 +26,9 @@ export interface RecommendationState {
 
 export interface RecommendationQuota {
   plan: string;
-  limit: number;
+  limit: number | null;
   used: number;
-  remaining: number;
+  remaining: number | null;
   resetsAt: string;
   available: boolean;
   inProgress: boolean;
@@ -59,5 +60,11 @@ export class RecommendationsApi {
 
   generate(operation: RecommendationOperation) {
     return this.http.post<RecommendationResponse>(`${this.url}/generations`, operation);
+  }
+
+  setFeedback(generationId: number, gameId: number, isHelpful: boolean | null) {
+    return this.http.put<void>(`${this.url}/generations/${generationId}/items/${gameId}/feedback`, {
+      isHelpful,
+    });
   }
 }

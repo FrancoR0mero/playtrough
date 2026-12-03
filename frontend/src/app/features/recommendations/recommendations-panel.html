@@ -76,6 +76,36 @@
                     {{ game.name }}
                   </button>
                   <p>{{ game.reason }}</p>
+                  <div
+                    class="feedback"
+                    role="group"
+                    [attr.aria-label]="'Valoración de ' + game.name"
+                    [attr.aria-busy]="savingFeedback() === game.gameId"
+                  >
+                    <button
+                      type="button"
+                      class="feedback-button"
+                      [attr.aria-pressed]="game.isHelpful === true"
+                      [attr.aria-disabled]="loading() || generating() || savingFeedback() !== null"
+                      (click)="rate(game, true)"
+                    >
+                      Me sirvió
+                    </button>
+                    <button
+                      type="button"
+                      class="feedback-button"
+                      [attr.aria-pressed]="game.isHelpful === false"
+                      [attr.aria-disabled]="loading() || generating() || savingFeedback() !== null"
+                      (click)="rate(game, false)"
+                    >
+                      No me sirvió
+                    </button>
+                  </div>
+                  @if (feedbackError() === game.gameId) {
+                    <p class="feedback-error" role="alert">
+                      No pudimos guardar tu valoración. Volvé a elegir una opción.
+                    </p>
+                  }
                 </div>
               </li>
             }
@@ -109,11 +139,17 @@
         <p role="alert" class="quota">No pudimos actualizar el cupo.</p>
       } @else {
         <p class="quota">
-          <strong>{{ usage.remaining }} de {{ usage.limit }}</strong> generaciones disponibles
+          @if (usage.limit === null) {
+            <strong>Generaciones sin límite diario</strong>
+          } @else {
+            <strong>{{ usage.remaining }} de {{ usage.limit }}</strong> generaciones disponibles
+          }
           @if (!usage.canGenerate && !usage.inProgress) {
-            @if (usage.remaining > 0 && !actionError()) {
+            @if (usage.remaining !== 0 && !actionError()) {
               <span class="reset">Alcanzaste el límite diario de intentos fallidos.</span>
             }
+          }
+          @if (usage.limit !== null || (!usage.canGenerate && !usage.inProgress)) {
             <span class="reset"
               >Se renueva el {{ usage.resetsAt | date: 'dd/MM/yyyy, HH:mm' }}.</span
             >
@@ -127,7 +163,7 @@
         <button
           type="button"
           class="secondary"
-          [disabled]="loading() || generating() || checkingQuota()"
+          [disabled]="loading() || generating() || checkingQuota() || savingFeedback() !== null"
           (click)="load()"
         >
           Actualizar estado

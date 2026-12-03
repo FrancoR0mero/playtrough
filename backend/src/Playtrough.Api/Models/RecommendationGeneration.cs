@@ -22,4 +22,5 @@ public sealed class RecommendationItem
     public int GameId { get; init; }
     public int Position { get; init; }
     public required string Reason { get; init; }
+    public bool? IsHelpful { get; init; }
 }

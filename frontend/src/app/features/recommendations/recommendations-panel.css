@@ -138,6 +138,48 @@ h2 {
   line-height: 1.45;
 }
 
+.feedback {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.feedback-button {
+  min-height: 44px;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.feedback-button:hover:not([aria-disabled='true']) {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.feedback-button[aria-pressed='true'] {
+  border-color: #b7a1ff;
+  background: var(--surface-raised);
+  color: #ded0ff;
+  font-weight: 650;
+}
+
+.feedback-button:focus-visible {
+  outline: 2px solid #b7a1ff;
+  outline-offset: 2px;
+}
+
+.feedback[aria-busy='true'] .feedback-button {
+  cursor: progress;
+}
+
+.game .feedback-error {
+  margin-top: 0.4rem;
+  color: #fecaca;
+}
+
 .panel-footer {
   display: grid;
   gap: 0.55rem;

@@ -31,10 +31,17 @@ public sealed class RecommendationApiTests
         await using var scope = context.Factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var (user, game) = await SeedAsync(db, clock);
+        game.RatingCount = 10;
+        db.Games.AddRange(Enumerable.Range(2, 3).Select(id => new Game
+        {
+            ExternalId = id, Provider = "fake", Name = $"Aventura {id}", Genres = ["Aventura"],
+            CreatedAt = clock.UtcNow.UtcDateTime, UpdatedAt = clock.UtcNow.UtcDateTime,
+        }));
+        await db.SaveChangesAsync();
         using var unauthorized = await guest.GetAsync(Route);
         Assert.Equal(HttpStatusCode.Unauthorized, unauthorized.StatusCode);
         Assert.Null((await Current(player)).Generation);
-        Assert.Equal(3, (await Quota(player)).Remaining);
+        Assert.Equal(5, (await Quota(player)).Remaining);
         Assert.Equal(0, provider.Calls);
 
         var operation = new GenerateRecommendationsRequest(Guid.NewGuid());
@@ -54,24 +61,168 @@ public sealed class RecommendationApiTests
         await db.SaveChangesAsync();
         Assert.True((await Current(player)).Generation!.IsStale);
         Assert.Equal(1, provider.Calls);
-        Assert.Equal("generated", (await Post(player, new(Guid.NewGuid(), true))).Source);
+        var refreshed = await Post(player, new(Guid.NewGuid(), true));
+        Assert.Equal("generated", refreshed.Source);
+        Assert.NotEqual(game.Id, Assert.Single(refreshed.Generation.Items).GameId);
         await db.LibraryEntries.ExecuteDeleteAsync();
-        Assert.Equal(generated.Generation.Id, (await Current(player)).Generation!.Id);
-        var previousMatch = await Post(player, new(Guid.NewGuid()));
-        Assert.Equal("cache", previousMatch.Source);
-        Assert.Equal(generated.Generation.Id, previousMatch.Generation.Id);
+        var current = (await Current(player)).Generation!;
+        Assert.Equal(refreshed.Generation.Id, current.Id);
+        Assert.True(current.IsStale);
+        Assert.Equal(generated.Generation.Id, (await Post(player, operation)).Generation.Id);
         Assert.Equal(2, provider.Calls);
-        await Post(player, new(Guid.NewGuid(), true));
+        var third = await Post(player, new(Guid.NewGuid()));
+        Assert.Equal("generated", third.Source);
+        Assert.NotEqual(game.Id, Assert.Single(third.Generation.Items).GameId);
+        var fourth = await Post(player, new(Guid.NewGuid(), true));
+        Assert.NotEqual(game.Id, Assert.Single(fourth.Generation.Items).GameId);
+        Assert.Equal(game.Id, Assert.Single((await Post(player, new(Guid.NewGuid(), true))).Generation.Items).GameId);
         using var exhausted = await player.PostAsJsonAsync(Generate, new GenerateRecommendationsRequest(Guid.NewGuid(), true));
         Assert.Equal(HttpStatusCode.TooManyRequests, exhausted.StatusCode);
         Assert.Equal("quota_exhausted", (await exhausted.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
         Assert.Equal("cache", (await Post(player, new(Guid.NewGuid()))).Source);
-        Assert.Equal(3, provider.Calls);
+        Assert.Equal(5, provider.Calls);
         Assert.Equal(0, (await Quota(player)).Remaining);
     }
 
     [Fact]
-    public async Task FailedAndExpiredReservationsReleaseQuotaAndUtcRolloverResetsTheWindow()
+    public async Task FeedbackCanBeChangedOrClearedByTheOwnerWithoutUsingQuotaOrGemini()
+    {
+        var clock = Clock();
+        var provider = new Provider();
+        using var context = Context(clock, provider);
+        using var guest = context.Factory.CreateClient();
+        using var owner = await context.AuthenticatedClientAsync();
+        using var other = await context.AuthenticatedClientAsync("Admin");
+        await using var scope = context.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var (_, game) = await SeedAsync(db, clock);
+
+        var operation = new GenerateRecommendationsRequest(Guid.NewGuid());
+        var generation = (await Post(owner, operation)).Generation;
+        var url = $"{Generate}/{generation.Id}/items/{game.Id}/feedback";
+        Assert.Null(Assert.Single(generation.Items).IsHelpful);
+
+        await Set(guest, true, HttpStatusCode.Unauthorized);
+        await Set(other, true, HttpStatusCode.NotFound);
+        using var missing = await owner.PutAsJsonAsync(url, new { });
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+        using var wrongGame = await owner.PutAsJsonAsync($"{Generate}/{generation.Id}/items/{int.MaxValue}/feedback",
+            new RecommendationFeedbackRequest(true));
+        Assert.Equal(HttpStatusCode.NotFound, wrongGame.StatusCode);
+
+        await Set(owner, true, HttpStatusCode.NoContent);
+        await Set(owner, true, HttpStatusCode.NoContent);
+        var afterVote = (await Current(owner)).Generation!;
+        Assert.True(afterVote.IsStale);
+        Assert.True(Assert.Single(afterVote.Items).IsHelpful);
+        await Set(owner, false, HttpStatusCode.NoContent);
+        Assert.False(Assert.Single((await Post(owner, operation)).Generation.Items).IsHelpful);
+        await Set(owner, null, HttpStatusCode.NoContent);
+        var cleared = (await Current(owner)).Generation!;
+        Assert.False(cleared.IsStale);
+        Assert.Null(Assert.Single(cleared.Items).IsHelpful);
+        Assert.Equal(1, provider.Calls);
+        Assert.Equal(1, (await Quota(owner)).Used);
+
+        async Task Set(HttpClient client, bool? value, HttpStatusCode expected)
+        {
+            using var response = await client.PutAsJsonAsync(url, new RecommendationFeedbackRequest(value));
+            Assert.Equal(expected, response.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task ADislikedGameInvalidatesTheCacheAndLeavesItsGenreEligibleForTheNextGeneration()
+    {
+        var clock = Clock();
+        var provider = new Provider();
+        using var context = Context(clock, provider);
+        using var owner = await context.AuthenticatedClientAsync();
+        await using var scope = context.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var (_, disliked) = await SeedAsync(db, clock);
+        disliked.RatingCount = 100;
+        db.Games.AddRange(Enumerable.Range(2, 5).Select(id => new Game
+        {
+            ExternalId = id, Provider = "fake", Name = $"Aventura {id}", Genres = ["Aventura"],
+            CreatedAt = clock.UtcNow.UtcDateTime, UpdatedAt = clock.UtcNow.UtcDateTime,
+        }));
+        await db.SaveChangesAsync();
+
+        var first = (await Post(owner, new(Guid.NewGuid()))).Generation;
+        Assert.Equal(disliked.Id, Assert.Single(first.Items).GameId);
+        using var vote = await owner.PutAsJsonAsync($"{Generate}/{first.Id}/items/{disliked.Id}/feedback",
+            new RecommendationFeedbackRequest(false));
+        Assert.Equal(HttpStatusCode.NoContent, vote.StatusCode);
+        var saved = (await Current(owner)).Generation!;
+        Assert.True(saved.IsStale);
+        Assert.False(Assert.Single(saved.Items).IsHelpful);
+
+        var next = await Post(owner, new(Guid.NewGuid()));
+        Assert.Equal("generated", next.Source);
+        Assert.NotEqual(disliked.Id, Assert.Single(next.Generation.Items).GameId);
+        Assert.Equal(2, provider.Calls);
+    }
+
+    [Fact]
+    public async Task RotationRefillsCandidatesAndLetsGamesReturnAfterThreeNewGenerations()
+    {
+        var clock = Clock();
+        var provider = new Provider
+        {
+            Generate = (payload, _) => Task.FromResult(new RecommendationResult(new RecommendationOptions().Model,
+                payload.GetProperty("candidates").EnumerateArray().Take(5)
+                    .Select(candidate => new RecommendationSuggestion(candidate.GetProperty("gameId").GetInt32(), "Aventura afín."))
+                    .ToArray())),
+        };
+        using var context = Context(clock, provider);
+        using var player = await context.AuthenticatedClientAsync();
+        await using var scope = context.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await SeedAsync(db, clock);
+        db.Games.AddRange(Enumerable.Range(2, 19).Select(id => new Game
+        {
+            ExternalId = id, Provider = "fake", Name = $"Aventura {id}", Genres = ["Aventura"],
+            CreatedAt = clock.UtcNow.UtcDateTime, UpdatedAt = clock.UtcNow.UtcDateTime,
+        }));
+        await db.SaveChangesAsync();
+
+        var first = await Post(player, new(Guid.NewGuid()));
+        var second = await Post(player, new(Guid.NewGuid(), true));
+        var third = await Post(player, new(Guid.NewGuid(), true));
+        var fourth = await Post(player, new(Guid.NewGuid(), true));
+        var fifth = await Post(player, new(Guid.NewGuid(), true));
+        var firstFour = new[] { first, second, third, fourth };
+        Assert.All(firstFour, response => Assert.Equal(5, response.Generation.Items.Count));
+        Assert.Equal(20, firstFour.SelectMany(response => response.Generation.Items).Select(item => item.GameId).Distinct().Count());
+        Assert.Equal(first.Generation.Items.Select(item => item.GameId), fifth.Generation.Items.Select(item => item.GameId));
+        Assert.Equal(fifth.Generation.Id, (await Current(player)).Generation!.Id);
+        Assert.Equal(5, provider.Calls);
+    }
+
+    [Fact]
+    public async Task RefreshWithNoOtherCandidatesKeepsThePreviousGenerationAndQuota()
+    {
+        var clock = Clock();
+        var provider = new Provider();
+        using var context = Context(clock, provider);
+        using var player = await context.AuthenticatedClientAsync();
+        await using var scope = context.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await SeedAsync(db, clock);
+        var first = await Post(player, new(Guid.NewGuid()));
+
+        using var response = await player.PostAsJsonAsync(Generate, new GenerateRecommendationsRequest(Guid.NewGuid(), true));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.Equal("no_new_candidates", (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+        Assert.Equal(first.Generation.Id, (await Current(player)).Generation!.Id);
+        Assert.Equal(1, (await Quota(player)).Used);
+        Assert.Equal(0, await db.RecommendationUsage.Select(row => row.FailedAttempts).SingleAsync());
+        Assert.Equal(1, provider.Calls);
+    }
+
+    [Fact]
+    public async Task FailedAndExpiredReservationsReleaseQuotaAndBuenosAiresMidnightResetsTheWindow()
     {
         var clock = Clock();
         var provider = new Provider { Generate = (_, _) => throw new RecommendationProviderException(RecommendationFailure.Timeout) };
@@ -82,7 +233,7 @@ public sealed class RecommendationApiTests
         var (user, _) = await SeedAsync(db, clock);
         using var timeout = await player.PostAsJsonAsync(Generate, new GenerateRecommendationsRequest(Guid.NewGuid(), true));
         Assert.Equal(HttpStatusCode.GatewayTimeout, timeout.StatusCode);
-        Assert.Equal(3, (await Quota(player)).Remaining);
+        Assert.Equal(5, (await Quota(player)).Remaining);
 
         // Simulate a process terminating before its failed reservation can be released.
         await db.RecommendationUsage.ExecuteUpdateAsync(set => set.SetProperty(row => row.LeaseId, Guid.NewGuid())
@@ -94,13 +245,40 @@ public sealed class RecommendationApiTests
         Assert.Equal("attempts_exhausted", (await exhausted.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
         Assert.Equal(1, provider.Calls);
         var reset = (await Quota(player)).ResetsAt;
+        Assert.Equal(clock.UtcNow.UtcDateTime.Date.AddHours(3), reset);
         clock.UtcNow = new DateTimeOffset(reset, TimeSpan.Zero);
-        Assert.Equal(3, (await Quota(player)).Remaining);
+        Assert.Equal(5, (await Quota(player)).Remaining);
         Assert.True((await Quota(player)).CanGenerate);
         provider.Generate = null;
         await Post(player, new(Guid.NewGuid(), true));
         Assert.Equal(1, (await Quota(player)).Used);
         Assert.Equal(user, await db.RecommendationUsage.Select(row => row.UserId).SingleAsync());
+    }
+
+    [Fact]
+    public async Task PremiumCanGenerateBeyondTheOldDailyLimitAndContinuesTrackingUsage()
+    {
+        var clock = Clock();
+        var provider = new Provider();
+        using var context = Context(clock, provider);
+        using var player = await context.AuthenticatedClientAsync();
+        await using var scope = context.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var (user, _) = await SeedAsync(db, clock);
+        var premium = await db.SubscriptionPlans.SingleAsync(plan => plan.Code == SubscriptionPlanCode.Premium);
+        db.UserSubscriptions.Add(new UserSubscription { UserId = user, PlanId = premium.Id,
+            Status = UserSubscriptionStatus.Active, PaidThrough = clock.UtcNow.UtcDateTime.AddDays(1) });
+        db.RecommendationUsage.Add(new RecommendationUsage { UserId = user, WindowStart = clock.UtcNow.UtcDateTime.Date.AddDays(-1), Used = 15 });
+        await db.SaveChangesAsync();
+
+        var quota = await Quota(player);
+        Assert.Equal("premium", quota.Plan);
+        Assert.Null(quota.Limit);
+        Assert.Null(quota.Remaining);
+        Assert.True(quota.CanGenerate);
+        Assert.Equal("generated", (await Post(player, new(Guid.NewGuid()))).Source);
+        Assert.Equal(16, (await Quota(player)).Used);
+        Assert.True((await Quota(player)).CanGenerate);
     }
 
     [Fact]
@@ -116,9 +294,10 @@ public sealed class RecommendationApiTests
         var premium = await db.SubscriptionPlans.SingleAsync(plan => plan.Code == SubscriptionPlanCode.Premium);
         db.UserSubscriptions.Add(new UserSubscription { UserId = user, PlanId = premium.Id,
             Status = UserSubscriptionStatus.Active, PaidThrough = clock.UtcNow.UtcDateTime.AddDays(1) });
-        db.RecommendationUsage.Add(new RecommendationUsage { UserId = user, WindowStart = clock.UtcNow.UtcDateTime.Date, Used = 3 });
+        // The old version stored the UTC calendar date, even before midnight in Buenos Aires.
+        db.RecommendationUsage.Add(new RecommendationUsage { UserId = user, WindowStart = clock.UtcNow.UtcDateTime.Date, Used = 5 });
         await db.SaveChangesAsync();
-        Assert.Equal(15, (await Quota(player)).Limit);
+        Assert.Null((await Quota(player)).Limit);
         provider.Generate = async (payload, ct) =>
         {
             await db.UserSubscriptions.ExecuteUpdateAsync(set => set.SetProperty(row => row.PaidThrough, clock.UtcNow.UtcDateTime), ct);
@@ -130,7 +309,7 @@ public sealed class RecommendationApiTests
         Assert.Empty(await db.RecommendationGenerations.ToArrayAsync());
         var quota = await Quota(player);
         Assert.Equal("free", quota.Plan);
-        Assert.Equal(3, quota.Used);
+        Assert.Equal(5, quota.Used);
         Assert.False(quota.InProgress);
     }
 
@@ -145,7 +324,7 @@ public sealed class RecommendationApiTests
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var (user, game) = await SeedAsync(db, clock);
         var abandoned = Guid.NewGuid();
-        db.RecommendationUsage.Add(new RecommendationUsage { UserId = user, WindowStart = clock.UtcNow.UtcDateTime.Date,
+        db.RecommendationUsage.Add(new RecommendationUsage { UserId = user, WindowStart = clock.UtcNow.UtcDateTime.Date.AddDays(-1),
             LeaseId = abandoned, LeaseExpiresAt = clock.UtcNow.UtcDateTime });
         await db.SaveChangesAsync();
         provider.Generate = async (payload, ct) =>
@@ -236,8 +415,8 @@ public sealed class RecommendationApiTests
         });
 
     private static CatalogPersistenceClock Clock()
-        // The quota clock starts ten seconds before its UTC reset.
-        => new() { UtcNow = new(DateTime.UtcNow.Date.AddDays(1).AddSeconds(-10), TimeSpan.Zero) };
+        // The quota clock starts ten seconds before midnight in Buenos Aires.
+        => new() { UtcNow = new(DateTime.UtcNow.Date.AddDays(1).AddHours(3).AddSeconds(-10), TimeSpan.Zero) };
 
     private static async Task<(int User, Game Game)> SeedAsync(AppDbContext db, CatalogPersistenceClock clock)
     {

@@ -28,6 +28,8 @@ const REQUEST_ERRORS: Partial<Record<string, string>> = {
   context_changed: 'Tu biblioteca cambió durante la búsqueda. Volvé a intentar.',
   no_candidates:
     'Todavía no hay juegos aptos para recomendar. Podés explorar el catálogo o actualizar tu biblioteca.',
+  no_new_candidates:
+    'No hay otros juegos aptos para recomendar. Podés explorar el catálogo o actualizar tu biblioteca.',
   no_suggestions:
     'No encontramos recomendaciones para tu biblioteca actual. Probá de nuevo más tarde.',
   quota_exhausted: 'Alcanzaste el límite diario de generaciones.',
@@ -60,6 +62,8 @@ export class RecommendationsPanel implements OnInit {
   protected readonly loadError = signal(false);
   protected readonly quotaError = signal(false);
   protected readonly actionError = signal('');
+  protected readonly savingFeedback = signal<number | null>(null);
+  protected readonly feedbackError = signal<number | null>(null);
   protected readonly source = signal<RecommendationResponse['source'] | null>(null);
   protected readonly failedCovers = signal<ReadonlySet<string>>(new Set());
   private readonly retryOperation = signal<RecommendationOperation | null>(null);
@@ -71,6 +75,7 @@ export class RecommendationsPanel implements OnInit {
       !this.loading() &&
       !this.loadError() &&
       !this.generating() &&
+      this.savingFeedback() === null &&
       !this.checkingQuota() &&
       !this.quotaError() &&
       this.quota()?.canGenerate === true,
@@ -87,10 +92,12 @@ export class RecommendationsPanel implements OnInit {
   }
 
   protected load(): void {
-    if (this.loading() || this.generating() || this.checkingQuota()) return;
+    if (this.loading() || this.generating() || this.checkingQuota() || this.savingFeedback() !== null)
+      return;
     this.loading.set(true);
     this.loadError.set(false);
     this.actionError.set('');
+    this.feedbackError.set(null);
     forkJoin({ current: this.api.current(), quota: this.api.quota() })
       .pipe(
         takeUntilDestroyed(this.destroy),
@@ -125,6 +132,7 @@ export class RecommendationsPanel implements OnInit {
       .subscribe({
         next: (response) => {
           this.retryOperation.set(null);
+          this.feedbackError.set(null);
           this.generation.set(response.generation);
           this.source.set(response.source);
           this.updateQuota();
@@ -140,6 +148,35 @@ export class RecommendationsPanel implements OnInit {
           );
           this.updateQuota();
         },
+      });
+  }
+
+  protected rate(game: RecommendedGame, helpful: boolean): void {
+    const generation = this.generation();
+    if (!generation || this.loading() || this.generating() || this.savingFeedback() !== null) return;
+
+    const isHelpful = game.isHelpful === helpful ? null : helpful;
+    this.savingFeedback.set(game.gameId);
+    this.feedbackError.set(null);
+    this.api
+      .setFeedback(generation.id, game.gameId, isHelpful)
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.savingFeedback.set(null)),
+      )
+      .subscribe({
+        next: () =>
+          this.generation.update((current) =>
+            current?.id === generation.id
+              ? {
+                  ...current,
+                  items: current.items.map((item) =>
+                    item.gameId === game.gameId ? { ...item, isHelpful } : item,
+                  ),
+                }
+              : current,
+          ),
+        error: () => this.feedbackError.set(game.gameId),
       });
   }
 

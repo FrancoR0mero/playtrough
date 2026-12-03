@@ -17,11 +17,25 @@ public sealed class RecommendationsController(RecommendationRequests recommendat
     public async Task<ActionResult<RecommendationStateView>> Current(CancellationToken ct)
         => UserId() is { } user ? Ok(await recommendations.CurrentAsync(user, ct)) : Challenge();
 
-    /// <summary>Consultar el cupo de recomendaciones y su próximo reinicio UTC.</summary>
+    /// <summary>Consultar el cupo y el próximo reinicio a medianoche de Buenos Aires.</summary>
     [HttpGet("quota")]
     [ProducesResponseType(typeof(RecommendationQuotaView), StatusCodes.Status200OK)]
     public async Task<ActionResult<RecommendationQuotaView>> Quota(CancellationToken ct)
         => UserId() is { } user ? Ok(await recommendations.QuotaAsync(user, ct)) : Challenge();
+
+    /// <summary>Guardar o retirar la valoración de un juego recomendado a la cuenta autenticada.</summary>
+    /// <remarks>Enviá isHelpful como true, false o null para retirar el voto.</remarks>
+    [HttpPut("generations/{generationId:long}/items/{gameId:int}/feedback")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Feedback(long generationId, int gameId, RecommendationFeedbackRequest request, CancellationToken ct)
+    {
+        if (UserId() is not { } user) return Challenge();
+        return await recommendations.SetFeedbackAsync(user, generationId, gameId, request, ct)
+            ? NoContent()
+            : Failure(404, "recommendation_item_not_found", "No encontramos ese juego en tus recomendaciones.");
+    }
 
     /// <summary>Recuperar recomendaciones compatibles o solicitar una generación para la cuenta.</summary>
     /// <remarks>Usá el mismo operationId para reintentar. Enviá refresh con true y un nuevo operationId para regenerar.</remarks>
@@ -61,6 +75,7 @@ public sealed class RecommendationsController(RecommendationRequests recommendat
             {
                 RecommendationGenerationFailure.ContextChanged => Failure(409, "context_changed", "Tu contexto cambió. Volvé a intentar."),
                 RecommendationGenerationFailure.NoCandidates => Failure(422, "no_candidates", "Todavía no hay juegos para recomendar."),
+                RecommendationGenerationFailure.NoNewCandidates => Failure(422, "no_new_candidates", "No hay otros juegos aptos para recomendar."),
                 _ => Failure(422, "no_suggestions", "No encontramos sugerencias para el contexto actual."),
             };
         }
