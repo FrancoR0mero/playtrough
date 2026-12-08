@@ -73,7 +73,8 @@ internal sealed class MercadoPagoSubscriptionGateway(HttpClient http, IOptions<S
     {
         if (!MercadoPagoWebhookSignature.IsIdentifier(id)) throw new SubscriptionGatewayException();
         using var request = Request(HttpMethod.Put, Endpoint + "/" + id);
-        request.Content = JsonContent.Create(new { status = "canceled" });
+        // The subscriptions sandbox accepts the two-L spelling in the update request.
+        request.Content = JsonContent.Create(new { status = "cancelled" });
         return Agreement(await SendAsync<Preapproval>(request, ct), id);
     }
 
