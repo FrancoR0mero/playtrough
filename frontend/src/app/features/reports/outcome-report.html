@@ -1,0 +1,285 @@
+<section class="page-container report-page" aria-labelledby="outcome-title">
+  <header class="report-header">
+    <a routerLink="/reports" class="back-link">Volver a reportes</a>
+    <h1 id="outcome-title" class="page-heading text-white">{{ config.title }}</h1>
+  </header>
+  <form class="filters activity-filters" [formGroup]="period.filters" (ngSubmit)="period.apply()">
+    <div class="period-presets" role="group" aria-label="Períodos rápidos">
+      @for (days of period.presets; track days) {
+        <button class="ui-button secondary" type="button" (click)="period.selectPreset(days)">
+          Últimos {{ days }} días
+        </button>
+      }
+    </div>
+    <label
+      >Desde
+      <input
+        class="ui-input"
+        type="date"
+        formControlName="from"
+        [attr.aria-invalid]="period.rangeError() || null"
+      />
+    </label>
+    <label
+      >Hasta
+      <input
+        class="ui-input"
+        type="date"
+        formControlName="to"
+        [attr.aria-invalid]="period.rangeError() || null"
+      />
+    </label>
+    <div class="filter-actions">
+      <button class="ui-button primary" type="submit">Aplicar período</button>
+      <button class="ui-button secondary" type="button" (click)="period.clear()">Limpiar</button>
+    </div>
+  </form>
+  @if (period.rangeError()) {
+    <p class="message error" role="alert">
+      La fecha final debe ser igual o posterior a la inicial.
+    </p>
+  }
+  <div [attr.aria-busy]="period.report.isLoading()">
+    @if (period.report.isLoading()) {
+      <p class="message" role="status">Cargando reporte…</p>
+    } @else if (period.report.error()) {
+      <p class="message error" role="alert">{{ period.requestError() }}</p>
+      <button class="ui-button secondary message" type="button" (click)="period.report.reload()">
+        Reintentar
+      </button>
+    } @else if (period.report.hasValue()) {
+      @let result = period.report.value();
+      <app-report-download [path]="period.path" [filters]="{ from: result.from, to: result.to }" />
+      <p class="period">
+        <time [attr.datetime]="result.from">{{ dayLabel(result.from) }}</time> al
+        <time [attr.datetime]="result.to">{{ dayLabel(result.to) }}</time>
+      </p>
+      @if ('addedGames' in result) {
+        <section class="report-sheet report-body" aria-labelledby="added-games-title">
+          <h2 id="added-games-title">¿Qué pasó con los juegos que agregué?</h2>
+          <dl class="outcome-totals">
+            <div>
+              <dt>Agregados en el período que siguen en tu biblioteca</dt>
+              <dd>{{ result.addedGames }}</dd>
+            </div>
+          </dl>
+          <p class="note">
+            Estado al {{ dayLabel(result.backlogAsOf) }}. Los juegos en estado Completado cuentan
+            dentro de Terminados.
+          </p>
+          @if (result.addedGames) {
+            <div class="chart activity-chart">
+              <canvas
+                baseChart
+                [type]="'bar'"
+                [data]="chartData()"
+                [options]="progressChartOptions"
+                aria-hidden="true"
+              ></canvas>
+            </div>
+            <details class="data-table">
+              <summary>Ver datos en tabla</summary>
+              <table>
+                <caption class="sr-only">
+                  Estado actual de los juegos agregados en el período
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Juegos</th>
+                    <th scope="col">Del total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of result.addedByStatus; track row.status) {
+                    <tr>
+                      <th scope="row">{{ addedStatus[row.status].label }}</th>
+                      <td>{{ row.count }}</td>
+                      <td>{{ percentage(row.count, result.addedGames) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </details>
+          } @else {
+            <p role="status" class="message">
+              No hay juegos agregados en ese período que sigan en tu biblioteca.
+            </p>
+          }
+        </section>
+        <section class="report-sheet report-body" aria-labelledby="backlog-title">
+          <h2 id="backlog-title">Por jugar</h2>
+          <p class="note">
+            {{ result.backlogCount }}
+            {{ result.backlogCount === 1 ? 'juego pendiente' : 'juegos pendientes' }} al
+            {{ dayLabel(result.backlogAsOf) }}. Se muestran hasta los 10 más antiguos de toda tu
+            biblioteca.
+          </p>
+          @if (result.oldestBacklog.length) {
+            <div class="data-table">
+              <table>
+                <caption class="sr-only">
+                  Juegos pendientes más antiguos
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Juego</th>
+                    <th scope="col">Agregado el</th>
+                    <th scope="col">Días en biblioteca</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of result.oldestBacklog; track $index) {
+                    <tr>
+                      <th scope="row">{{ row.game }}</th>
+                      <td>{{ dayLabel(row.addedOn) }}</td>
+                      <td>{{ row.daysWaiting }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      } @else if ('checkoutsStarted' in result) {
+        <section class="report-sheet report-body" aria-labelledby="funnel-title">
+          <h2 id="funnel-title">Del checkout a la renovación</h2>
+          <p class="note">
+            Contratos que iniciaron checkout en el período. Los cobros se observan hasta el
+            {{ cutoffLabel(result.asOf) }} UTC.
+          </p>
+          @if (result.checkoutsStarted) {
+            <ol class="funnel">
+              @for (step of funnel(); track step.label) {
+                <li>
+                  <div>
+                    <span>{{ step.label }}</span
+                    ><strong>{{ step.count }}</strong>
+                  </div>
+                  <div class="funnel-track" aria-hidden="true">
+                    <span [style.width.%]="(100 * step.count) / result.checkoutsStarted"></span>
+                  </div>
+                </li>
+              }
+            </ol>
+            <dl class="outcome-totals">
+              <div>
+                <dt>Primer cobro sobre iniciados</dt>
+                <dd>{{ percentage(result.firstPayments, result.checkoutsStarted) }}</dd>
+              </div>
+              <div>
+                <dt>Renovaron entre los elegibles</dt>
+                <dd>{{ percentage(result.renewed, result.eligibleForRenewal) }}</dd>
+              </div>
+            </dl>
+            <p class="note">
+              Un contrato es elegible cuando finaliza su primer período pagado o ya se registra un
+              intento de cobro de un ciclo posterior.
+            </p>
+          } @else {
+            <p role="status" class="message">No se iniciaron checkouts en este período.</p>
+          }
+        </section>
+        <section class="report-sheet report-body" aria-labelledby="renewal-title">
+          <h2 id="renewal-title">Rechazos y recuperaciones</h2>
+          <dl class="outcome-totals">
+            <div>
+              <dt>Períodos con rechazo registrado</dt>
+              <dd>{{ result.rejectedRenewalPeriods }}</dd>
+            </div>
+            <div>
+              <dt>Períodos con aprobación posterior al rechazo</dt>
+              <dd>{{ result.recoveredRenewalPeriods }}</dd>
+            </div>
+          </dl>
+          <p class="note">
+            Cada ciclo de renovación suma una vez. La recuperación requiere un rechazo registrado y
+            una aprobación posterior del mismo ciclo.
+          </p>
+        </section>
+      } @else {
+        <section class="report-sheet report-body" aria-labelledby="usefulness-title">
+          <h2 id="usefulness-title">Valoraciones de las sugerencias</h2>
+          <dl class="outcome-totals">
+            <div>
+              <dt>Listas generadas</dt>
+              <dd>{{ result.generations }}</dd>
+            </div>
+            <div>
+              <dt>Juegos sugeridos</dt>
+              <dd>{{ result.suggested }}</dd>
+            </div>
+            <div>
+              <dt>Útiles entre las valoradas</dt>
+              <dd>{{ percentage(result.helpful, result.helpful + result.unhelpful) }}</dd>
+            </div>
+            <div>
+              <dt>Sugerencias valoradas</dt>
+              <dd>{{ percentage(result.helpful + result.unhelpful, result.suggested) }}</dd>
+            </div>
+          </dl>
+          <p class="note">
+            Se muestra la valoración actual de cada sugerencia, agrupada por la fecha en que se
+            generó.
+          </p>
+          @if (result.suggested) {
+            <ng-container [ngTemplateOutlet]="monthlyChart" />
+          } @else {
+            <p role="status" class="message">No se sugirieron juegos en este período.</p>
+          }
+          <details class="data-table">
+            <summary>Ver datos en tabla</summary>
+            <div class="table-scroll" role="region" aria-label="Valoraciones por mes" tabindex="0">
+              <table>
+                <caption class="sr-only">
+                  Generaciones y valoraciones por mes
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Mes</th>
+                    <th scope="col">Listas</th>
+                    <th scope="col">Útiles</th>
+                    <th scope="col">No útiles</th>
+                    <th scope="col">Sin valoración</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of result.months; track row.month) {
+                    <tr>
+                      <th scope="row">{{ monthLabel(row.month) }}</th>
+                      <td>{{ row.generations }}</td>
+                      <td>{{ row.helpful }}</td>
+                      <td>{{ row.unhelpful }}</td>
+                      <td>{{ row.unrated }}</td>
+                    </tr>
+                  }
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th scope="row">Total</th>
+                    <td>{{ result.generations }}</td>
+                    <td>{{ result.helpful }}</td>
+                    <td>{{ result.unhelpful }}</td>
+                    <td>{{ result.unrated }}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </details>
+        </section>
+      }
+    }
+  </div>
+</section>
+
+<ng-template #monthlyChart>
+  <div class="chart activity-chart">
+    <canvas
+      baseChart
+      [type]="'bar'"
+      [data]="chartData()"
+      [options]="chartOptions"
+      aria-hidden="true"
+    ></canvas>
+  </div>
+</ng-template>

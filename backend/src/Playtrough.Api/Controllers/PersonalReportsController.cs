@@ -14,7 +14,7 @@ namespace Playtrough.Api.Controllers;
 [ApiController, Authorize, Route("api/reports/me"), Tags("Reports")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class PersonalReportsController(LibraryReports library, ActivityReports activity, EntitlementService entitlements,
-    TimeProvider clock) : ControllerBase
+    OutcomeReports outcomes, TimeProvider clock) : ControllerBase
 {
     /// <summary>Consultar estadísticas de la biblioteca de la cuenta autenticada.</summary>
     /// <remarks>Los años de lanzamiento son inclusivos. Un juego multigénero cuenta una vez por género y una vez en el total.</remarks>
@@ -104,4 +104,21 @@ public sealed class PersonalReportsController(LibraryReports library, ActivityRe
     public Task<IActionResult> ExportActivity([FromQuery] ActivityReportQuery query,
         [FromQuery, RegularExpression(ReportExport.FormatPattern)] string format, CancellationToken ct)
         => ReportExport.FromAsync(Activity(query, ct), format, ReportDocument.Activity, this, clock.GetUtcNow(), ct);
+
+    [HttpGet("library/progress")]
+    public async Task<ActionResult<LibraryProgressReportDto>> LibraryProgress([FromQuery] ActivityReportQuery query, CancellationToken ct)
+    {
+        if (JwtHubUserIdProvider.GetUserId(User) is not { } subject) return Challenge();
+        if (ReportPeriod.Resolve(query, clock) is not { } range)
+        {
+            ModelState.AddModelError("range", "Elegí un período de hasta 366 días entre 1970 y hoy, con la fecha inicial primero.");
+            return ValidationProblem(ModelState);
+        }
+        return await outcomes.LibraryProgressAsync(int.Parse(subject, CultureInfo.InvariantCulture), range.From, range.To, ct);
+    }
+
+    [HttpGet("library/progress/export")]
+    public Task<IActionResult> ExportLibraryProgress([FromQuery] ActivityReportQuery query,
+        [FromQuery, RegularExpression(ReportExport.FormatPattern)] string format, CancellationToken ct)
+        => ReportExport.FromAsync(LibraryProgress(query, ct), format, ReportDocument.LibraryProgress, this, clock.GetUtcNow(), ct);
 }

@@ -14,7 +14,7 @@ namespace Playtrough.Api.Controllers;
 [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
 [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
 public sealed class AdminReportsController(UserActivityReports users, ModerationMetricsReports moderation,
-    SubscriptionMetricsReports subscriptions, TimeProvider clock) : ControllerBase
+    SubscriptionMetricsReports subscriptions, OutcomeReports outcomes, TimeProvider clock) : ControllerBase
 {
     /// <summary>Consultar altas y usuarios activos de la plataforma por período.</summary>
     /// <remarks>Fechas inclusivas en UTC. Se cuentan usuarios distintos y el período admite hasta 366 días.</remarks>
@@ -75,6 +75,32 @@ public sealed class AdminReportsController(UserActivityReports users, Moderation
     public Task<IActionResult> ExportSubscriptions([FromQuery] ActivityReportQuery query,
         [FromQuery, RegularExpression(ReportExport.FormatPattern)] string format, CancellationToken ct)
         => ReportExport.FromAsync(Subscriptions(query, ct), format, ReportDocument.Subscriptions, this, clock.GetUtcNow(), ct);
+
+    [HttpGet("premium-funnel")]
+    public async Task<ActionResult<PremiumFunnelReportDto>> PremiumFunnel([FromQuery] ActivityReportQuery query, CancellationToken ct)
+    {
+        if (ReportPeriod.Resolve(query, clock) is not { } range) return InvalidRange();
+        return await outcomes.PremiumFunnelAsync(range.From, range.To, ct);
+    }
+
+    [HttpGet("premium-funnel/export")]
+    public Task<IActionResult> ExportPremiumFunnel([FromQuery] ActivityReportQuery query,
+        [FromQuery, RegularExpression(ReportExport.FormatPattern)] string format, CancellationToken ct)
+        => ReportExport.FromAsync(PremiumFunnel(query, ct), format, ReportDocument.PremiumFunnel, this, clock.GetUtcNow(), ct);
+
+    [HttpGet("recommendations")]
+    public async Task<ActionResult<RecommendationUsefulnessReportDto>> RecommendationUsefulness(
+        [FromQuery] ActivityReportQuery query, CancellationToken ct)
+    {
+        if (ReportPeriod.Resolve(query, clock) is not { } range) return InvalidRange();
+        return await outcomes.RecommendationUsefulnessAsync(range.From, range.To, ct);
+    }
+
+    [HttpGet("recommendations/export")]
+    public Task<IActionResult> ExportRecommendationUsefulness([FromQuery] ActivityReportQuery query,
+        [FromQuery, RegularExpression(ReportExport.FormatPattern)] string format, CancellationToken ct)
+        => ReportExport.FromAsync(RecommendationUsefulness(query, ct), format, ReportDocument.RecommendationUsefulness,
+            this, clock.GetUtcNow(), ct);
 
     private ActionResult InvalidRange()
     {

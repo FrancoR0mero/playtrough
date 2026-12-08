@@ -77,6 +77,18 @@ export const routes: Routes = [
     loadComponent: () => import('./features/games/games').then((m) => m.GamesComponent),
   },
   {
+    path: 'reports',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/reports/reports-home').then((m) => m.ReportsHome),
+  },
+  {
+    path: 'library/statistics/progress',
+    canActivate: [authGuard],
+    data: { report: 'progress' },
+    loadComponent: () =>
+      import('./features/reports/outcome-report').then((m) => m.OutcomeReportPage),
+  },
+  {
     path: 'library/statistics/activity',
     canActivate: [authGuard],
     loadComponent: () =>
@@ -225,6 +237,20 @@ export const routes: Routes = [
     data: { minRole: 'Admin' },
     loadComponent: () =>
       import('./features/moderation/moderation-audit').then((m) => m.ModerationAuditPage),
+  },
+  {
+    path: 'admin/reports/premium-funnel',
+    canActivate: [authGuard, roleGuard],
+    data: { minRole: 'Admin', report: 'premium' },
+    loadComponent: () =>
+      import('./features/reports/outcome-report').then((m) => m.OutcomeReportPage),
+  },
+  {
+    path: 'admin/reports/recommendations',
+    canActivate: [authGuard, roleGuard],
+    data: { minRole: 'Admin', report: 'recommendations' },
+    loadComponent: () =>
+      import('./features/reports/outcome-report').then((m) => m.OutcomeReportPage),
   },
   {
     path: 'admin/reports/moderation',

@@ -33,7 +33,7 @@ app-people-search {
   outline: 2px solid var(--color-accent);
   outline-offset: 4px;
 }
-@media (min-width: 768px) and (max-width: 1199px) {
+@media (min-width: 768px) and (max-width: 1399px) {
   .has-mobile-navigation #primary-navigation {
     flex-basis: 100%;
     flex-wrap: wrap;

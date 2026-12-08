@@ -1,9 +1,19 @@
 <section class="page-container report-page" aria-labelledby="moderation-metrics-title">
   <header class="report-header">
-    <a routerLink="/moderation" class="back-link">Volver a la cola de moderación</a>
+    <nav class="report-links" aria-label="Navegación de reportes">
+      <a routerLink="/reports" class="back-link">Volver a reportes</a>
+      <a routerLink="/moderation" class="back-link">Volver a la cola de moderación</a>
+    </nav>
     <h1 id="moderation-metrics-title" class="page-heading text-white">Métricas de moderación</h1>
   </header>
   <form class="filters activity-filters" [formGroup]="period.filters" (ngSubmit)="period.apply()">
+    <div class="period-presets" role="group" aria-label="Períodos rápidos">
+      @for (days of period.presets; track days) {
+        <button class="ui-button secondary" type="button" (click)="period.selectPreset(days)">
+          Últimos {{ days }} días
+        </button>
+      }
+    </div>
     <label
       >Desde
       <input
@@ -167,7 +177,9 @@
                       <td>{{ row.category ?? 'Sin registro' }}</td>
                       <td>{{ row.reviewed }}</td>
                       <td>{{ row.reversed }}</td>
-                      <td>{{ row.reviewed ? percentage(row.reversed, row.reviewed) : 'Sin datos' }}</td>
+                      <td>
+                        {{ row.reviewed ? percentage(row.reversed, row.reviewed) : 'Sin datos' }}
+                      </td>
                     </tr>
                   }
                 </tbody>

@@ -42,5 +42,13 @@ export function createPeriodReport<T>(path: string, failureMessage: string) {
     filters.reset();
     apply();
   };
-  return { path, filters, rangeError, report, requestError, apply, clear };
+  const presets = [30, 90, 365] as const;
+  const selectPreset = (days: (typeof presets)[number]) => {
+    const to = new Date();
+    const from = new Date(to.getTime());
+    from.setUTCDate(from.getUTCDate() - days + 1);
+    filters.setValue({ from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) });
+    apply();
+  };
+  return { path, filters, rangeError, report, requestError, apply, clear, presets, selectPreset };
 }

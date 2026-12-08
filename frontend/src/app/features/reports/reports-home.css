@@ -1,0 +1,60 @@
+.report-directory {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: clamp(1.5rem, 4vw, 3rem);
+  max-width: 73rem;
+}
+
+.report-directory h2 {
+  padding-bottom: 0.6rem;
+  font-size: 1.15rem;
+  font-weight: 650;
+}
+
+.report-directory ul {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.report-directory li + li {
+  border-top: 1px solid var(--line);
+}
+
+.report-directory a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 5.25rem;
+  padding: 0.85rem 1.1rem;
+}
+
+.report-directory a:hover {
+  background: var(--surface-raised);
+}
+
+.report-directory a:focus-visible {
+  outline: 2px solid #cfbeff;
+  outline-offset: -3px;
+}
+
+.report-directory h3 {
+  font-weight: 650;
+}
+
+.report-directory p {
+  margin-top: 0.2rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.link-chevron {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: 0 0 0.5rem;
+  transform: rotate(45deg);
+  border-top: 2px solid #cfbeff;
+  border-right: 2px solid #cfbeff;
+}

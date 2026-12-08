@@ -115,7 +115,74 @@ internal sealed record ReportDocument(string Name, string Title, string Scope, s
             $"{PeriodLabel(data.From, data.To)} Corte {cutoff} UTC.", rows);
     }
 
+    internal static ReportDocument LibraryProgress(LibraryProgressReportDto data)
+    {
+        var rows = new List<ReportRow>
+        {
+            new("Resumen", "", "Juegos agregados que siguen en la biblioteca", data.AddedGames, "juegos"),
+            new("Por jugar al corte", Day(data.BacklogAsOf), "Total actual", data.BacklogCount, "juegos"),
+        };
+        foreach (var item in data.AddedByStatus)
+        {
+            var label = LibraryStatus(item.Status);
+            rows.Add(new("Estado actual de los juegos agregados", label, "Cantidad", item.Count, "juegos"));
+            rows.Add(new("Estado actual de los juegos agregados", label, "Proporción",
+                Percentage(item.Count, data.AddedGames), "%"));
+        }
+        foreach (var item in data.OldestBacklog)
+        {
+            rows.Add(new("Pendientes más antiguos", item.Game, "Agregado el", Day(item.AddedOn), ""));
+            rows.Add(new("Pendientes más antiguos", item.Game, "En biblioteca", item.DaysWaiting, "días"));
+        }
+        return new("library-progress", "Progreso de tu biblioteca",
+            $"Estado al {Day(data.BacklogAsOf)} de los juegos agregados en el período que siguen en la biblioteca. " +
+            "Terminado incluye Completado. La lista de pendientes abarca la biblioteca actual.",
+            PeriodLabel(data.From, data.To), rows);
+    }
+
+    internal static ReportDocument PremiumFunnel(PremiumFunnelReportDto data)
+    {
+        ReportRow[] rows =
+        [
+            new("Etapas de conversión y renovación", "", "Checkouts iniciados", data.CheckoutsStarted, "contratos"),
+            new("Etapas de conversión y renovación", "", "Confirmados por el proveedor", data.CheckoutsReady, "contratos"),
+            new("Etapas de conversión y renovación", "", "Primer cobro aprobado", data.FirstPayments, "contratos"),
+            new("Etapas de conversión y renovación", "", "Elegibles para renovar", data.EligibleForRenewal, "contratos"),
+            new("Etapas de conversión y renovación", "", "Renovación aprobada", data.Renewed, "contratos"),
+            new("Conversión", "", "Primer cobro sobre iniciados", Percentage(data.FirstPayments, data.CheckoutsStarted), "%"),
+            new("Conversión", "", "Renovaron entre los elegibles", Percentage(data.Renewed, data.EligibleForRenewal), "%"),
+            new("Renovaciones", "", "Períodos con rechazo registrado", data.RejectedRenewalPeriods, "períodos"),
+            new("Renovaciones", "", "Períodos con aprobación posterior al rechazo", data.RecoveredRenewalPeriods, "períodos"),
+        ];
+        return new("premium-funnel", "Conversión y renovación Premium",
+            "Contratos que iniciaron checkout durante el período. Son elegibles si finalizó su primer ciclo pagado o ya se registró un cobro de un ciclo posterior.",
+            FormattableString.Invariant($"{PeriodLabel(data.From, data.To)} Corte {data.AsOf:yyyy-MM-dd HH:mm:ss} UTC."), rows);
+    }
+
+    internal static ReportDocument RecommendationUsefulness(RecommendationUsefulnessReportDto data)
+    {
+        var rows = new List<ReportRow>();
+        AddRows("Resumen", "", data.Generations, data.Suggested, data.Helpful, data.Unhelpful, data.Unrated);
+        foreach (var item in data.Months)
+            AddRows("Por mes", Month(item.Month), item.Generations, item.Suggested, item.Helpful, item.Unhelpful, item.Unrated);
+        return new("recommendations", "Utilidad de las recomendaciones",
+            "Resultados agrupados por fecha de generación con la valoración actual de cada sugerencia.",
+            PeriodLabel(data.From, data.To), rows);
+
+        void AddRows(string section, string detail, int generations, int suggested, int helpful, int unhelpful, int unrated)
+        {
+            rows.Add(new(section, detail, "Generaciones", generations, "listas"));
+            rows.Add(new(section, detail, "Juegos sugeridos", suggested, "sugerencias"));
+            rows.Add(new(section, detail, "Valoradas como útiles", helpful, "sugerencias"));
+            rows.Add(new(section, detail, "Valoradas como no útiles", unhelpful, "sugerencias"));
+            rows.Add(new(section, detail, "Sin valoración", unrated, "sugerencias"));
+            rows.Add(new(section, detail, "Utilidad entre las valoradas", Percentage(helpful, helpful + unhelpful), "%"));
+            rows.Add(new(section, detail, "Sugerencias valoradas", Percentage(helpful + unhelpful, suggested), "%"));
+        }
+    }
+
     private static string PeriodLabel(DateOnly from, DateOnly to) => FormattableString.Invariant($"{from:yyyy-MM-dd} a {to:yyyy-MM-dd} UTC.");
+    private static string Day(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     private static string Month(DateOnly month) => month.ToString("yyyy-MM", CultureInfo.InvariantCulture);
     private static decimal? Percentage(int count, int total) => total == 0 ? null : Math.Round(100m * count / total, 1);
 

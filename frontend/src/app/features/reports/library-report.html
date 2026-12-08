@@ -1,8 +1,14 @@
 <section class="page-container report-page" aria-labelledby="library-report-title">
   <header class="report-header">
-    <a routerLink="/library" class="back-link">Volver a tu biblioteca</a>
+    <nav class="report-links" aria-label="Navegación de reportes">
+      <a routerLink="/reports" class="back-link">Volver a reportes</a>
+      <a routerLink="/library" class="back-link">Volver a tu biblioteca</a>
+    </nav>
     <h1 id="library-report-title" class="page-heading text-white">Estadísticas de tu biblioteca</h1>
-    <a routerLink="/library/statistics/activity" class="back-link">Ver actividad y rachas</a>
+    <div class="report-links">
+      <a routerLink="/library/statistics/activity" class="back-link">Ver actividad y rachas</a>
+      <a routerLink="/library/statistics/progress" class="back-link">Ver progreso de biblioteca</a>
+    </div>
   </header>
 
   <form class="filters" [formGroup]="filters" (ngSubmit)="applyFilters()">

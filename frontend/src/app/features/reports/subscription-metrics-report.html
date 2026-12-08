@@ -1,11 +1,21 @@
 <section class="page-container report-page" aria-labelledby="subscription-metrics-title">
   <header class="report-header">
-    <a routerLink="/admin/roles" class="back-link">Volver a roles de usuarios</a>
+    <nav class="report-links" aria-label="Navegación de reportes">
+      <a routerLink="/reports" class="back-link">Volver a reportes</a>
+      <a routerLink="/admin/roles" class="back-link">Volver a roles de usuarios</a>
+    </nav>
     <h1 id="subscription-metrics-title" class="page-heading text-white">
       Métricas de suscripciones
     </h1>
   </header>
   <form class="filters activity-filters" [formGroup]="period.filters" (ngSubmit)="period.apply()">
+    <div class="period-presets" role="group" aria-label="Períodos rápidos">
+      @for (days of period.presets; track days) {
+        <button class="ui-button secondary" type="button" (click)="period.selectPreset(days)">
+          Últimos {{ days }} días
+        </button>
+      }
+    </div>
     <label
       >Desde
       <input
