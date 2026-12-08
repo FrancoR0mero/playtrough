@@ -73,6 +73,7 @@ export class ReportDownload {
   private readonly destroyRef = inject(DestroyRef);
   readonly path = input.required<string>();
   readonly filters = input<DownloadFilters>({});
+  readonly fileName = input<string>();
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly downloaded = signal(false);
@@ -98,7 +99,7 @@ export class ReportDownload {
           const url = URL.createObjectURL(file);
           const link = this.document.createElement('a');
           link.href = url;
-          link.download = `playtrough-${path.split('/').at(-1)}.${format}`;
+          link.download = `playtrough-${this.fileName() ?? path.split('/').at(-1)}.${format}`;
           link.hidden = true;
           this.document.body.append(link);
           link.click();

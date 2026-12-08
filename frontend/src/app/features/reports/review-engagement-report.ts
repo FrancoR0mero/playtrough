@@ -1,0 +1,68 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ReactiveFormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { createPeriodReport, reportDateLabel } from './period-report';
+import { ReportDownload } from './report-download';
+
+interface ReviewEngagementRow {
+  reviewId: number;
+  gameId: number;
+  game: string;
+  username: string;
+  publishedAt: string;
+  entryId: number | null;
+  likes: number;
+  dislikes: number;
+  comments: number;
+}
+
+interface ReviewEngagementReport {
+  from: string | null;
+  to: string | null;
+  totals: { reviews: number; likes: number; dislikes: number; comments: number };
+  byLikes: ReviewEngagementRow[];
+  byDislikes: ReviewEngagementRow[];
+  byComments: ReviewEngagementRow[];
+}
+
+const rankings = [
+  { key: 'byLikes', metric: 'likes', label: 'Más likes' },
+  { key: 'byDislikes', metric: 'dislikes', label: 'Más dislikes' },
+  { key: 'byComments', metric: 'comments', label: 'Más comentarios' },
+] as const;
+const count = new Intl.NumberFormat('es-AR');
+const percent = new Intl.NumberFormat('es-AR', { style: 'percent', maximumFractionDigits: 1 });
+
+@Component({
+  selector: 'app-review-engagement-report',
+  imports: [ReactiveFormsModule, RouterLink, ReportDownload],
+  templateUrl: './review-engagement-report.html',
+  styleUrls: ['./library-report.css', './period-report.css', './review-engagement-report.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ReviewEngagementReportPage {
+  protected readonly global = inject(ActivatedRoute).snapshot.data['global'] === true;
+  protected readonly title = this.global
+    ? 'Ranking de reseñas de juegos'
+    : 'Impacto de mis reseñas';
+  protected readonly period = createPeriodReport<ReviewEngagementReport>(
+    this.global ? '/reports/reviews' : '/reports/me/reviews',
+    'No pudimos cargar la interacción de las reseñas.',
+  );
+  protected readonly rankings = rankings;
+  protected readonly selected = signal<(typeof rankings)[number]>(rankings[0]);
+  protected readonly rows = computed(() =>
+    this.period.report.hasValue() ? this.period.report.value()[this.selected().key] : [],
+  );
+  protected readonly summaryLabels = [
+    { key: 'reviews', label: 'Reseñas' },
+    { key: 'likes', label: 'Likes recibidos' },
+    { key: 'dislikes', label: 'Dislikes recibidos' },
+    { key: 'comments', label: 'Comentarios' },
+  ] as const;
+  protected readonly dayLabel = reportDateLabel;
+  protected readonly publishedLabel = (date: string) => reportDateLabel(date.slice(0, 10));
+  protected readonly countLabel = (number: number) => count.format(number);
+  protected readonly positiveShare = (likes: number, dislikes: number) =>
+    percent.format(likes / (likes + dislikes));
+}

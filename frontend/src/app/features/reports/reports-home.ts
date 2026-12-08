@@ -27,6 +27,18 @@ export class ReportsHome {
       title: 'Actividad y rachas',
       detail: 'Cambios en tu biblioteca, reseñas, rachas y comparación Premium.',
     },
+    {
+      path: '/reports/reviews',
+      title: 'Impacto de mis reseñas',
+      detail: 'Likes, dislikes y comentarios que recibieron tus reseñas de juegos.',
+    },
+  ];
+  private readonly communityReports = [
+    {
+      path: '/reports/reviews/ranking',
+      title: 'Ranking de reseñas de juegos',
+      detail: 'Reseñas públicas con más likes, dislikes y comentarios.',
+    },
   ];
   private readonly adminReports = [
     {
@@ -59,6 +71,7 @@ export class ReportsHome {
   protected readonly groups = computed(() => {
     const groups = [
       { id: 'personal-reports-title', title: 'Mis reportes', items: this.personalReports },
+      { id: 'community-reports-title', title: 'Comunidad', items: this.communityReports },
     ];
     if (this.auth.hasRole('Admin')) {
       groups.push({ id: 'admin-reports-title', title: 'Administración', items: this.adminReports });

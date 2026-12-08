@@ -181,10 +181,53 @@ internal sealed record ReportDocument(string Name, string Title, string Scope, s
         }
     }
 
+    internal static ReportDocument ReviewEngagement(ReviewEngagementReportDto data, bool global)
+    {
+        var rows = new List<ReportRow>
+        {
+            new("Resumen", "", "Reseñas", data.Totals.Reviews, "reseñas"),
+            new("Resumen", "", "Likes", data.Totals.Likes, "reacciones"),
+            new("Resumen", "", "Dislikes", data.Totals.Dislikes, "reacciones"),
+            new("Resumen", "", "Comentarios", data.Totals.Comments, "comentarios"),
+            new("Resumen", "", "Likes entre las reacciones", Percentage(data.Totals.Likes, data.Totals.Likes + data.Totals.Dislikes), "%"),
+        };
+        AddRanking("Más likes", data.ByLikes);
+        AddRanking("Más dislikes", data.ByDislikes);
+        AddRanking("Más comentarios", data.ByComments);
+        var scope = global ? "Reseñas públicas visibles para la cuenta autenticada." : "Reseñas vigentes de la cuenta autenticada.";
+        return new(global ? "reviews-global" : "reviews-personal", global ? "Ranking de reseñas de juegos" : "Impacto de mis reseñas",
+            scope + " Reacciones directas y comentarios de la publicación asociada. Valores actuales.",
+            data.From is { } from && data.To is { } to ? PeriodLabel(from, to) : "Todo el historial.", rows);
+
+        void AddRanking(string section, IReadOnlyList<ReviewEngagementRow> ranking)
+        {
+            for (var index = 0; index < ranking.Count; index++)
+            {
+                var item = ranking[index];
+                var position = (index + 1).ToString(CultureInfo.InvariantCulture);
+                rows.Add(new(section, position, "Juego", GameLabel(item.Game), ""));
+                rows.Add(new(section, position, "ID de reseña", item.ReviewId, ""));
+                if (global) rows.Add(new(section, position, "Autor", item.Username, ""));
+                rows.Add(new(section, position, "Publicada el", Day(DateOnly.FromDateTime(item.PublishedAt)), ""));
+                rows.Add(new(section, position, "Likes", item.Likes, "reacciones"));
+                rows.Add(new(section, position, "Dislikes", item.Dislikes, "reacciones"));
+                rows.Add(new(section, position, "Comentarios", item.Comments, "comentarios"));
+            }
+        }
+    }
+
+    private static string GameLabel(string game)
+    {
+        if (game.Length <= ReportExport.MaxCellLength) return game;
+        var length = ReportExport.MaxCellLength - 1;
+        if (char.IsHighSurrogate(game[length - 1])) length--;
+        return game[..length] + "…";
+    }
+
     private static string PeriodLabel(DateOnly from, DateOnly to) => FormattableString.Invariant($"{from:yyyy-MM-dd} a {to:yyyy-MM-dd} UTC.");
     private static string Day(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     private static string Month(DateOnly month) => month.ToString("yyyy-MM", CultureInfo.InvariantCulture);
-    private static decimal? Percentage(int count, int total) => total == 0 ? null : Math.Round(100m * count / total, 1);
+    private static decimal? Percentage(long count, long total) => total == 0 ? null : Math.Round(100m * count / total, 1);
 
     private static string LibraryStatus(string status) => status switch
     {

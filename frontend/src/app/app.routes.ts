@@ -77,6 +77,23 @@ export const routes: Routes = [
     loadComponent: () => import('./features/games/games').then((m) => m.GamesComponent),
   },
   {
+    path: 'reports/reviews/ranking',
+    canActivate: [authGuard],
+    data: { global: true },
+    loadComponent: () =>
+      import('./features/reports/review-engagement-report').then(
+        (m) => m.ReviewEngagementReportPage,
+      ),
+  },
+  {
+    path: 'reports/reviews',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/reports/review-engagement-report').then(
+        (m) => m.ReviewEngagementReportPage,
+      ),
+  },
+  {
     path: 'reports',
     canActivate: [authGuard],
     loadComponent: () => import('./features/reports/reports-home').then((m) => m.ReportsHome),
@@ -237,6 +254,11 @@ export const routes: Routes = [
     data: { minRole: 'Admin' },
     loadComponent: () =>
       import('./features/moderation/moderation-audit').then((m) => m.ModerationAuditPage),
+  },
+  {
+    path: 'admin/reports/reviews',
+    pathMatch: 'full',
+    redirectTo: '/reports/reviews/ranking',
   },
   {
     path: 'admin/reports/premium-funnel',

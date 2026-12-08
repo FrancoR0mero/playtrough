@@ -1,0 +1,213 @@
+<section class="page-container report-page" aria-labelledby="review-report-title">
+  <header class="report-header">
+    <a routerLink="/reports" class="back-link">Volver a reportes</a>
+    <h1 id="review-report-title" class="page-heading text-white">{{ title }}</h1>
+    <p class="note">
+      {{
+        global
+          ? 'Reseñas de juegos de cuentas públicas visibles para vos.'
+          : 'Interacciones en las reseñas de juegos que publicaste.'
+      }}
+      Los likes y dislikes se cuentan en la reseña. Los comentarios se cuentan en su publicación
+      asociada.
+    </p>
+  </header>
+
+  <form
+    class="filters activity-filters"
+    [formGroup]="period.filters"
+    (ngSubmit)="period.apply()"
+    aria-label="Fecha de publicación de las reseñas"
+  >
+    <p class="period-presets note">
+      Filtrá por fecha de publicación. Los conteos muestran las interacciones actuales.
+    </p>
+    <div class="period-presets" role="group" aria-label="Períodos rápidos">
+      @for (days of period.presets; track days) {
+        <button class="ui-button secondary" type="button" (click)="period.selectPreset(days)">
+          Últimos {{ days }} días
+        </button>
+      }
+    </div>
+    <label
+      >Desde
+      <input
+        class="ui-input"
+        type="date"
+        formControlName="from"
+        [attr.aria-invalid]="period.rangeError() || null"
+      />
+    </label>
+    <label
+      >Hasta
+      <input
+        class="ui-input"
+        type="date"
+        formControlName="to"
+        [attr.aria-invalid]="period.rangeError() || null"
+      />
+    </label>
+    <div class="filter-actions">
+      <button type="submit" class="ui-button primary">Aplicar período</button>
+      <button type="button" class="ui-button secondary" (click)="period.clear()">
+        Todo el historial
+      </button>
+    </div>
+  </form>
+  @if (period.rangeError()) {
+    <p role="alert" class="message error">
+      La fecha final debe ser igual o posterior a la inicial.
+    </p>
+  }
+
+  <div [attr.aria-busy]="period.report.isLoading()">
+    @if (period.report.isLoading()) {
+      <p class="message" role="status">Cargando interacciones…</p>
+    } @else if (period.report.error()) {
+      <p class="message error" role="alert">{{ period.requestError() }}</p>
+      <button class="ui-button secondary message" type="button" (click)="period.report.reload()">
+        Reintentar
+      </button>
+    } @else if (period.report.hasValue()) {
+      @let result = period.report.value();
+      <app-report-download
+        [path]="period.path"
+        [fileName]="global ? 'reviews-global' : 'reviews-personal'"
+        [filters]="{ from: result.from ?? undefined, to: result.to ?? undefined }"
+      />
+      <p class="period">
+        @if (result.from && result.to) {
+          Reseñas publicadas del
+          <time [attr.datetime]="result.from">{{ dayLabel(result.from) }}</time> al
+          <time [attr.datetime]="result.to">{{ dayLabel(result.to) }}</time
+          >.
+        } @else {
+          Todo el historial
+        }
+      </p>
+      <section class="report-sheet report-body" aria-labelledby="review-totals">
+        <h2 id="review-totals">Interacciones recibidas</h2>
+        <dl class="review-totals">
+          @for (metric of summaryLabels; track metric.key) {
+            <div>
+              <dt>{{ metric.label }}</dt>
+              <dd>{{ countLabel(result.totals[metric.key]) }}</dd>
+            </div>
+          }
+        </dl>
+        @if (result.totals.likes + result.totals.dislikes > 0) {
+          <p class="note">
+            El {{ positiveShare(result.totals.likes, result.totals.dislikes) }} de las reacciones
+            fueron likes.
+          </p>
+        }
+      </section>
+      @if (result.totals.reviews) {
+        <section class="report-sheet" aria-labelledby="review-ranking">
+          <div class="report-body">
+            <h2 id="review-ranking">
+              {{ global ? 'Reseñas destacadas' : 'Tus reseñas destacadas' }}
+            </h2>
+            <div class="breakdowns" role="group" aria-label="Orden del ranking">
+              @for (ranking of rankings; track ranking.key) {
+                <button
+                  class="ui-button"
+                  type="button"
+                  [attr.aria-pressed]="selected().key === ranking.key"
+                  (click)="selected.set(ranking)"
+                >
+                  {{ ranking.label }}
+                </button>
+              }
+            </div>
+            @let entries = rows();
+            @if (entries.length) {
+              @let metric = selected().metric;
+              <div
+                class="data-table review-table"
+                role="region"
+                aria-label="Ranking de reseñas"
+                tabindex="0"
+              >
+                <table>
+                  <caption class="sr-only">
+                    {{
+                      selected().label
+                    }}
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Reseña</th>
+                      <th scope="col" [attr.aria-sort]="metric === 'likes' ? 'descending' : null">
+                        Likes
+                      </th>
+                      <th
+                        scope="col"
+                        [attr.aria-sort]="metric === 'dislikes' ? 'descending' : null"
+                      >
+                        Dislikes
+                      </th>
+                      <th
+                        scope="col"
+                        [attr.aria-sort]="metric === 'comments' ? 'descending' : null"
+                      >
+                        Comentarios
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of entries; track row.reviewId) {
+                      <tr>
+                        <th scope="row">
+                          @if (row.entryId !== null) {
+                            <a [routerLink]="['/entries', row.entryId]">{{ row.game }}</a>
+                          } @else {
+                            <a [routerLink]="['/games/local', row.gameId, 'reviews']">{{
+                              row.game
+                            }}</a>
+                          }
+                          <span class="review-meta">
+                            @if (global) {
+                              <span>{{ row.username }}</span>
+                            }
+                            <time [attr.datetime]="row.publishedAt">{{
+                              publishedLabel(row.publishedAt)
+                            }}</time>
+                          </span>
+                          <span class="rank-track" aria-hidden="true">
+                            <span [style.width.%]="(100 * row[metric]) / entries[0][metric]"></span>
+                          </span>
+                        </th>
+                        <td [class.selected-count]="metric === 'likes'">
+                          {{ countLabel(row.likes) }}
+                        </td>
+                        <td [class.selected-count]="metric === 'dislikes'">
+                          {{ countLabel(row.dislikes) }}
+                        </td>
+                        <td [class.selected-count]="metric === 'comments'">
+                          {{ countLabel(row.comments) }}
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p class="message" role="status">
+                Las reseñas del período todavía no tienen interacciones de este tipo.
+              </p>
+            }
+          </div>
+        </section>
+      } @else {
+        <p class="message" role="status">
+          {{
+            global
+              ? 'No hay reseñas públicas para el período elegido.'
+              : 'No hay reseñas tuyas para el período elegido.'
+          }}
+        </p>
+      }
+    }
+  </div>
+</section>

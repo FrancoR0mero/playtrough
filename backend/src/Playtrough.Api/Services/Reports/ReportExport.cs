@@ -8,7 +8,7 @@ internal static class ReportExport
 {
     internal const string FormatPattern = "^(csv|pdf)$";
     internal const int MaxRows = 2000;
-    private const int MaxCellLength = 256;
+    internal const int MaxCellLength = 256;
     private const int MaxCharacters = 256 * 1024;
 
     internal static async Task<IActionResult> FromAsync<T>(Task<ActionResult<T>> read, string format,
@@ -64,7 +64,7 @@ internal static class ReportExport
             void Write(ReportRow row)
             {
                 var cells = row.Cells(CultureInfo.InvariantCulture);
-                var value = row.Value is int or double or decimal ? cells[2] : QuoteText(cells[2]);
+                var value = row.Value is int or long or double or decimal ? cells[2] : QuoteText(cells[2]);
                 writer.WriteLine(string.Join(',', QuoteText(row.Section), QuoteText(cells[0]),
                     QuoteText(cells[1]), value, QuoteText(cells[3])));
             }

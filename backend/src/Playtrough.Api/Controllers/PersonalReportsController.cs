@@ -14,7 +14,7 @@ namespace Playtrough.Api.Controllers;
 [ApiController, Authorize, Route("api/reports/me"), Tags("Reports")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class PersonalReportsController(LibraryReports library, ActivityReports activity, EntitlementService entitlements,
-    OutcomeReports outcomes, TimeProvider clock) : ControllerBase
+    OutcomeReports outcomes, ReviewEngagementReports engagement, TimeProvider clock) : ControllerBase
 {
     /// <summary>Consultar estadísticas de la biblioteca de la cuenta autenticada.</summary>
     /// <remarks>Los años de lanzamiento son inclusivos. Un juego multigénero cuenta una vez por género y una vez en el total.</remarks>
@@ -121,4 +121,37 @@ public sealed class PersonalReportsController(LibraryReports library, ActivityRe
     public Task<IActionResult> ExportLibraryProgress([FromQuery] ActivityReportQuery query,
         [FromQuery, RegularExpression(ReportExport.FormatPattern)] string format, CancellationToken ct)
         => ReportExport.FromAsync(LibraryProgress(query, ct), format, ReportDocument.LibraryProgress, this, clock.GetUtcNow(), ct);
+
+    [HttpGet("reviews")]
+    public Task<ActionResult<ReviewEngagementReportDto>> Reviews([FromQuery] ActivityReportQuery query, CancellationToken ct)
+        => ReadReviewReportAsync(query, global: false, ct);
+
+    [HttpGet("/api/reports/reviews")]
+    public Task<ActionResult<ReviewEngagementReportDto>> ReviewRanking([FromQuery] ActivityReportQuery query, CancellationToken ct)
+        => ReadReviewReportAsync(query, global: true, ct);
+
+    private async Task<ActionResult<ReviewEngagementReportDto>> ReadReviewReportAsync(
+        ActivityReportQuery query, bool global, CancellationToken ct)
+    {
+        if (JwtHubUserIdProvider.GetUserId(User) is not { } subject) return Challenge();
+        if (ReportPeriod.Resolve(query, clock) is not { } range)
+        {
+            ModelState.AddModelError("range", "Elegí un período de hasta 366 días entre 1970 y hoy, con la fecha inicial primero.");
+            return ValidationProblem(ModelState);
+        }
+        return await engagement.ReadAsync(int.Parse(subject, CultureInfo.InvariantCulture), global,
+            query.From is null && query.To is null ? null : range, ct);
+    }
+
+    [HttpGet("reviews/export")]
+    public Task<IActionResult> ExportReviews([FromQuery] ActivityReportQuery query,
+        [FromQuery, RegularExpression(ReportExport.FormatPattern)] string format, CancellationToken ct)
+        => ReportExport.FromAsync(Reviews(query, ct), format, report => ReportDocument.ReviewEngagement(report, global: false),
+            this, clock.GetUtcNow(), ct);
+
+    [HttpGet("/api/reports/reviews/export")]
+    public Task<IActionResult> ExportReviewRanking([FromQuery] ActivityReportQuery query,
+        [FromQuery, RegularExpression(ReportExport.FormatPattern)] string format, CancellationToken ct)
+        => ReportExport.FromAsync(ReviewRanking(query, ct), format, report => ReportDocument.ReviewEngagement(report, global: true),
+            this, clock.GetUtcNow(), ct);
 }
