@@ -1,0 +1,16 @@
+.report-header .note {
+  max-width: 70ch;
+  margin-top: 0.5rem;
+}
+
+.game-trends table a {
+  color: #e0d3ff;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+@media (max-width: 460px) {
+  .game-trends :is(td, th) {
+    font-size: 0.75rem;
+  }
+}

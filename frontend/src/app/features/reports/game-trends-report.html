@@ -1,0 +1,118 @@
+<section class="page-container report-page" aria-labelledby="game-trends-title">
+  <header class="report-header">
+    <a routerLink="/reports" class="back-link">Volver a reportes</a>
+    <h1 id="game-trends-title" class="page-heading text-white">Juegos en tendencia</h1>
+    <p class="note">
+      Los 10 juegos que más personas agregaron a sus bibliotecas públicas. Cada persona cuenta una
+      vez por juego y período.
+    </p>
+  </header>
+  <form class="filters activity-filters" [formGroup]="period.filters" (ngSubmit)="period.apply()">
+    <div class="period-presets" role="group" aria-label="Períodos rápidos">
+      @for (days of period.presets; track days) {
+        <button class="ui-button secondary" type="button" (click)="period.selectPreset(days)">
+          Últimos {{ days }} días
+        </button>
+      }
+    </div>
+    <label
+      >Desde
+      <input
+        class="ui-input"
+        type="date"
+        formControlName="from"
+        [attr.aria-invalid]="period.rangeError() || null"
+      />
+    </label>
+    <label
+      >Hasta
+      <input
+        class="ui-input"
+        type="date"
+        formControlName="to"
+        [attr.aria-invalid]="period.rangeError() || null"
+      />
+    </label>
+    <div class="filter-actions">
+      <button class="ui-button primary" type="submit">Aplicar período</button>
+      <button class="ui-button secondary" type="button" (click)="period.clear()">Limpiar</button>
+    </div>
+  </form>
+  @if (period.rangeError()) {
+    <p role="alert" class="message error">
+      La fecha final debe ser igual o posterior a la inicial.
+    </p>
+  }
+  <div [attr.aria-busy]="period.report.isLoading()">
+    @if (period.report.isLoading()) {
+      <p class="message" role="status">Cargando juegos en tendencia…</p>
+    } @else if (period.report.error()) {
+      <p class="message error" role="alert">{{ period.requestError() }}</p>
+      <button class="ui-button secondary message" type="button" (click)="period.report.reload()">
+        Reintentar
+      </button>
+    } @else if (period.report.hasValue()) {
+      @let result = period.report.value();
+      <app-report-download [path]="period.path" [filters]="{ from: result.from, to: result.to }" />
+      <section class="report-sheet report-body game-trends" aria-labelledby="most-added-title">
+        <h2 id="most-added-title">Juegos más agregados</h2>
+        <p class="period">
+          Seleccionado del
+          <time [attr.datetime]="result.from">{{ dateLabel(result.from) }}</time> al
+          <time [attr.datetime]="result.to">{{ dateLabel(result.to) }}</time
+          >.
+        </p>
+        <p class="period">
+          Anterior del
+          <time [attr.datetime]="result.previousFrom">{{ dateLabel(result.previousFrom) }}</time> al
+          <time [attr.datetime]="result.previousTo">{{ dateLabel(result.previousTo) }}</time
+          >.
+        </p>
+        @if (result.games.length) {
+          <div class="chart" [style.height.px]="80 + result.games.length * 40">
+            <canvas
+              baseChart
+              [type]="'bar'"
+              [data]="chartData()"
+              [options]="chartOptions"
+              aria-hidden="true"
+            ></canvas>
+          </div>
+          <div class="data-table">
+            <table>
+              <caption class="sr-only">
+                Personas que agregaron cada juego por período
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Juego</th>
+                  <th scope="col" aria-sort="descending">Seleccionado</th>
+                  <th scope="col">Anterior</th>
+                  <th scope="col">Variación</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of result.games; track row.gameId) {
+                  <tr>
+                    <th scope="row">
+                      <a
+                        [routerLink]="['/games/local', row.gameId, 'reviews']"
+                        [attr.aria-label]="'Ver reseñas de ' + row.game"
+                        >{{ row.game }}</a
+                      >
+                    </th>
+                    <td>{{ countLabel(row.currentAdds) }}</td>
+                    <td>{{ countLabel(row.previousAdds) }}</td>
+                    <td>{{ changeLabel(row.currentAdds - row.previousAdds) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="message" role="status">No se registraron juegos agregados en este período.</p>
+        }
+      </section>
+    }
+  </div>
+</section>

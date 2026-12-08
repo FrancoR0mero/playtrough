@@ -77,6 +77,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/games/games').then((m) => m.GamesComponent),
   },
   {
+    path: 'reports/games/trending',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/reports/game-trends-report').then((m) => m.GameTrendsReportPage),
+  },
+  {
     path: 'reports/reviews/ranking',
     canActivate: [authGuard],
     data: { global: true },

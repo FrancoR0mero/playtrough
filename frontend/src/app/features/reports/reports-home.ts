@@ -35,6 +35,11 @@ export class ReportsHome {
   ];
   private readonly communityReports = [
     {
+      path: '/reports/games/trending',
+      title: 'Juegos en tendencia',
+      detail: 'Juegos que más personas agregaron a su biblioteca y cómo cambió su popularidad.',
+    },
+    {
       path: '/reports/reviews/ranking',
       title: 'Ranking de reseñas de juegos',
       detail: 'Reseñas públicas con más likes, dislikes y comentarios.',

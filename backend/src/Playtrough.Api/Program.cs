@@ -336,6 +336,7 @@ builder.Services.AddScoped<ModerationMetricsReports>();
 builder.Services.AddScoped<SubscriptionMetricsReports>();
 builder.Services.AddScoped<OutcomeReports>();
 builder.Services.AddScoped<ReviewEngagementReports>();
+builder.Services.AddScoped<GameTrendReports>();
 builder.Services.AddScoped<IReviewService, ReviewService>();
 builder.Services.AddScoped<TimelineWriter>();
 builder.Services.AddScoped<TimelineBackfillService>();

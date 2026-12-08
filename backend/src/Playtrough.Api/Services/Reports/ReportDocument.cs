@@ -216,6 +216,23 @@ internal sealed record ReportDocument(string Name, string Title, string Scope, s
         }
     }
 
+    internal static ReportDocument GameTrends(GameTrendsReportDto data)
+    {
+        var rows = new List<ReportRow>();
+        for (var index = 0; index < data.Games.Count; index++)
+        {
+            var item = data.Games[index];
+            var place = (index + 1).ToString(CultureInfo.InvariantCulture);
+            rows.Add(new("Ranking", place, "Juego", GameLabel(item.Game), ""));
+            rows.Add(new("Ranking", place, "Período seleccionado", item.CurrentAdds, "personas"));
+            rows.Add(new("Ranking", place, "Período anterior", item.PreviousAdds, "personas"));
+            rows.Add(new("Ranking", place, "Variación", item.CurrentAdds - item.PreviousAdds, "personas"));
+        }
+        return new("games-trending", "Juegos en tendencia",
+            "Altas registradas en bibliotecas públicas visibles para la cuenta autenticada. Cada persona cuenta una vez por juego y período.",
+            $"Seleccionado del {PeriodLabel(data.From, data.To)} Anterior del {PeriodLabel(data.PreviousFrom, data.PreviousTo)}", rows);
+    }
+
     private static string GameLabel(string game)
     {
         if (game.Length <= ReportExport.MaxCellLength) return game;
