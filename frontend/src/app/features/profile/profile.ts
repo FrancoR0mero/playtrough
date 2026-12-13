@@ -20,6 +20,7 @@ import { RelationshipDto } from '../friends/models/friend';
 import { AuthService } from '../auth/services/auth';
 import { createRateLimitCooldown } from '../auth/rate-limit-cooldown';
 import { UserAvatarComponent } from '../../shared/components/user-avatar/user-avatar';
+import { PremiumBadgeComponent } from '../../shared/components/premium-badge/premium-badge';
 import { MyProfileDto, ProfileDto } from './models/user';
 import { UsersService } from './services/users';
 import { profileError } from './profile-error';
@@ -36,6 +37,7 @@ import { TIMELINE_TEXT } from '../timeline/timeline-text';
     ReportContentComponent,
     RouterLink,
     UserAvatarComponent,
+    PremiumBadgeComponent,
     FriendshipButtonComponent,
     FriendsPreviewComponent,
     ProfileRestrictionComponent,
@@ -43,6 +45,7 @@ import { TIMELINE_TEXT } from '../timeline/timeline-text';
     TimelineComponent,
   ],
   templateUrl: './profile.html',
+  styleUrls: ['./premium-themes.css', './profile.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProfileComponent {

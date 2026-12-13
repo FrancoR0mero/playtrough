@@ -16,8 +16,6 @@ namespace Playtrough.Api.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class PremiumAppearanceController(AppDbContext db, EntitlementService entitlements) : ControllerBase
 {
-    private const string Classic = "classic";
-
     /// <summary>Consultar la apariencia Premium vigente de la cuenta autenticada.</summary>
     [HttpGet]
     public async Task<ActionResult<PremiumAppearanceDto>> Mine(CancellationToken ct)
@@ -36,11 +34,11 @@ public sealed class PremiumAppearanceController(AppDbContext db, EntitlementServ
     {
         if (UserId() is not { } id) return Challenge();
         var access = await entitlements.ResolveAsync(id, ct);
-        if (!CanCustomize(access))
+        if (!access.HasPremiumAppearance)
             return Problem(statusCode: StatusCodes.Status403Forbidden, title: "La personalización requiere Premium vigente.",
                 extensions: new Dictionary<string, object?> { ["code"] = "premium_required" });
 
-        var storedTheme = request.Theme == Classic ? null : request.Theme;
+        var storedTheme = PremiumThemes.ToStorage(request.Theme);
         var concurrencyStamp = Guid.NewGuid().ToString("N");
         var changed = await db.Users.Where(item => item.Id == id && item.ClosedAt == null)
             .ExecuteUpdateAsync(update => update.SetProperty(item => item.PremiumTheme, storedTheme)
@@ -49,12 +47,8 @@ public sealed class PremiumAppearanceController(AppDbContext db, EntitlementServ
         return Describe(access, storedTheme);
     }
 
-    private static bool CanCustomize(EntitlementService.Access access) =>
-        access.Benefits.Any(benefit => benefit.Key == PlanBenefit.PremiumAppearance && benefit.IsAvailable);
-
-    private static PremiumAppearanceDto Describe(EntitlementService.Access access, string? theme) => CanCustomize(access)
-        ? new(true, theme ?? Classic, access.AccessEndsAt)
-        : new(false, null, null);
+    private static PremiumAppearanceDto Describe(EntitlementService.Access access, string? theme) =>
+        new(access.HasPremiumAppearance, access.VisiblePremiumTheme(theme), access.HasPremiumAppearance ? access.AccessEndsAt : null);
 
     private int? UserId() => JwtHubUserIdProvider.GetUserId(User) is { } subject
         ? int.Parse(subject, CultureInfo.InvariantCulture) : null;

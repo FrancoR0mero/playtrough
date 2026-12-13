@@ -11,6 +11,9 @@ public sealed class EntitlementService(AppDbContext db, TimeProvider clock, Subs
         SubscriptionPlan? EffectivePlan, IReadOnlyList<PlanBenefitDto> Benefits)
     {
         internal string PlanCode => EffectivePlan?.Code.ToString().ToLowerInvariant() ?? "free";
+        internal bool HasPremiumAppearance => Benefits.Any(benefit => benefit.Key == PlanBenefit.PremiumAppearance && benefit.IsAvailable);
+
+        internal string? VisiblePremiumTheme(string? theme) => HasPremiumAppearance ? theme ?? PremiumThemes.Classic : null;
     }
 
     internal async Task<Access> ResolveAsync(int userId, CancellationToken ct)

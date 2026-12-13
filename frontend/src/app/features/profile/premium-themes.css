@@ -1,0 +1,28 @@
+[data-premium-theme='nebula'] {
+  --premium-accent: #c9a4ff;
+  --premium-cover-light: #643ca0;
+  --premium-cover-dark: #252040;
+}
+
+[data-premium-theme='glacial'] {
+  --premium-accent: #82dbe4;
+  --premium-cover-light: #236575;
+  --premium-cover-dark: #152e3a;
+}
+
+[data-premium-theme='solar'] {
+  --premium-accent: #f6c686;
+  --premium-cover-light: #925232;
+  --premium-cover-dark: #382720;
+}
+
+.premium-cover {
+  background:
+    repeating-linear-gradient(125deg, transparent 0 48px, #fff1 49px 50px, transparent 51px 72px),
+    linear-gradient(110deg, var(--premium-cover-dark), var(--premium-cover-light));
+}
+
+.premium-avatar {
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--premium-accent, transparent);
+}

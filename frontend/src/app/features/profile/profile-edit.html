@@ -52,6 +52,33 @@
         }
       </p>
     </div>
+    @if (canCustomize()) {
+      <fieldset class="premium-picker" [disabled]="saving() || avatarBusy()">
+        <legend class="text-sm font-semibold text-white">Personalización Premium</legend>
+        <div class="theme-options">
+          @for (option of themes; track option.value) {
+            <label class="theme-option" [attr.data-premium-theme]="option.value">
+              <input type="radio" formControlName="premiumTheme" [value]="option.value" />
+              <span>{{ option.label }}</span>
+            </label>
+          }
+        </div>
+        <p class="mt-4 mb-2 text-sm font-medium text-slate-300">Vista previa</p>
+        <div class="theme-preview" [attr.data-premium-theme]="previewTheme()">
+          <div class="theme-preview-identity">
+            @if (previewTheme() !== 'classic') {
+              <div class="premium-cover theme-preview-cover" aria-hidden="true"></div>
+            }
+            <app-user-avatar class="premium-avatar" [username]="previewUsername()" [avatarUrl]="avatarUrl()" />
+            <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <span class="min-w-0 break-words font-semibold text-white">{{ previewUsername() }}</span>
+              <app-premium-badge />
+            </div>
+          </div>
+          <p class="theme-preview-message">¿Jugamos una partida?</p>
+        </div>
+      </fieldset>
+    }
     @if (cooldown.message() || error(); as message) {
       <p role="alert" class="text-sm text-red-300">{{ message }}</p>
     }

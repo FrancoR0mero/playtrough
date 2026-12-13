@@ -1,4 +1,5 @@
 import { RelationshipDto } from '../../friends/models/friend';
+import { PremiumTheme } from '../premium-themes';
 
 export type Visibility = 'public' | 'private';
 export type ProfileRestriction = 'private' | 'friends_only';
@@ -27,6 +28,7 @@ export interface MyProfileDto extends UserSummaryDto {
   email: string;
   bio: string | null;
   hiddenByModeration?: boolean;
+  premiumTheme?: PremiumTheme;
   createdAt: string;
   friendsCount: number;
   pendingReceivedCount: number;
@@ -36,6 +38,7 @@ export interface MyProfileDto extends UserSummaryDto {
 export interface ProfileDto extends UserSummaryDto {
   bio?: string | null;
   hiddenByModeration?: boolean;
+  premiumTheme?: PremiumTheme;
   createdAt?: string | null;
   friendsCount?: number | null;
   relationship: RelationshipDto;
@@ -46,4 +49,5 @@ export interface ProfileDto extends UserSummaryDto {
 export interface UpdateProfileRequest {
   username?: string;
   bio?: string | null;
+  premiumTheme?: PremiumTheme;
 }

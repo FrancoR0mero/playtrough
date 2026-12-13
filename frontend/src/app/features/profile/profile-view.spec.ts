@@ -104,6 +104,14 @@ describe('Social profile screen', () => {
     expect(f.root.querySelector('app-friends-preview')).not.toBeNull();
   });
 
+  it.each(['classic', 'glacial'] as const)('shows the badge and the %s theme on a visible profile', (premiumTheme) => {
+    const f = setup('jugador', { ...OTHER_PROFILE, premiumTheme });
+    f.fixture.detectChanges();
+    expect(f.root.querySelector('[aria-label="Suscripción Premium"]')).not.toBeNull();
+    expect(f.root.querySelector('.profile-header')?.getAttribute('data-premium-theme')).toBe(premiumTheme);
+    expect(!!f.root.querySelector('.profile-cover')).toBe(premiumTheme !== 'classic');
+  });
+
   it.each([
     ['private', 'Este perfil es privado'],
     ['friends_only', 'El contenido de este perfil es solo para amigos'],
@@ -116,6 +124,7 @@ describe('Social profile screen', () => {
         restriction,
         bio: 'BIO SECRETA',
         friendsCount: 987,
+        premiumTheme: 'nebula',
       });
       f.fixture.detectChanges();
       expect(f.root.querySelector('h1')!.textContent).toContain('jugador');
@@ -126,6 +135,8 @@ describe('Social profile screen', () => {
       expect(f.root.textContent).not.toContain('BIO SECRETA');
       expect(f.root.textContent).not.toContain('987');
       expect(f.root.textContent).not.toContain('Se unió');
+      expect(f.root.querySelector('app-premium-badge')).toBeNull();
+      expect(f.root.querySelector('.profile-cover')).toBeNull();
       expect(f.root.querySelector('app-friends-preview')).toBeNull();
       expect(f.root.querySelector('app-profile-privacy')).toBeNull();
       expect(f.root.querySelector('[data-action="privacy-settings"]')).toBeNull();

@@ -93,8 +93,13 @@
       [attr.id]="!restricted() ? 'profile-panel-profile' : null"
       [attr.aria-labelledby]="!restricted() ? 'profile-tab-profile' : null"
     >
-      <div class="flex flex-wrap items-center gap-5">
+      @let theme = restricted() ? null : user.premiumTheme;
+      <div class="profile-header flex flex-wrap items-center gap-5" [attr.data-premium-theme]="theme ?? null">
+        @if (theme && theme !== 'classic') {
+          <div class="premium-cover profile-cover" aria-hidden="true"></div>
+        }
         <app-user-avatar
+          [class.premium-avatar]="theme"
           [username]="user.username"
           [avatarUrl]="
             own() && auth.currentUser()?.avatarUrl !== undefined
@@ -105,7 +110,12 @@
         />
         <div class="flex min-w-0 flex-1 basis-72 items-center gap-5" data-profile-identity>
           <div class="min-w-0">
-            <h2 class="break-words text-2xl font-semibold text-white">{{ user.username }}</h2>
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h2 class="min-w-0 break-words text-2xl font-semibold text-white">{{ user.username }}</h2>
+              @if (theme) {
+                <app-premium-badge />
+              }
+            </div>
             @if (!restricted() && user.createdAt) {
               <p class="mt-2 text-sm text-slate-400">Se unió en {{ joined(user.createdAt) }}</p>
             }
