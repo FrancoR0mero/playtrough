@@ -20,3 +20,7 @@ export const NAVIGATION_ITEMS: readonly NavigationItem[] = [
   // Enable only when a protected content moderation route and screen exist.
   { label: 'Moderación', path: '/moderation', minRole: 'Moderator', enabled: false },
 ];
+
+export const MOBILE_MORE_ITEMS = NAVIGATION_ITEMS.filter((item) =>
+  ['/groups', '/reports', '/admin/roles', '/moderation'].includes(item.path),
+);

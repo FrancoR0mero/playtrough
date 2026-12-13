@@ -2,37 +2,73 @@
   class="app-shell flex min-h-screen flex-col"
   [class.has-mobile-navigation]="auth.isAuthenticated()"
 >
-  <header class="site-header flex flex-wrap items-center justify-between gap-4">
-    <a
-      routerLink="/"
-      (click)="closeMenu()"
-      class="brand rounded font-sans text-2xl font-semibold tracking-tight text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
-      ><span class="brand-symbol" aria-hidden="true">P</span>Playtrough<span
-        aria-hidden="true"
-        class="text-indigo-400"
-        >.</span
-      ></a
-    >
-    <button
-      [class.hidden]="auth.isAuthenticated()"
-      #menuToggle
-      type="button"
-      aria-controls="primary-navigation"
-      [attr.aria-expanded]="menuOpen()"
-      (click)="menuOpen.set(!menuOpen())"
-      class="ui-button min-h-11 rounded-md border border-slate-600 px-3 py-2 text-sm text-white hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-accent md:hidden"
-    >
-      {{ menuOpen() ? 'Cerrar menú' : 'Abrir menú' }}
-    </button>
-    <nav
-      id="primary-navigation"
-      aria-label="Navegación principal"
-      [class.hidden]="!menuOpen()"
-      [class.flex]="menuOpen()"
-      class="w-full flex-col gap-4 border-t border-slate-800 pt-4 md:flex md:w-auto md:flex-row md:items-center md:border-0 md:pt-0"
-    >
-      @if (auth.isAuthenticated()) {
-        <ul class="flex flex-col gap-1 md:flex-row md:gap-4">
+  <a class="skip-link" href="#main-content" (click)="skipToContent($event)">Saltar al contenido</a>
+  <header
+    class="site-header"
+    [attr.data-shell-disclosure]="auth.isAuthenticated() ? null : 'guest'"
+  >
+    <a routerLink="/" (click)="closeMenu()" class="brand">
+      <span class="brand-symbol" aria-hidden="true">P</span>
+      <span>Playtrough<span class="brand-dot" aria-hidden="true">.</span></span>
+    </a>
+
+    @if (auth.isAuthenticated()) {
+      <div class="header-account">
+        <app-recommendation-button />
+        <app-notifications-bell />
+        @if (auth.currentUser(); as user) {
+          <div class="account-disclosure" data-shell-disclosure="account">
+            <button
+              #accountToggle
+              type="button"
+              class="account-toggle ui-button"
+              aria-label="Opciones de mi cuenta"
+              aria-controls="account-navigation"
+              [attr.aria-expanded]="openMenu() === 'account'"
+              (click)="toggleMenu('account')"
+            >
+              <app-user-avatar
+                [username]="user.username"
+                [avatarUrl]="user.avatarUrl ?? null"
+                size="sm"
+              />
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </button>
+            <div
+              class="account-panel shell-panel"
+              id="account-navigation"
+              [hidden]="openMenu() !== 'account'"
+            >
+              <div class="account-identity">
+                <p class="account-name" [title]="user.username">{{ user.username }}</p>
+                @if (user.role !== 'User') {
+                  <span class="role-badge" aria-label="Rol de la cuenta">{{ user.role }}</span>
+                }
+              </div>
+              <a class="shell-link" routerLink="/profile" (click)="closeMenu()">Mi perfil</a>
+              <a class="shell-link" routerLink="/subscription" (click)="closeMenu()"
+                >Mi suscripción</a
+              >
+              <a class="shell-link" routerLink="/profile/settings/privacy" (click)="closeMenu()"
+                >Configuración de privacidad</a
+              >
+              <button
+                class="shell-link logout-link"
+                data-action="logout"
+                type="button"
+                (click)="logout()"
+                [disabled]="loggingOut()"
+                [attr.aria-busy]="loggingOut()"
+              >
+                {{ loggingOut() ? 'Cerrando sesión…' : 'Cerrar sesión' }}
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+      <app-people-search />
+      <nav class="desktop-navigation" aria-label="Navegación principal">
+        <ul>
           @for (item of navigationItems; track item.path) {
             @if (item.enabled) {
               <li *appHasRole="item.minRole">
@@ -41,83 +77,49 @@
                   routerLinkActive="nav-active"
                   ariaCurrentWhenActive="page"
                   (click)="closeMenu()"
-                  class="nav-link flex min-h-11 items-center rounded px-2 py-2 text-sm text-slate-300 hover:text-white focus-visible:outline-2 focus-visible:outline-accent"
-                  >{{ item.label }}
+                  class="nav-link"
+                >
+                  {{ item.label }}
                   @if (item.path === '/friends' && friends.pendingReceived() > 0) {
                     <span
-                      class="ml-2 rounded bg-accent px-2 py-1 text-xs text-white"
+                      class="nav-count"
                       [attr.aria-label]="friends.pendingReceived() + ' solicitudes pendientes'"
-                      >{{ friends.pendingReceived() }}</span
                     >
+                      {{ friends.pendingReceived() > 99 ? '99+' : friends.pendingReceived() }}
+                    </span>
                   }
                 </a>
               </li>
             }
           }
         </ul>
-        <app-people-search />
-        <div class="header-account flex items-center gap-3">
-          <app-recommendation-button />
-          <app-notifications-bell />
-          @if (auth.currentUser(); as user) {
-            <a
-              routerLink="/profile"
-              routerLinkActive="nav-active"
-              ariaCurrentWhenActive="page"
-              (click)="closeMenu()"
-              class="profile-link"
-              aria-label="Mi perfil"
-            >
-              <app-user-avatar
-                [username]="user.username"
-                [avatarUrl]="user.avatarUrl ?? null"
-                size="sm"
-              />
-              <span
-                class="account-name min-w-0 text-sm font-medium text-white"
-                [title]="user.username"
-                >{{ user.username }}</span
-              >
-            </a>
-            @if (user.role !== 'User') {
-              <span class="role-badge" aria-label="Rol de la cuenta">{{ user.role }}</span>
-            }
-          }
-          <button
-            data-action="logout"
-            type="button"
-            (click)="logout()"
-            [disabled]="loggingOut()"
-            [attr.aria-busy]="loggingOut()"
-            class="ui-button min-h-11 rounded-md border border-slate-600 px-4 py-2 text-sm text-white hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-wait disabled:opacity-60"
-          >
-            {{ loggingOut() ? 'Cerrando sesión…' : 'Cerrar sesión' }}
-          </button>
-        </div>
-      } @else {
-        <a
-          routerLink="/plans"
-          (click)="closeMenu()"
-          class="flex min-h-11 items-center rounded px-3 py-2 text-sm text-slate-300 hover:text-white focus-visible:outline-2 focus-visible:outline-accent"
-          >Planes</a
-        >
-        <a
-          routerLink="/auth/login"
-          (click)="closeMenu()"
-          class="flex min-h-11 items-center rounded px-3 py-2 text-sm text-slate-300 hover:text-white focus-visible:outline-2 focus-visible:outline-accent"
-          >Iniciar sesión</a
-        >
-        <a
-          routerLink="/auth/register"
-          (click)="closeMenu()"
-          class="inline-flex min-h-11 items-center justify-center rounded-md border border-slate-600 px-4 py-2 text-sm text-white hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-accent"
+      </nav>
+    } @else {
+      <button
+        #menuToggle
+        type="button"
+        class="ui-button secondary guest-toggle"
+        aria-controls="primary-navigation"
+        [attr.aria-expanded]="openMenu() === 'guest'"
+        (click)="toggleMenu('guest')"
+      >
+        {{ openMenu() === 'guest' ? 'Cerrar menú' : 'Abrir menú' }}
+      </button>
+      <nav
+        id="primary-navigation"
+        class="guest-navigation"
+        aria-label="Navegación principal"
+        [class.guest-open]="openMenu() === 'guest'"
+      >
+        <a routerLink="/plans" (click)="closeMenu()" class="shell-link">Planes</a>
+        <a routerLink="/auth/login" (click)="closeMenu()" class="shell-link">Iniciar sesión</a>
+        <a routerLink="/auth/register" (click)="closeMenu()" class="ui-button primary register-link"
           >Registrarse</a
         >
-      }
-    </nav>
+      </nav>
+    }
   </header>
-
-  <main id="main-content" tabindex="-1" class="flex-1">
+  <main #main id="main-content" tabindex="-1" class="flex-1">
     @if (rateLimitNotice.message(); as message) {
       <div
         role="alert"
@@ -165,33 +167,52 @@
           <circle cx="9" cy="8" r="3" />
           <path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 5v2" />
         </svg>
-        <span
-          >Amigos
-          @if (friends.pendingReceived() > 0) {
-            <span
-              class="rounded bg-accent px-1 text-white"
-              [attr.aria-label]="friends.pendingReceived() + ' solicitudes pendientes'"
-              >{{ friends.pendingReceived() }}</span
-            >
+        <span>Amigos</span>
+        @if (friends.pendingReceived() > 0) {
+          <span
+            class="mobile-count nav-count"
+            [attr.aria-label]="friends.pendingReceived() + ' solicitudes pendientes'"
+          >
+            {{ friends.pendingReceived() > 99 ? '99+' : friends.pendingReceived() }}
+          </span>
+        }
+      </a>
+      <div class="mobile-more" data-shell-disclosure="more" routerLinkActive="more-current">
+        <button
+          #moreToggle
+          type="button"
+          aria-controls="mobile-more-navigation"
+          [attr.aria-expanded]="openMenu() === 'more'"
+          (click)="toggleMenu('more')"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="5" cy="12" r="1" />
+            <circle cx="12" cy="12" r="1" />
+            <circle cx="19" cy="12" r="1" />
+          </svg>
+          <span>Más</span>
+        </button>
+        <ul
+          id="mobile-more-navigation"
+          class="shell-panel more-panel"
+          [hidden]="openMenu() !== 'more'"
+        >
+          @for (item of moreItems; track item.path) {
+            @if (item.enabled) {
+              <li *appHasRole="item.minRole">
+                <a
+                  class="shell-link"
+                  [routerLink]="item.path"
+                  routerLinkActive="nav-active"
+                  ariaCurrentWhenActive="page"
+                  (click)="closeMenu()"
+                  >{{ item.label }}</a
+                >
+              </li>
+            }
           }
-        </span>
-      </a>
-      <a routerLink="/groups" routerLinkActive="nav-active" ariaCurrentWhenActive="page">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="3" y="3" width="8" height="8" rx="2" />
-          <rect x="13" y="3" width="8" height="8" rx="2" />
-          <rect x="3" y="13" width="8" height="8" rx="2" />
-          <rect x="13" y="13" width="8" height="8" rx="2" />
-        </svg>
-        <span>Grupos</span>
-      </a>
-      <a routerLink="/profile" routerLinkActive="nav-active" ariaCurrentWhenActive="page">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="8" r="4" />
-          <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
-        </svg>
-        <span>Mi perfil</span>
-      </a>
+        </ul>
+      </div>
     </nav>
   }
 </div>

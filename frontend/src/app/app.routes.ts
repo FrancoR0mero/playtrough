@@ -5,6 +5,10 @@ import { roleGuard } from './core/guards/role-guard';
 
 export const routes: Routes = [
   {
+    path: 'preguntas-frecuentes',
+    loadComponent: () => import('./features/help/faq').then((m) => m.FaqPage),
+  },
+  {
     path: 'terminos-y-condiciones',
     loadComponent: () => import('./features/auth/terms-page').then((m) => m.TermsPage),
   },

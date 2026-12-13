@@ -6,17 +6,13 @@ import { FormControl } from '@angular/forms';
 export class PeopleSearchState {
   readonly control = new FormControl('', { nonNullable: true });
   readonly invalid = signal(false);
-  readonly text = signal('');
 
   constructor() {
-    this.control.valueChanges.pipe(takeUntilDestroyed()).subscribe((value) => {
-      this.text.set(value);
-      this.invalid.set(false);
-    });
+    this.control.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.invalid.set(false));
   }
 
   restore(value: string): void {
     this.control.setValue(value, { emitEvent: false });
-    this.text.set(value);
+    this.invalid.set(false);
   }
 }

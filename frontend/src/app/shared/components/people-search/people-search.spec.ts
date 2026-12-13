@@ -9,7 +9,7 @@ import { PeopleSearchState } from './people-search-state';
 class EmptyPage {}
 
 describe('Header people search', () => {
-  it('keeps a draft on other screens, submits encoded queries and hides the icon only while typing', async () => {
+  it('keeps a draft on other screens and submits encoded queries with a stable icon', async () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
@@ -29,7 +29,8 @@ describe('Header people search', () => {
     input.value = 'be&a';
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    expect(root.querySelector('svg')).toBeNull();
+    expect(root.querySelector('svg')).not.toBeNull();
+    expect(root.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Buscar');
     expect(router.url).toBe('/games?q=Hades');
     root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
     await fixture.whenStable();
@@ -41,7 +42,7 @@ describe('Header people search', () => {
     fixture.destroy();
   });
 
-  it('updates the icon when the results page restores a URL query without emitting input', () => {
+  it('shows a restored URL query without changing the search affordance', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(PeopleSearchComponent);
     fixture.detectChanges();
@@ -49,7 +50,7 @@ describe('Header people search', () => {
     state.restore('bea');
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('input').value).toBe('bea');
-    expect(fixture.nativeElement.querySelector('svg')).toBeNull();
+    expect(fixture.nativeElement.querySelector('svg')).not.toBeNull();
     state.restore('');
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('svg')).not.toBeNull();

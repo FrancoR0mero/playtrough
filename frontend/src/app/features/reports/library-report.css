@@ -52,25 +52,9 @@
   gap: 0.55rem;
 }
 
-.primary,
-.secondary {
+.filters :is(.primary, .secondary) {
   min-height: 44px;
-  padding-inline: 0.8rem;
-  color: var(--text);
   font-size: 0.875rem;
-}
-
-.primary {
-  background: var(--color-accent);
-  color: white;
-}
-
-.secondary {
-  border: 1px solid #444659;
-}
-
-.secondary:hover {
-  background: var(--surface-raised);
 }
 
 .report-sheet {

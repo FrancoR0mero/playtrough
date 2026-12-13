@@ -80,26 +80,26 @@ describe('Layout navigation and logout', () => {
     expect(auth.logout).not.toHaveBeenCalled();
   });
 
-  it('provides mobile destinations including groups when signed in', () => {
+  it('keeps four mobile destinations visible and puts groups and reports under Más', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.mobile-game-navigation')).toBeNull();
     renderAuthenticated();
     const nav = fixture.nativeElement.querySelector('.mobile-game-navigation') as HTMLElement;
-    expect(Array.from(nav.querySelectorAll('a')).map((link) => link.getAttribute('href'))).toEqual([
-      '/feed',
-      '/games',
-      '/library',
-      '/friends',
-      '/groups',
-      '/profile',
-    ]);
-    expect(nav.querySelector('button')).toBeNull();
-    expect(nav.textContent).not.toContain('Reseñas');
     expect(
-      fixture.nativeElement
-        .querySelector('[aria-controls="primary-navigation"]')
-        .classList.contains('hidden'),
-    ).toBe(true);
+      Array.from(nav.querySelectorAll(':scope > a')).map((link) => link.getAttribute('href')),
+    ).toEqual(['/feed', '/games', '/library', '/friends']);
+    const more = nav.querySelector('button')!;
+    const options = nav.querySelector('#mobile-more-navigation') as HTMLElement;
+    expect(options.hidden).toBe(true);
+    more.click();
+    fixture.detectChanges();
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    expect(options.hidden).toBe(false);
+    expect(
+      Array.from(options.querySelectorAll('a')).map((link) => link.getAttribute('href')),
+    ).toEqual(['/reports', '/groups']);
+    expect(nav.textContent).not.toContain('Reseñas');
+    expect(fixture.nativeElement.querySelector('[aria-controls="primary-navigation"]')).toBeNull();
   });
 
   it('exposes the pending count as text in desktop and mobile navigation', () => {
@@ -124,7 +124,9 @@ describe('Layout navigation and logout', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('a[href="/notifications"]')).toBeNull();
     renderAuthenticated();
-    const bell = fixture.nativeElement.querySelector('a[href="/notifications"]') as HTMLAnchorElement;
+    const bell = fixture.nativeElement.querySelector(
+      'a[href="/notifications"]',
+    ) as HTMLAnchorElement;
     expect(bell.getAttribute('aria-label')).toBe('Notificaciones, sin leer: 4');
     expect(bell.textContent).toContain('4');
   });
@@ -136,12 +138,13 @@ describe('Layout navigation and logout', () => {
       auth.currentUser.set({ ...createSession().user, username: 'franco', role });
       fixture.detectChanges();
       const nav = fixture.nativeElement.querySelector('nav') as HTMLElement;
-      expect(nav.textContent).toContain('franco');
-      expect(nav.querySelector('[aria-label="Rol de la cuenta"]')?.textContent?.trim()).toBe(
+      const account = fixture.nativeElement.querySelector('#account-navigation') as HTMLElement;
+      expect(account.textContent).toContain('franco');
+      expect(account.querySelector('[aria-label="Rol de la cuenta"]')?.textContent?.trim()).toBe(
         role === 'User' ? undefined : role,
       );
       expect(nav.querySelector('a[href="/library"]')?.textContent).toContain('Mi biblioteca');
-      expect(nav.querySelector('button[data-action="logout"]')).not.toBeNull();
+      expect(account.querySelector('button[data-action="logout"]')).not.toBeNull();
       expect(nav.querySelector('a[href="/auth/login"]')).toBeNull();
       expect(nav.querySelector('a[href="/auth/register"]')).toBeNull();
       expect(nav.querySelector('a[href="/admin/roles"]') !== null).toBe(role === 'Admin');
@@ -165,7 +168,9 @@ describe('Layout navigation and logout', () => {
     renderAuthenticated();
     auth.currentUser.set({ ...createSession().user, username: 'new_username', role: 'Admin' });
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('nav')?.textContent).toContain('new_username');
+    expect(fixture.nativeElement.querySelector('#account-navigation')?.textContent).toContain(
+      'new_username',
+    );
     expect(
       fixture.nativeElement.querySelector('[aria-label="Rol de la cuenta"]')?.textContent?.trim(),
     ).toBe('Admin');
@@ -188,17 +193,16 @@ describe('Layout navigation and logout', () => {
     expect(button.getAttribute('aria-controls')).toBe(nav.id);
     expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(button.textContent).toContain('Abrir menú');
-    expect(nav.classList.contains('hidden')).toBe(true);
-    expect(nav.classList.contains('md:flex')).toBe(true);
+    expect(nav.classList.contains('guest-open')).toBe(false);
     button.click();
     fixture.detectChanges();
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(button.textContent).toContain('Cerrar menú');
-    expect(nav.classList.contains('hidden')).toBe(false);
+    expect(nav.classList.contains('guest-open')).toBe(true);
     button.click();
     fixture.detectChanges();
     expect(button.getAttribute('aria-expanded')).toBe('false');
-    expect(nav.classList.contains('hidden')).toBe(true);
+    expect(nav.classList.contains('guest-open')).toBe(false);
   });
 
   it('closes the mobile navigation with Escape and returns focus to its toggle', () => {
@@ -206,6 +210,7 @@ describe('Layout navigation and logout', () => {
     const button = fixture.nativeElement.querySelector(
       'button[aria-controls]',
     ) as HTMLButtonElement;
+    button.style.display = 'block';
     const link = fixture.nativeElement.querySelector('nav a') as HTMLAnchorElement;
     button.click();
     fixture.detectChanges();

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, viewChild } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { PeopleSearchState } from './people-search-state';
@@ -9,33 +9,34 @@ import { PeopleSearchState } from './people-search-state';
   template: `
     <form role="search" aria-label="Buscar personas" (submit)="submit($event)">
       <label class="sr-only" for="header-people-search">Buscar personas</label>
-      <div class="search-field">
-        @if (!state.text()) {
+      <div class="search-controls">
+        <div class="search-field">
           <svg aria-hidden="true" viewBox="0 0 24 24">
             <circle cx="10.5" cy="10.5" r="6.5" />
             <path d="m16 16 4 4" />
           </svg>
-        }
-        <input
-          id="header-people-search"
-          type="search"
-          [formControl]="state.control"
-          placeholder="Buscar personas…"
-          autocomplete="off"
-          enterkeyhint="search"
-          aria-describedby="header-people-hint"
-          [attr.aria-invalid]="state.invalid()"
-          [class.with-icon]="!state.text()"
-        />
+          <input
+            #searchInput
+            id="header-people-search"
+            class="ui-input"
+            type="search"
+            [formControl]="state.control"
+            placeholder="Buscar personas…"
+            autocomplete="off"
+            enterkeyhint="search"
+            [attr.aria-describedby]="state.invalid() ? 'header-people-hint' : null"
+            [attr.aria-invalid]="state.invalid()"
+          />
+        </div>
+        <button class="ui-button secondary" type="submit" aria-label="Buscar personas">
+          Buscar
+        </button>
       </div>
-      <span
-        id="header-people-hint"
-        class="search-hint"
-        [class.sr-only]="!state.invalid()"
-        role="status"
-        >Escribí al menos 2 caracteres y presioná Enter para buscar personas.</span
-      >
-      <button class="sr-only" type="submit">Buscar personas</button>
+      <p id="header-people-hint" class="search-hint" role="status">
+        @if (state.invalid()) {
+          Escribí al menos 2 caracteres.
+        }
+      </p>
     </form>
   `,
   styles: `
@@ -44,52 +45,40 @@ import { PeopleSearchState } from './people-search-state';
       min-width: 0;
     }
     .search-hint {
-      display: block;
-      margin-top: 8px;
-      font-size: 12px;
-      color: #fca5a5;
+      min-height: 1rem;
+      margin-top: 0.2rem;
+      font-size: 0.75rem;
+      line-height: 1rem;
+      color: var(--control-error);
+    }
+    .search-controls {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0.4rem;
     }
     .search-field {
       position: relative;
     }
-    input {
+    .ui-input {
       width: 100%;
+      min-width: 0;
       min-height: 44px;
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      padding: 10px 16px;
-      background: var(--color-background);
-      color: white;
-      font: inherit;
-      font-size: 14px;
-    }
-    input::placeholder {
-      color: #a8a8b5;
-    }
-    input.with-icon {
-      padding-left: 42px;
-    }
-    input:focus-visible {
-      outline: 2px solid var(--color-accent);
-      outline-offset: 3px;
+      border-width: 1px;
+      padding-inline-start: 2.2rem;
     }
     svg {
       position: absolute;
-      left: 16px;
-      top: 13px;
-      width: 18px;
-      height: 18px;
+      left: 0.65rem;
+      top: 50%;
+      width: 1rem;
+      height: 1rem;
+      transform: translateY(-50%);
       fill: none;
       stroke: #a8a8b5;
       stroke-width: 1.7;
       stroke-linecap: round;
       pointer-events: none;
-    }
-    button:focus-visible {
-      position: static;
-      width: auto;
-      height: auto;
-      clip-path: none;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -97,12 +86,14 @@ import { PeopleSearchState } from './people-search-state';
 export class PeopleSearchComponent {
   protected readonly state = inject(PeopleSearchState);
   private readonly router = inject(Router);
+  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
 
   protected submit(event: Event): void {
     event.preventDefault();
     const q = this.state.control.value.trim();
     if (Array.from(q).length < 2) {
       this.state.invalid.set(true);
+      this.searchInput()?.nativeElement.focus();
       return;
     }
     this.state.invalid.set(false);

@@ -1,11 +1,18 @@
 <section class="page-container py-8 sm:py-12" aria-labelledby="subscription-title">
   <div class="mx-auto max-w-3xl">
     <header class="mb-7 border-b border-slate-800 pb-6">
-      <a
-        routerLink="/plans"
-        class="inline-flex min-h-11 items-center text-sm text-indigo-300 underline"
-        >Ver planes</a
-      >
+      <nav aria-label="Información sobre la suscripción" class="flex flex-wrap gap-x-5">
+        <a
+          routerLink="/plans"
+          class="inline-flex min-h-11 items-center text-sm text-indigo-300 underline"
+          >Ver planes</a
+        >
+        <a
+          routerLink="/preguntas-frecuentes"
+          class="inline-flex min-h-11 items-center text-sm text-indigo-300 underline"
+          >Preguntas frecuentes</a
+        >
+      </nav>
       <h1 id="subscription-title" class="page-heading text-white">Mi suscripción</h1>
     </header>
 
