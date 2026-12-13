@@ -23,6 +23,11 @@ import { ProfilePrivacyComponent } from './profile-privacy';
         >Usuarios bloqueados</a
       >
       <div class="max-w-2xl"><app-profile-privacy /></div>
+      <a
+        routerLink="/account/close"
+        class="mt-8 inline-flex min-h-11 items-center text-red-300 underline"
+        >Cerrar mi cuenta</a
+      >
     </section>
   `,
 })

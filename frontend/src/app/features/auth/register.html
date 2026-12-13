@@ -225,9 +225,37 @@
           </p>
         </div>
 
+        @let version = registrationTermsVersion();
+        <div class="rounded-md border border-slate-600 px-3 py-2 text-sm text-slate-200">
+          <label for="accept-terms" class="flex min-h-11 cursor-pointer items-center gap-3">
+            <input
+              id="accept-terms"
+              type="checkbox"
+              required
+              class="h-4 w-4 shrink-0 accent-accent disabled:cursor-not-allowed"
+              [disabled]="!version || submitting()"
+              [checked]="!!version && acceptedTerms() === version"
+              (change)="acceptedTerms.set($any($event.target).checked ? version : null)"
+            />
+            Leí y acepto los Términos y Condiciones (obligatorio)
+          </label>
+        </div>
+        @if (terms.isLoading()) {
+          <p role="status" class="text-sm text-slate-300">Cargando los términos del registro…</p>
+        } @else if (!version) {
+          <p role="alert" class="text-sm text-red-400">
+            No pudimos cargar los términos del registro.
+          </p>
+          <button type="button" class="ui-button px-3 underline" (click)="terms.reload()">
+            Reintentar
+          </button>
+        }
+
         <button
           type="submit"
-          [disabled]="form.invalid || submitting() || rateLimit().remaining() > 0"
+          [disabled]="
+            form.invalid || submitting() || rateLimit().remaining() > 0 || !canRegisterWithTerms()
+          "
           class="ui-button w-full rounded-md bg-accent px-4 py-2 font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {{
@@ -266,6 +294,18 @@
         <app-resend-confirmation [email]="confirmationEmail()" [editable]="!confirmationEmail()" />
       </div>
     }
+    <nav
+      aria-label="Información y ayuda"
+      class="mt-5 flex flex-wrap justify-center gap-x-4 text-sm"
+    >
+      <a class="py-2" routerLink="/terminos-y-condiciones" target="_blank" rel="noopener"
+        >Términos y Condiciones</a
+      >
+      <a class="py-2" routerLink="/politica-de-privacidad" target="_blank" rel="noopener"
+        >Política de Privacidad</a
+      >
+      <a class="py-2" routerLink="/preguntas-frecuentes">Preguntas frecuentes</a>
+    </nav>
     @if (isLogin() || !registeredEmail()) {
       <p class="auth-switch mt-6 text-center text-sm text-slate-300">
         {{ isLogin() ? '¿No tenés cuenta?' : '¿Ya tenés cuenta?' }}

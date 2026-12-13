@@ -5,6 +5,26 @@ import { roleGuard } from './core/guards/role-guard';
 
 export const routes: Routes = [
   {
+    path: 'terminos-y-condiciones',
+    loadComponent: () => import('./features/auth/terms-page').then((m) => m.TermsPage),
+  },
+  {
+    path: 'politica-de-privacidad',
+    data: { privacy: true },
+    loadComponent: () => import('./features/auth/terms-page').then((m) => m.TermsPage),
+  },
+  {
+    path: 'account/terms',
+    canActivate: [authGuard],
+    data: { acceptance: true },
+    loadComponent: () => import('./features/auth/terms-page').then((m) => m.TermsPage),
+  },
+  {
+    path: 'account/close',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/profile/close-account').then((m) => m.CloseAccount),
+  },
+  {
     path: 'confirm-email',
     loadComponent: () =>
       import('./features/auth/confirm-email').then((m) => m.ConfirmEmailComponent),

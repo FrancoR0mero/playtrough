@@ -232,6 +232,12 @@ namespace Playtrough.Api.Migrations
                         .HasColumnType("varchar(300)")
                         .HasAnnotation("MySQL:Charset", "utf8mb4");
 
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ClosureContact")
+                        .HasColumnType("longtext");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("longtext");
@@ -2919,6 +2925,23 @@ namespace Playtrough.Api.Migrations
                     b.ToTable("SubscriptionStateHistory");
                 });
 
+            modelBuilder.Entity("Playtrough.Api.Models.TermsAcceptance", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Version")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime>("AcceptedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("UserId", "Version");
+
+                    b.ToTable("TermsAcceptances", (string)null);
+                });
+
             modelBuilder.Entity("Playtrough.Api.Models.TimelineEntry", b =>
                 {
                     b.Property<long>("Id")
@@ -3759,6 +3782,15 @@ namespace Playtrough.Api.Migrations
                         .WithMany()
                         .HasForeignKey("SubscriptionId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Playtrough.Api.Models.TermsAcceptance", b =>
+                {
+                    b.HasOne("Playtrough.Api.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

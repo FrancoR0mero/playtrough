@@ -16,4 +16,5 @@ public enum AuthError
     InvalidEmailConfirmation,
     EmailNotConfirmed,
     AccountSuspended,
+    TermsRequired,
 }

@@ -7,6 +7,11 @@
     routerLink="/account/moderation"
     >Moderación de mi contenido</a
   >
+  <a
+    class="ml-4 inline-flex min-h-11 items-center text-red-300 underline"
+    routerLink="/account/close"
+    >Cerrar mi cuenta</a
+  >
   <div class="mt-6" [attr.aria-busy]="result.isLoading()">
     @if (result.isLoading()) {
       <p role="status">Cargando estado…</p>

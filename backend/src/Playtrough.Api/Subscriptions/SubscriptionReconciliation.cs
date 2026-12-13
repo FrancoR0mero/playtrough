@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Playtrough.Api.Data;
 using Playtrough.Api.Models;
+using Playtrough.Api.Services.Implementations;
 
 namespace Playtrough.Api.Subscriptions;
 
@@ -32,6 +33,9 @@ internal sealed class SubscriptionReconciliation(AppDbContext db, ISubscriptionP
 
     internal async Task ReconcileDueAsync(CancellationToken ct)
     {
+        var contactDeadline = clock.GetUtcNow().UtcDateTime.AddDays(-AccountClosure.ContactRetentionDays);
+        await db.Users.Where(user => user.ClosedAt <= contactDeadline && user.ClosureContact != null)
+            .ExecuteUpdateAsync(update => update.SetProperty(user => user.ClosureContact, (string?)null), ct);
         if (options.Value.Enabled)
         {
             await cancellation.ReconcileDueAsync(ct);

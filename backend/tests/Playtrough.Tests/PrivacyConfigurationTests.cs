@@ -11,6 +11,7 @@ using Playtrough.Api.Data;
 using Playtrough.Api.Dtos.Users;
 using Playtrough.Api.Migrations;
 using Playtrough.Api.Models;
+using Playtrough.Api.Services.Implementations;
 using Xunit;
 
 namespace Playtrough.Tests;
@@ -40,6 +41,7 @@ public class PrivacyConfigurationTests
         using var response = await client.PostAsJsonAsync("/api/auth/register", new
         {
             username = "privacy_new", email = "privacy_new@example.com", password = LoginApiFactory.Password,
+            acceptedTermsVersion = TermsService.DefaultRegistrationVersion,
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         using var scope = factory.Services.CreateScope();

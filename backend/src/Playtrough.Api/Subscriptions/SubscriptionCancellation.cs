@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Playtrough.Api.Data;
+using Playtrough.Api.Events;
 using Playtrough.Api.Models;
+using Playtrough.Api.Services.Implementations;
 
 namespace Playtrough.Api.Subscriptions;
 
@@ -23,10 +25,15 @@ public sealed class SubscriptionCancellation(AppDbContext db, IOptions<Subscript
     {
         if (!options.Value.Enabled) return;
         var now = Now();
-        var due = await db.UserSubscriptions.Where(item => item.CancellationStatus == SubscriptionCancellationStatus.Pending
+        var due = await db.UserSubscriptions.Where(item =>
+            (item.CancellationStatus == SubscriptionCancellationStatus.Pending
+                || item.CancellationStatus == SubscriptionCancellationStatus.Rejected
+                && db.Users.Any(user => user.Id == item.UserId && user.ClosedAt != null))
             && (item.CancellationRetryAt == null || item.CancellationRetryAt <= now))
-            .OrderBy(item => item.CancellationRetryAt).ThenBy(item => item.Id).Select(item => item.Id).Take(20).ToArrayAsync(ct);
-        foreach (var id in due) await AttemptAsync(id, requested: false, ct);
+            .OrderBy(item => item.CancellationRetryAt).ThenBy(item => item.Id)
+            .Select(item => new { item.Id, item.CancellationStatus }).Take(20).ToArrayAsync(ct);
+        foreach (var item in due)
+            await AttemptAsync(item.Id, requested: item.CancellationStatus == SubscriptionCancellationStatus.Rejected, ct);
     }
 
     private async Task<string> AttemptAsync(long id, bool requested, CancellationToken ct)
@@ -67,8 +74,10 @@ public sealed class SubscriptionCancellation(AppDbContext db, IOptions<Subscript
         }
         catch (SubscriptionGatewayException error) { rejected = error.Rejected; }
 
-        var statusToSave = rejected ? SubscriptionCancellationStatus.Rejected : SubscriptionCancellationStatus.Pending;
-        var retryAt = rejected ? (DateTime?)null : Now().AddSeconds(30);
+        var closedAccount = rejected && await target.AnyAsync(item =>
+            db.Users.Any(user => user.Id == item.UserId && user.ClosedAt != null), ct);
+        var statusToSave = rejected && !closedAccount ? SubscriptionCancellationStatus.Rejected : SubscriptionCancellationStatus.Pending;
+        var retryAt = closedAccount ? Now().AddHours(1) : rejected ? (DateTime?)null : Now().AddSeconds(30);
         var saved = await target.Where(item => item.CancellationLeaseId == lease).ExecuteUpdateAsync(set => set
             .SetProperty(item => item.CancellationStatus, statusToSave).SetProperty(item => item.CancellationRetryAt, retryAt)
             .SetProperty(item => item.CancellationLeaseId, (Guid?)null), ct);
@@ -101,6 +110,10 @@ public sealed class SubscriptionCancellation(AppDbContext db, IOptions<Subscript
         try
         {
             await db.SaveChangesAsync(ct);
+            if (await db.Users.AnyAsync(user => user.Id == current.UserId && user.ClosureContact != null, ct)
+                && !await db.UserSubscriptions.AnyAsync(item => item.UserId == current.UserId
+                    && item.CancellationStatus == SubscriptionCancellationStatus.Pending, ct))
+                await OutboxEvents.SaveAsync(db, current.UserId, new AccountClosurePremiumCanceled(current.UserId), now, ct);
             await transaction.CommitAsync(ct);
         }
         finally { db.Entry(history).State = EntityState.Detached; }

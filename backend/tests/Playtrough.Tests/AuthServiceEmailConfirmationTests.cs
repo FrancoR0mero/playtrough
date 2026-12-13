@@ -106,6 +106,7 @@ public class AuthServiceEmailConfirmationTests
             var registration = new RegisterRequestDto
             {
                 Email = "other@example.com", Username = "other", Password = LoginApiFactory.Password,
+                AcceptedTermsVersion = TermsService.DefaultRegistrationVersion,
             };
             await context.RunAsync(service => service.RegisterAsync(registration));
             request.Email = registration.Email;

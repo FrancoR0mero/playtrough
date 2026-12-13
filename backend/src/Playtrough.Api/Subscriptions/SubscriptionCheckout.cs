@@ -35,7 +35,8 @@ public sealed class SubscriptionCheckout(AppDbContext db, ISubscriptionPaymentGa
         var leaseId = Guid.NewGuid();
         var leaseUntil = now.Add(Lease);
         var jobs = db.SubscriptionOperations.Where(item => item.Id == operation.Id);
-        var claimed = await jobs.Where(item => item.Status == operation.Status && (item.RetryAfter == null || item.RetryAfter <= now))
+        var claimed = await jobs.Where(item => item.Status == operation.Status && (item.RetryAfter == null || item.RetryAfter <= now)
+                && db.Users.Any(user => user.Id == userId && user.ClosedAt == null))
             .ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, SubscriptionOperationStatus.Uncertain)
                 .SetProperty(item => item.LeaseId, leaseId).SetProperty(item => item.RetryAfter, leaseUntil), ct);
         if (claimed == 0) return (Response(null), null);
@@ -66,7 +67,8 @@ public sealed class SubscriptionCheckout(AppDbContext db, ISubscriptionPaymentGa
         // The remote request has finished. Save its correlation and local checkout as one transaction.
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var finalStatus = rejected ? SubscriptionOperationStatus.Rejected : SubscriptionOperationStatus.Ready;
-        var checkoutUrl = result?.CheckoutUrl;
+        var checkoutUrl = await db.Users.AnyAsync(user => user.Id == userId && user.ClosedAt == null, ct)
+            ? result?.CheckoutUrl : null;
         var updated = await owned.ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, finalStatus)
             .SetProperty(item => item.CheckoutUrl, checkoutUrl)
             .SetProperty(item => item.RetryAfter, (DateTime?)null).SetProperty(item => item.LeaseId, (Guid?)null), ct);
@@ -111,7 +113,10 @@ public sealed class SubscriptionCheckout(AppDbContext db, ISubscriptionPaymentGa
         if (plan is not { IsActive: true, Price: > 0, Interval: SubscriptionInterval.Month, Currency: "ARS" }
             || plan.Version != request.PlanVersion) return (null, "checkout_plan_changed");
 
-        var email = await db.Users.Where(item => item.Id == userId && item.EmailConfirmed)
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.Users.Where(item => item.Id == userId && item.ClosedAt == null).ExecuteUpdateAsync(
+            update => update.SetProperty(item => item.ConcurrencyStamp, item => item.ConcurrencyStamp), ct);
+        var email = await db.Users.Where(item => item.Id == userId && item.EmailConfirmed && item.ClosedAt == null)
             .Select(item => item.Email).SingleOrDefaultAsync(ct);
         if (string.IsNullOrWhiteSpace(email)) return (null, "checkout_email_required");
         if (options.Value.SandboxBuyerEmail.Length > 0) email = options.Value.SandboxBuyerEmail;
@@ -126,9 +131,14 @@ public sealed class SubscriptionCheckout(AppDbContext db, ISubscriptionPaymentGa
             IdempotencyKey = request.IdempotencyKey, CreatedAt = Now(),
         };
         db.SubscriptionOperations.Add(operation);
-        try { await db.SaveChangesAsync(ct); }
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
         catch (DbUpdateException)
         {
+            await transaction.RollbackAsync(ct);
             db.Entry(operation).State = EntityState.Detached;
             db.Entry(subscription).State = EntityState.Detached;
             var existing = await ExistingAsync(userId, request.IdempotencyKey, ct);

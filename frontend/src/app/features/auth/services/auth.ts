@@ -41,6 +41,7 @@ export class RegisterError extends Error {
   constructor(
     readonly fieldErrors: Record<string, string>,
     readonly formError: string | null,
+    readonly code: string | null = null,
   ) {
     super(formError ?? 'Registration failed');
     this.name = 'RegisterError';
@@ -95,6 +96,19 @@ export class AuthService {
 
   readonly currentUser = computed(() => this.session()?.user ?? null);
   readonly isAuthenticated = computed(() => this.session() !== null);
+  readonly requiredTermsVersion = computed(() => this.session()?.requiredTermsVersion ?? null);
+
+  setRequiredTermsVersion(version: string | null): void {
+    const current = this.session();
+    if (!current) return;
+    const updated = { ...current, requiredTermsVersion: version };
+    try {
+      this.storage.save(updated);
+    } catch {
+      // The current session remains usable if browser storage is unavailable.
+    }
+    this.setSession(updated);
+  }
 
   /** Keep the current account name in sync after a persisted profile update. */
   updateCurrentUsername(userId: number, username: string): void {
@@ -380,6 +394,9 @@ export class AuthService {
 
   private toRegisterError(error: HttpErrorResponse): RegisterError {
     if (error.status === 400) {
+      const problem = error.error as ProblemDetails | null;
+      if ((problem?.code ?? problem?.extensions?.code) === 'terms_required')
+        return new RegisterError({}, 'Revisá y aceptá los Términos y Condiciones vigentes.', 'terms_required');
       return new RegisterError(
         this.mapValidationErrors(error.error as ValidationProblemDetails),
         null,

@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Playtrough.Api.Data;
 using Playtrough.Api.Dtos.Auth;
 using Playtrough.Api.Models;
+using Playtrough.Api.Services.Implementations;
 using Playtrough.Api.Services.Interfaces;
 
 namespace Playtrough.Tests;
@@ -42,6 +43,7 @@ internal sealed class EmailConfirmationTestContext : IDisposable
     public static RegisterRequestDto Registration() => new()
     {
         Username = LoginApiFactory.Username, Email = LoginApiFactory.Email, Password = LoginApiFactory.Password,
+        AcceptedTermsVersion = TermsService.DefaultRegistrationVersion,
     };
 
     public static LoginRequestDto Login(string password = LoginApiFactory.Password) => new()

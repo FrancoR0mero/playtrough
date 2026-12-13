@@ -9,6 +9,8 @@ internal sealed class NotificationDelivery(NotificationStore store, Notification
     // The worker acknowledges the domain event only after this method succeeds.
     internal async Task PublishAsync(Guid eventId, NotificationCategory category, NotificationDraft draft, CancellationToken ct)
     {
+        if (await sanctions.IsClosedAsync(draft.RecipientId, ct)
+            || draft.ActorId is { } actor && await sanctions.IsClosedAsync(actor, ct)) return;
         if (!await preferences.IsEnabledAsync(draft.RecipientId, category, ct)) return;
         var notification = await store.PersistAsync(eventId, draft, ct);
         if (await sanctions.FindAsync(notification.RecipientId, ct) is not null) return;

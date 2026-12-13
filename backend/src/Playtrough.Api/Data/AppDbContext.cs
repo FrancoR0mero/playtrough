@@ -59,6 +59,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<TermsAcceptance>(entity =>
+        {
+            entity.ToTable("TermsAcceptances");
+            entity.HasKey(item => new { item.UserId, item.Version });
+            entity.Property(item => item.Version).HasMaxLength(64);
+            entity.Property(item => item.AcceptedAt).HasConversion(LibraryConversions.Utc);
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
         builder.ApplyConfiguration(new ContentReportConfiguration());
         builder.ApplyConfiguration(new ModerationCaseConfiguration());
         builder.ApplyConfiguration(new ModerationAnalysisConfiguration());

@@ -17,7 +17,7 @@ public sealed class AvatarService(AppDbContext db, AvatarImageProcessor processo
         {
             ct.ThrowIfCancellationRequested();
             var stamp = Guid.NewGuid().ToString();
-            if (await db.Users.Where(u => u.Id == userId && u.ConcurrencyStamp == user.ConcurrencyStamp)
+            if (await db.Users.Where(u => u.Id == userId && u.ClosedAt == null && u.ConcurrencyStamp == user.ConcurrencyStamp)
                 .ExecuteUpdateAsync(update => update.SetProperty(u => u.AvatarFileName, key)
                     .SetProperty(u => u.ConcurrencyStamp, stamp), CancellationToken.None) != 1)
                 throw new ProfileException("concurrent_modification");

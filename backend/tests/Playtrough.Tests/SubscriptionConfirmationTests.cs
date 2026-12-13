@@ -14,6 +14,7 @@ using Playtrough.Api.Dtos.Notifications;
 using Playtrough.Api.Dtos.Subscriptions;
 using Playtrough.Api.Events;
 using Playtrough.Api.Models;
+using Playtrough.Api.Services.Implementations;
 using Playtrough.Api.Subscriptions;
 using Xunit;
 
@@ -195,7 +196,7 @@ public sealed class SubscriptionConfirmationTests
         Assert.Single(await db.OutboxMessages.Where(item => item.Type == nameof(SubscriptionActivated)).ToArrayAsync());
     }
 
-    private static async Task<string> PrepareMySqlAsync(string databaseSuffix)
+    internal static async Task<string> PrepareMySqlAsync(string databaseSuffix)
     {
         var connection = new MySqlConnectionStringBuilder(Environment.GetEnvironmentVariable(MySqlTestConnection));
         if (connection.Server is not ("127.0.0.1" or "localhost")
@@ -207,7 +208,7 @@ public sealed class SubscriptionConfirmationTests
         return connection.ConnectionString;
     }
 
-    private static void ConfigureMySql(IServiceCollection services, string connection)
+    internal static void ConfigureMySql(IServiceCollection services, string connection)
     {
         services.RemoveAll<AppDbContext>();
         services.RemoveAll<DbContextOptions<AppDbContext>>();
@@ -493,6 +494,41 @@ public sealed class SubscriptionConfirmationTests
         Assert.Equal(UserSubscriptionStatus.Expired, expired.Status);
         Assert.Null(expired.CheckoutOwnerId);
         Assert.Single(await db.OutboxMessages.Where(item => item.Type == nameof(SubscriptionExpired)).ToArrayAsync());
+    }
+
+    [Fact]
+    public async Task AccountClosureSchedulesCancellationAndQueuesAnEmailAfterConfirmation()
+    {
+        var clock = Clock();
+        var gateway = new ConfirmationGateway();
+        using var app = Context(gateway, clock);
+        using var customer = await app.AuthenticatedClientAsync();
+        await using var scope = app.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await SetUpAsync(db, gateway);
+        gateway.AddInvoice(101, 301, clock.UtcNow.AddDays(-3));
+        await scope.ServiceProvider.GetRequiredService<SubscriptionReconciliation>().ReconcileDueAsync(default);
+
+        using var closure = await customer.PostAsJsonAsync("/api/users/me/close", new { password = LoginApiFactory.Password });
+        Assert.True(closure.IsSuccessStatusCode, await closure.Content.ReadAsStringAsync());
+        Assert.Contains("\"premiumCancellationPending\":true", await closure.Content.ReadAsStringAsync());
+        var subscription = await db.UserSubscriptions.AsNoTracking().SingleAsync();
+        Assert.Equal(SubscriptionCancellationStatus.Pending, subscription.CancellationStatus);
+        Assert.Equal("", await db.SubscriptionOperations.Select(item => item.PayerEmail).SingleAsync());
+        var closed = await db.Users.AsNoTracking().SingleAsync(user => user.Id == subscription.UserId);
+        Assert.Null(closed.Email);
+        Assert.NotNull(closed.ClosureContact);
+        Assert.DoesNotContain("games_user_1@example.com", closed.ClosureContact);
+        Assert.True(await db.PaymentRecords.AnyAsync());
+
+        gateway.OnCancel = () => gateway.Agreement = gateway.Agreement with { Status = "canceled", Version = 3 };
+        var cancellation = scope.ServiceProvider.GetRequiredService<SubscriptionCancellation>();
+        await cancellation.ReconcileDueAsync(default);
+        await cancellation.ReconcileDueAsync(default);
+        Assert.Equal(1, gateway.CancelCalls);
+        Assert.Equal(SubscriptionCancellationStatus.Confirmed,
+            await db.UserSubscriptions.Select(item => item.CancellationStatus).SingleAsync());
+        Assert.Single(await db.OutboxMessages.Where(item => item.Type == nameof(AccountClosurePremiumCanceled)).ToArrayAsync());
     }
 
     [Fact]

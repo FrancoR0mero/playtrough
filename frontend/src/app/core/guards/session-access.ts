@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router, UrlTree } from '@angular/router';
 import { Observable, catchError, map, of } from 'rxjs';
-import { authDestination } from '../../features/auth/auth-navigation';
+import { authDestination, termsRedirect } from '../../features/auth/auth-navigation';
 import { AuthService } from '../../features/auth/services/auth';
 import { TokenStorageService } from '../../features/auth/services/token-storage';
 import { RateLimitError } from '../http/rate-limit-error';
@@ -22,12 +22,12 @@ export function requireSession(url: string): Observable<boolean | UrlTree> {
       },
     });
   auth.restoreSession();
-  if (auth.isAuthenticated() && !auth.isAccessTokenExpired(0)) return of(true);
+  const next = (): boolean | UrlTree =>
+    termsRedirect(router, url, auth.requiredTermsVersion()) ?? true;
+  if (auth.isAuthenticated() && !auth.isAccessTokenExpired(0)) return of(next());
   if (!storage.readTokens()?.refreshToken) return of(login());
   return auth.refresh({ redirectOnFailure: false }).pipe(
-    map(() =>
-      auth.isAuthenticated() && !auth.isAccessTokenExpired(0) ? (true as const) : login(),
-    ),
+    map(() => (auth.isAuthenticated() && !auth.isAccessTokenExpired(0) ? next() : login())),
     catchError((error: unknown) => {
       if (error instanceof HttpErrorResponse && error.status === 429) {
         const limited = error instanceof RateLimitError ? error : new RateLimitError(error);

@@ -33,5 +33,9 @@ public sealed class SanctionAccess(AppDbContext db, TimeProvider clock)
 
     internal Task<int[]> SuspendedUsersAsync(int[] users, CancellationToken ct) =>
         Active(db, clock.GetUtcNow().UtcDateTime).Where(item => users.Contains(item.UserId)).Select(item => item.UserId)
-            .Distinct().ToArrayAsync(ct);
+            .Union(db.Users.Where(user => users.Contains(user.Id) && user.ClosedAt != null).Select(user => user.Id))
+            .ToArrayAsync(ct);
+
+    internal Task<bool> IsClosedAsync(int id, CancellationToken ct) =>
+        db.Users.AnyAsync(user => user.Id == id && user.ClosedAt != null, ct);
 }

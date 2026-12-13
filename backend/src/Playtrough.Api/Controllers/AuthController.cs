@@ -143,7 +143,7 @@ public class AuthController(IAuthService authService) : ControllerBase
     /// <response code="400">Refresh token requerido ausente o vacío.</response>
     /// <response code="401">Access token ausente o inválido.</response>
     [HttpPost("logout")]
-    [Authorize, AllowWhileSuspended]
+    [Authorize, AllowWhileSuspended, AllowWithoutTerms]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
@@ -221,6 +221,8 @@ public class AuthController(IAuthService authService) : ControllerBase
 
         return result.Error switch
         {
+            AuthError.TermsRequired => Problem(statusCode: 400, title: "Revisá y aceptá los Términos y Condiciones vigentes.",
+                extensions: new Dictionary<string, object?> { ["code"] = "terms_required" }),
             AuthError.UsernameReserved => Problem(statusCode: 400, title: "Username reservado",
                 extensions: new Dictionary<string, object?> { ["code"] = "username_reserved" }),
             AuthError.EmailAlreadyExists => Conflict(new ProblemDetails

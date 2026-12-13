@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Playtrough.Api.Data;
 using Playtrough.Api.Dtos.Auth;
+using Playtrough.Api.Services.Implementations;
 using Xunit;
 
 namespace Playtrough.Tests;
@@ -87,6 +88,7 @@ public class EmailConfirmationEndpointsTests
             var other = new RegisterRequestDto
             {
                 Username = "other", Email = "other@example.com", Password = LoginApiFactory.Password,
+                AcceptedTermsVersion = TermsService.DefaultRegistrationVersion,
             };
             using var otherRegistration = await client.PostAsJsonAsync("/api/auth/register", other);
             Assert.Equal(HttpStatusCode.Created, otherRegistration.StatusCode);

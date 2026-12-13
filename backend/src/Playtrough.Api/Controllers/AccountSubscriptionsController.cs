@@ -15,7 +15,7 @@ public sealed class AccountSubscriptionsController(AccountSubscriptions subscrip
     SubscriptionCancellation cancellation) : ControllerBase
 {
     /// <summary>Consultar la suscripción de la cuenta autenticada y su acceso vigente.</summary>
-    [HttpGet("me"), AllowWhileSuspended]
+    [HttpGet("me"), AllowWhileSuspended, AllowWithoutTerms]
     [ProducesResponseType(typeof(AccountSubscriptionDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<AccountSubscriptionDto>> Mine(CancellationToken ct)
@@ -25,7 +25,7 @@ public sealed class AccountSubscriptionsController(AccountSubscriptions subscrip
     }
 
     /// <summary>Cancelar la renovación de Mercado Pago para la cuenta autenticada.</summary>
-    [HttpPost("me/cancel"), AllowWhileSuspended]
+    [HttpPost("me/cancel"), AllowWhileSuspended, AllowWithoutTerms]
     [ProducesResponseType(typeof(SubscriptionCancellationDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(SubscriptionCancellationDto), StatusCodes.Status202Accepted)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]

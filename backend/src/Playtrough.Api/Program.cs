@@ -24,6 +24,7 @@ using Playtrough.Api.OpenApi;
 using Playtrough.Api.Repositories.Implementations;
 using Playtrough.Api.Repositories.Interfaces;
 using Playtrough.Api.Services.Implementations;
+using Playtrough.Api.Services.Contracts;
 using Playtrough.Api.Services.Interfaces;
 using Playtrough.Api.Authorization;
 using Playtrough.Api.Controllers;
@@ -59,6 +60,10 @@ if (args.Contains("--backfill-gamebrain", StringComparer.Ordinal))
 }
 
 // Controllers
+builder.Services.AddOptions<TermsSettings>().BindConfiguration("Terms")
+    .Validate(TermsSettings.IsValid, "Published terms require a version, effective date, responsible party, contact, terms and privacy sections.")
+    .ValidateOnStart();
+builder.Services.AddScoped<TermsService>();
 builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
 {
     var defaultResponse = options.InvalidModelStateResponseFactory;
@@ -281,6 +286,15 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
         };
         options.Events = new JwtBearerEvents
         {
+            OnTokenValidated = async context =>
+            {
+                if (JwtHubUserIdProvider.GetUserId(context.Principal) is not { } subject) return;
+                var userId = int.Parse(subject, System.Globalization.CultureInfo.InvariantCulture);
+                var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                if (await db.Users.AnyAsync(user => user.Id == userId && user.ClosedAt != null,
+                    context.HttpContext.RequestAborted))
+                    context.Fail("Account closed.");
+            },
             OnMessageReceived = context =>
             {
                 var request = context.Request;
@@ -474,6 +488,9 @@ builder.Services.AddScoped<ModerationQueue>();
 builder.Services.AddScoped<ModerationResolution>();
 builder.Services.AddScoped<ModerationAppeals>();
 builder.Services.AddScoped<SanctionAccess>();
+builder.Services.AddScoped<AccountClosure>();
+builder.Services.AddScoped<IOutboxHandler, AccountClosureEmailHandler>();
+builder.Services.AddScoped<IOutboxHandler, ClosedAccountAvatarHandler>();
 builder.Services.AddScoped<UserSanctions>();
 builder.Services.AddScoped<ModerationAudit>();
 builder.Services.AddScoped<SubscriptionCatalog>();
@@ -574,6 +591,7 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseMiddleware<AccountSuspensionMiddleware>();
 app.UseAuthorization();
+app.UseMiddleware<TermsAcceptanceMiddleware>();
 app.MapControllers();
 var realtime = app.MapGroup("").RequireCors("Realtime")
     .RequireAuthorization(policy => policy.RequireAuthenticatedUser()

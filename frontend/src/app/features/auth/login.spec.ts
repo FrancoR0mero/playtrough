@@ -6,6 +6,7 @@ import type { LoginResponse } from './models/login';
 import { RegisterComponent } from './register';
 import { AuthService, LoginError } from './services/auth';
 import { TokenStorageService } from './services/token-storage';
+import { TermsService } from './services/terms';
 
 describe('Login form', () => {
   let fixture: ComponentFixture<RegisterComponent>;
@@ -48,6 +49,7 @@ describe('Login form', () => {
         provideRouter([]),
         { provide: AuthService, useValue: auth },
         { provide: TokenStorageService, useValue: storage },
+        { provide: TermsService, useValue: { read: () => of({ version: null }) } },
         {
           provide: ActivatedRoute,
           useValue: {

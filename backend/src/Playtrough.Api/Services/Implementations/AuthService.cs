@@ -26,7 +26,8 @@ public class AuthService(
     IMemoryCache cache,
     IOptions<ProfileSettings>? profileSettings = null,
     TimeProvider? time = null,
-    SanctionAccess? sanctions = null) : IAuthService
+    SanctionAccess? sanctions = null,
+    TermsService? terms = null) : IAuthService
 {
 
     public async Task<ServiceResult<AuthMessageDto>> ConfirmEmailAsync(ConfirmEmailRequestDto dto, CancellationToken ct = default)
@@ -211,7 +212,10 @@ public class AuthService(
             var tokens = await tokenService.CreateAsync(user, roles, ct);
             await refreshTokens.SetReplacementAsync(hash, tokenService.HashRefreshToken(tokens.RefreshToken), ct);
             var response = new RefreshResponseDto(tokens.AccessToken, tokens.RefreshToken, tokens.ExpiresAt,
-                ToLoginUser(user, roles));
+                ToLoginUser(user, roles))
+            {
+                RequiredTermsVersion = terms is null ? null : await terms.RequiredVersionAsync(user.Id, ct),
+            };
             await transaction.CommitAsync(ct);
             return ServiceResult<RefreshResponseDto>.Ok(response);
             // Disposing an uncommitted transaction rolls back both consumption and token insertion.
@@ -271,13 +275,16 @@ public class AuthService(
             await using var issuance = sanctions is null ? null : await userRepository.BeginTransactionAsync(ct);
             if (sanctions is not null && await sanctions.LockAndFindAsync(user.Id, ct) is { } suspension)
                 return ServiceResult<LoginResponseDto>.Suspended(suspension);
+            if (sanctions is not null && await sanctions.IsClosedAsync(user.Id, ct))
+                return ServiceResult<LoginResponseDto>.Fail(AuthError.InvalidCredentials);
 
             var roles = await userRepository.GetRolesAsync(user, ct);
+            var requiredTerms = terms is null ? null : await terms.RequiredVersionAsync(user.Id, ct);
             var tokens = await tokenService.CreateAsync(user, roles, ct);
             if (issuance is not null) await issuance.CommitAsync(ct);
             return ServiceResult<LoginResponseDto>.Ok(new LoginResponseDto(
                 tokens.AccessToken, tokens.RefreshToken, tokens.ExpiresAt,
-                ToLoginUser(user, roles)));
+                ToLoginUser(user, roles)) { RequiredTermsVersion = requiredTerms });
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -292,6 +299,10 @@ public class AuthService(
 
     public async Task<ServiceResult<RegisterResponseDto>> RegisterAsync(RegisterRequestDto dto, CancellationToken ct = default)
     {
+        var requiredVersion = terms?.RegistrationVersion;
+        if (requiredVersion is not null && !string.Equals(requiredVersion, dto.AcceptedTermsVersion, StringComparison.Ordinal))
+            return ServiceResult<RegisterResponseDto>.Fail(AuthError.TermsRequired);
+
         var email = dto.Email.Trim();
         var username = dto.Username.Trim();
         if (UsernameRules.IsReserved(username, profileSettings?.Value ?? new ProfileSettings()))
@@ -340,6 +351,8 @@ public class AuthService(
                 return ServiceResult<RegisterResponseDto>.Fail(AuthError.Unexpected, roleResult.Errors.ToList());
             }
 
+            if (requiredVersion is not null)
+                await terms!.AcceptAsync(user.Id, requiredVersion, ct);
             await transaction.CommitAsync(ct);
             await SendConfirmationAsync(user, ct);
             return ServiceResult<RegisterResponseDto>.Ok(user.ToRegisterResponse());

@@ -84,6 +84,8 @@ public sealed class ChatMessageService(AppDbContext db, GroupAccess access, Chat
                     await using var transaction = await db.Database.BeginTransactionAsync(ct);
                     if (await sanctions.LockAndFindAsync(user, ct) is not null)
                         throw new HubException("account_suspended");
+                    if (await sanctions.IsClosedAsync(user, ct))
+                        throw new HubException("account_closed");
                     var now = clock.GetUtcNow().UtcDateTime;
                     var message = new GroupMessage
                     {

@@ -30,7 +30,8 @@ internal sealed class SanctionHubFilter(SanctionConnections connections, Sanctio
         connections.Add(caller, id);
         try
         {
-            if (await access.FindAsync(id, caller.ConnectionAborted) is not null)
+            if (await access.IsClosedAsync(id, caller.ConnectionAborted)
+                || await access.FindAsync(id, caller.ConnectionAborted) is not null)
             {
                 caller.Abort();
                 connections.Remove(caller.ConnectionId);
@@ -55,6 +56,11 @@ internal sealed class SanctionHubFilter(SanctionConnections connections, Sanctio
     {
         var caller = context.Context;
         var id = int.Parse(caller.UserIdentifier!, CultureInfo.InvariantCulture);
+        if (await access.IsClosedAsync(id, caller.ConnectionAborted))
+        {
+            caller.Abort();
+            throw new HubException("account_closed");
+        }
         if (await access.FindAsync(id, caller.ConnectionAborted) is not null)
         {
             caller.Abort();

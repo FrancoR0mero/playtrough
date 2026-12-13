@@ -15,7 +15,7 @@ public sealed class PrivacyService(AppDbContext db) : IPrivacyService
             (visibility == Visibility.Friends || visibility == Visibility.Private) && areFriends));
 
     internal static IQueryable<ApplicationUser> UnblockedUsers(AppDbContext db, int viewerId)
-        => db.Users.AsNoTracking().Where(u => viewerId > 0 && (u.Id == viewerId ||
+        => db.Users.AsNoTracking().Where(u => u.ClosedAt == null && viewerId > 0 && (u.Id == viewerId ||
             !db.UserBlocks.Any(b => b.BlockerId == viewerId && b.BlockedId == u.Id
                 || b.BlockerId == u.Id && b.BlockedId == viewerId)));
 
@@ -38,7 +38,7 @@ public sealed class PrivacyService(AppDbContext db) : IPrivacyService
         var low = Math.Min(viewerId, ownerId);
         var high = Math.Max(viewerId, ownerId);
         // Fresh no-tracking query, including one existence subquery for Friends.
-        var row = await db.Users.AsNoTracking().Where(u => u.Id == ownerId).Select(u => new
+        var row = await db.Users.AsNoTracking().Where(u => u.Id == ownerId && u.ClosedAt == null).Select(u => new
         {
             Blocked = viewerId != ownerId && db.UserBlocks.Any(b =>
                 b.BlockerId == viewerId && b.BlockedId == ownerId || b.BlockerId == ownerId && b.BlockedId == viewerId),
@@ -65,7 +65,7 @@ public sealed class PrivacyService(AppDbContext db) : IPrivacyService
         var stamp = Guid.NewGuid().ToString();
         // Atomic update of just the two settings. Advance Identity's concurrency
         // stamp so a stale concurrent profile edit cannot overwrite this change.
-        var changed = await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(update =>
+        var changed = await db.Users.Where(u => u.Id == userId && u.ClosedAt == null).ExecuteUpdateAsync(update =>
             update.SetProperty(u => u.ProfileVisibility, visibility).SetProperty(u => u.HistoryVisibility, visibility)
                 .SetProperty(u => u.ConcurrencyStamp, stamp), ct);
         if (changed == 0) throw new ProfileException("user_not_found");

@@ -67,7 +67,7 @@ describe.each(SCREENS)('Rate limiting in $name', (screen) => {
   let httpMock: HttpTestingController;
   const endpoint = `${environment.apiUrl}/auth/${screen.endpoint}`;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.useFakeTimers();
     localStorage.clear();
     const params = convertToParamMap({ email: 'ana@example.com', token: 'original-link-token' });
@@ -92,6 +92,14 @@ describe.each(SCREENS)('Rate limiting in $name', (screen) => {
     httpMock = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(screen.component);
     fixture.detectChanges();
+    if (screen.mode === 'register') {
+      httpMock
+        .expectOne(`${environment.apiUrl}/terms`)
+        .flush({ version: null, registrationVersion: 'draft-1' });
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      fixture.nativeElement.querySelector('#accept-terms').click();
+    }
     for (const [name, value] of Object.entries(screen.fields)) {
       const input = fixture.nativeElement.querySelector(
         `[formControlName="${name}"]`,

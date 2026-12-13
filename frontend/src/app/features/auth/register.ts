@@ -8,7 +8,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
@@ -21,7 +21,8 @@ import {
 } from '@angular/forms';
 import type { RegisterRequest } from './models/register';
 import { AuthService, LoginError, RegisterError } from './services/auth';
-import { authDestination } from './auth-navigation';
+import { authDestination, termsRedirect } from './auth-navigation';
+import { TermsService } from './services/terms';
 import { passwordComplexityValidator } from './password-validation';
 import { ResendConfirmationComponent } from './resend-confirmation';
 import { createRateLimitCooldown } from './rate-limit-cooldown';
@@ -49,6 +50,22 @@ export class RegisterComponent implements OnInit {
   });
 
   protected readonly isLogin = computed(() => this.routeData()['mode'] === 'login');
+  private readonly termsService = inject(TermsService);
+  protected readonly terms = rxResource({
+    params: () => (this.isLogin() ? undefined : true),
+    stream: () => this.termsService.read(),
+  });
+  protected readonly acceptedTerms = signal<string | null>(null);
+  protected readonly registrationTermsVersion = computed(() => {
+    if (this.terms.isLoading() || !this.terms.hasValue()) return null;
+    const document = this.terms.value();
+    // Older APIs returned only the published version, leaving it null for the base document.
+    return document.registrationVersion ?? document.version ?? 'draft-1';
+  });
+  protected readonly canRegisterWithTerms = computed(
+    () =>
+      !!this.registrationTermsVersion() && this.registrationTermsVersion() === this.acceptedTerms(),
+  );
   private readonly loginRateLimit = createRateLimitCooldown();
   private readonly registerRateLimit = createRateLimitCooldown();
   protected readonly rateLimit = computed(() =>
@@ -83,9 +100,13 @@ export class RegisterComponent implements OnInit {
   }
 
   private redirectAfterLogin(): void {
-    void this.router.navigateByUrl(authDestination(this.router, this.returnUrl()), {
-      replaceUrl: true,
-    });
+    const destination = authDestination(this.router, this.returnUrl());
+    void this.router.navigateByUrl(
+      termsRedirect(this.router, destination, this.auth.requiredTermsVersion()) ?? destination,
+      {
+        replaceUrl: true,
+      },
+    );
   }
 
   protected readonly submitting = signal(false);
@@ -158,13 +179,17 @@ export class RegisterComponent implements OnInit {
     this.fieldErrors.set({});
     this.formError.set(null);
 
-    if (this.form.invalid || this.submitting()) {
+    if (this.form.invalid || this.submitting() || !this.canRegisterWithTerms()) {
       this.focusFirstError();
       return;
     }
 
     this.submitting.set(true);
-    const payload: RegisterRequest = this.form.getRawValue();
+    const version = this.acceptedTerms();
+    const payload: RegisterRequest = {
+      ...this.form.getRawValue(),
+      ...(version ? { acceptedTermsVersion: version } : {}),
+    };
 
     this.auth
       .register(payload)
@@ -180,6 +205,10 @@ export class RegisterComponent implements OnInit {
           if (this.registerRateLimit.handle(error)) return;
 
           if (error instanceof RegisterError) {
+            if (error.code === 'terms_required') {
+              this.acceptedTerms.set(null);
+              this.terms.reload();
+            }
             this.fieldErrors.set(error.fieldErrors);
             this.formError.set(error.formError);
             this.focusFirstError();

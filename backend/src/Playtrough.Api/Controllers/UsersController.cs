@@ -3,11 +3,14 @@ using System.IdentityModel.Tokens.Jwt;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using System.ComponentModel.DataAnnotations;
 using Playtrough.Api.Dtos.Users;
 using Playtrough.Api.Dtos.Friends;
 using Playtrough.Api.Dtos.Library;
 using Playtrough.Api.RateLimiting;
 using Playtrough.Api.Services.Interfaces;
+using Playtrough.Api.Services.Implementations;
+using Playtrough.Api.Middleware;
 
 namespace Playtrough.Api.Controllers;
 
@@ -36,6 +39,24 @@ public sealed class UsersController(IProfileService profiles, IUserSearchService
     [ProducesResponseType(typeof(ProblemDetails), 404)]
     public async Task<IActionResult> Mine(CancellationToken ct)
         => UserId() is { } id ? Ok(await profiles.GetMineAsync(id, ct)) : Challenge();
+
+    [HttpPost("me/close"), EnableRateLimiting(RateLimitPolicies.ProfileWrite), AllowWhileSuspended, AllowWithoutTerms]
+    public async Task<IActionResult> Close(CloseAccountRequest request, [FromServices] AccountClosure closure, CancellationToken ct)
+    {
+        if (UserId() is not { } id) return Challenge();
+        var result = await closure.CloseAsync(id, request.Password, ct);
+        return result switch
+        {
+            "closed" or "cancellation_pending" => Ok(new { premiumCancellationPending = result == "cancellation_pending" }),
+            "account_closed" => Challenge(),
+            "invalid_password" => ClosureProblem(400, "La contraseña es incorrecta.", result),
+            "checkout_in_progress" => ClosureProblem(409, "Hay una operación de Premium en proceso. Volvé a intentar cuando se resuelva.", result),
+            _ => ClosureProblem(503, "La cancelación de Premium todavía no está disponible. Tu cuenta sigue activa.", result),
+        };
+    }
+
+    private ObjectResult ClosureProblem(int status, string message, string code) =>
+        Problem(statusCode: status, title: message, extensions: new Dictionary<string, object?> { ["code"] = code });
 
     /// <summary>Consultar un perfil por username sin distinguir mayúsculas. Nunca expone email.</summary>
     /// <remarks>Si está restringido devuelve 200 con username, avatarUrl, relationship, isRestricted=true
@@ -116,3 +137,5 @@ public sealed class UsersController(IProfileService profiles, IUserSearchService
     private int? UserId() => int.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value,
         NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0 ? id : null;
 }
+
+public sealed record CloseAccountRequest([Required] string Password);
