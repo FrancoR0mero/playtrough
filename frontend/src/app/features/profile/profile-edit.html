@@ -58,7 +58,12 @@
         <div class="theme-options">
           @for (option of themes; track option.value) {
             <label class="theme-option" [attr.data-premium-theme]="option.value">
-              <input type="radio" formControlName="premiumTheme" [value]="option.value" />
+              <input
+                type="radio"
+                formControlName="premiumTheme"
+                [value]="option.value"
+                [attr.data-selected-theme]="previewTheme() === option.value ? '' : null"
+              />
               <span>{{ option.label }}</span>
             </label>
           }

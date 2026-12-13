@@ -71,6 +71,29 @@
                   <p class="mt-4 border-t border-slate-700 pt-3 text-sm text-slate-200">
                     Comparación de períodos de actividad
                   </p>
+                } @else if (benefit.isAvailable && benefit.key === 'premiumAppearance' && plan.code === 'premium') {
+                  <section class="mt-4 border-t border-slate-700 pt-4" aria-labelledby="plan-premium-appearance">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <h3 id="plan-premium-appearance" class="font-semibold text-white">Personalización Premium</h3>
+                      <app-premium-badge />
+                    </div>
+                    <p class="mt-2 text-sm leading-relaxed text-slate-300">
+                      Elegí un tema para tu perfil. El tilde y tu estilo también se ven en chats, publicaciones y reseñas.
+                    </p>
+                    <ul class="mt-4 grid grid-cols-2 gap-3" aria-label="Temas disponibles">
+                      @for (theme of themes; track theme.value) {
+                        <li class="min-w-0" [attr.data-premium-theme]="theme.value">
+                          <div class="theme-sample" aria-hidden="true">
+                            @if (theme.value !== 'classic') {
+                              <span class="premium-cover theme-sample-cover"></span>
+                            }
+                            <span class="premium-avatar theme-sample-avatar"></span>
+                          </div>
+                          <span class="mt-1.5 block text-sm text-slate-200">{{ theme.label }}</span>
+                        </li>
+                      }
+                    </ul>
+                  </section>
                 }
               }
             </article>
