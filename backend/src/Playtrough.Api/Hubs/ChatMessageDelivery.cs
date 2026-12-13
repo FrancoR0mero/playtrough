@@ -35,10 +35,11 @@ internal sealed class ChatMessageDelivery(AppDbContext db, GroupAccess access, C
             var destinations = connections.Destinations(change.GroupId, recipients.ToHashSet());
             if (destinations.Length != 0)
             {
+                var theme = removal ? null : await EntitlementService.ReadPremiumThemeAsync(db, clock, row.Message.AuthorId, ct);
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 timeout.CancelAfter(TimeSpan.FromSeconds(5));
                 await hub.Clients.Clients(destinations).SendAsync(removal ? "MessageRemoved" : "MessageCreated",
-                    ChatMessageService.ToDto(row.Message, row.UserName!), timeout.Token);
+                    ChatMessageService.ToDto(row.Message, row.UserName!, premiumTheme: theme), timeout.Token);
             }
             return true;
         }, ct);

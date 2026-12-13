@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { PremiumBadgeComponent } from '../../shared/components/premium-badge/premium-badge';
 import { ReviewContentComponent } from '../reviews/review-content';
 import { ReportContentComponent } from '../reports/report-content';
 import { AuthService } from '../auth/services/auth';
@@ -18,8 +19,9 @@ import { GroupReview, GroupsApi } from './groups-api';
 
 @Component({
   selector: 'app-group-reviews',
-  imports: [RouterLink, ReviewContentComponent, ReportContentComponent],
+  imports: [RouterLink, ReviewContentComponent, ReportContentComponent, PremiumBadgeComponent],
   templateUrl: './group-reviews.html',
+  styleUrl: '../../shared/components/premium-badge/premium-themes.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GroupReviewsComponent implements OnInit {

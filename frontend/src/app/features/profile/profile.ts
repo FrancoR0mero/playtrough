@@ -45,7 +45,7 @@ import { TIMELINE_TEXT } from '../timeline/timeline-text';
     TimelineComponent,
   ],
   templateUrl: './profile.html',
-  styleUrls: ['./premium-themes.css', './profile.css'],
+  styleUrls: ['../../shared/components/premium-badge/premium-themes.css', './profile.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProfileComponent {

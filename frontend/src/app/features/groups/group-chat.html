@@ -87,13 +87,17 @@
           [class.justify-end]="message.authorId === userId()"
         >
           <div
-            class="max-w-[88%] min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2"
+            class="premium-message max-w-[88%] min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2"
             [class.border-indigo-500]="message.authorId === userId()"
+            [attr.data-premium-theme]="message.removedAt ? null : (message.premiumTheme ?? null)"
           >
             <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <p class="wrap-anywhere text-sm font-medium text-indigo-200">
+              <p class="premium-author wrap-anywhere text-sm font-medium text-indigo-200">
                 {{ message.username }}
               </p>
+              @if (message.premiumTheme && !message.removedAt) {
+                <app-premium-badge />
+              }
               <time [attr.datetime]="message.createdAt" class="text-xs text-slate-400">{{
                 message.createdAt | date: 'HH:mm'
               }}</time>

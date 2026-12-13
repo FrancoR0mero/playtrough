@@ -110,6 +110,29 @@ describe('Group live chat', () => {
     expect(textarea.value).toBe('');
   });
 
+  it('renders Premium in history and live messages and clears it when recovery returns no theme', async () => {
+    const { fixture, root, history, events, connection } = await setup(of({
+      items: [{ ...message, premiumTheme: 'nebula' }], nextCursor: null, through: message.id,
+    }));
+    const row = (id: string) => root.querySelector(`[data-message-id="${id}"]`)!;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(row(message.id)?.querySelector('[data-premium-theme="nebula"] app-premium-badge')).toBeTruthy();
+    });
+
+    events.get('MessageCreated')!({ ...message, id: '48', premiumTheme: 'solar' });
+    fixture.detectChanges();
+    expect(row('48').querySelector('[data-premium-theme="solar"] app-premium-badge')).not.toBeNull();
+
+    connection.onreconnecting.mock.calls[0][0]();
+    history.mockReturnValueOnce(of({ items: [], nextCursor: null, through: '48' }));
+    await connection.onreconnected.mock.calls[0][0]();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(row(message.id).querySelector('app-premium-badge')).toBeNull();
+    expect(row('48').querySelector('app-premium-badge')).toBeNull();
+  });
+
   it('shows the connected members and reports drafting without sending the text', async () => {
     const { fixture, root, textarea, connection } = await setup();
     connection.invoke.mockImplementation(async (method) =>

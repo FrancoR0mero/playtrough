@@ -8,7 +8,7 @@ import { RateLimitError } from '../../core/http/rate-limit-error';
 import { createAuthMock } from '../auth/auth-test-helpers';
 import { AuthService } from '../auth/services/auth';
 import { ProfileEditComponent } from './profile-edit';
-import { PremiumTheme } from './premium-themes';
+import { PremiumTheme } from '../../shared/components/premium-badge/premium-themes';
 import { MY_PROFILE } from './profile-test-helpers';
 import { UsersService } from './services/users';
 

@@ -28,6 +28,7 @@ import { ReviewContentComponent } from './review-content';
 import { reviewErrorCode } from './review-error';
 import { ReviewService } from './services/review';
 import { UserAvatarComponent } from '../../shared/components/user-avatar/user-avatar';
+import { PremiumBadgeComponent } from '../../shared/components/premium-badge/premium-badge';
 
 type Section = 'detail' | 'mine' | 'list';
 const SORTS = [
@@ -48,9 +49,11 @@ const PAGE_SIZE = 20;
     RatingSummaryComponent,
     ReviewContentComponent,
     UserAvatarComponent,
+    PremiumBadgeComponent,
     ReactionButtonsComponent,
   ],
   templateUrl: './game-reviews.html',
+  styleUrl: '../../shared/components/premium-badge/premium-themes.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GameReviewsComponent implements OnInit {

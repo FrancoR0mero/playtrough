@@ -1,5 +1,5 @@
 import { RelationshipDto } from '../../friends/models/friend';
-import { PremiumTheme } from '../premium-themes';
+import { PremiumTheme } from '../../../shared/components/premium-badge/premium-themes';
 
 export type Visibility = 'public' | 'private';
 export type ProfileRestriction = 'private' | 'friends_only';

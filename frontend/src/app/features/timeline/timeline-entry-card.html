@@ -1,12 +1,15 @@
-<article class="min-w-0 py-5" [attr.aria-busy]="busy()">
+<article class="min-w-0 py-5" [attr.aria-busy]="busy()" [attr.data-premium-theme]="entry().premiumTheme ?? null">
   @if (showAuthor()) {
     @if (author(); as user) {
       <a
         [routerLink]="['/profile', user.username]"
-        class="mb-3 inline-flex min-h-11 items-center gap-3 text-white hover:underline"
+        class="mb-3 inline-flex min-h-11 max-w-full flex-wrap items-center gap-x-3 gap-y-1 text-white hover:underline"
       >
-        <app-user-avatar [username]="user.username" [avatarUrl]="user.avatarUrl" />
-        <span class="break-words">{{ user.username }}</span>
+        <app-user-avatar [class.premium-avatar]="entry().premiumTheme" [username]="user.username" [avatarUrl]="user.avatarUrl" />
+        <span class="premium-author min-w-0 break-words">{{ user.username }}</span>
+        @if (entry().premiumTheme) {
+          <app-premium-badge />
+        }
       </a>
     }
   }
@@ -37,9 +40,14 @@
             }
           </div>
         } @else {
-          <time [attr.datetime]="entry().occurredOn" class="text-sm text-slate-400">{{
-            date(entry().occurredOn)
-          }}</time>
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <time [attr.datetime]="entry().occurredOn" class="premium-author text-sm text-slate-400">{{
+              date(entry().occurredOn)
+            }}</time>
+            @if (entry().premiumTheme) {
+              <app-premium-badge />
+            }
+          </div>
         }
         @if (showActions() && perspective() === 'self') {
           <app-timeline-entry-menu

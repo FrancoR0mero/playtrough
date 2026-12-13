@@ -26,3 +26,12 @@
   border-radius: 50%;
   box-shadow: 0 0 0 3px var(--premium-accent, transparent);
 }
+
+[data-premium-theme]:not([data-premium-theme='classic']) .premium-author {
+  color: var(--premium-accent);
+}
+
+.premium-message[data-premium-theme]:not([data-premium-theme='classic']) {
+  border-inline-start-color: var(--premium-accent);
+  border-inline-start-width: 3px;
+}

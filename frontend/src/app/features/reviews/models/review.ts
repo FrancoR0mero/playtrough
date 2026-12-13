@@ -1,4 +1,5 @@
 import { ReactionSummaryDto } from '../../reactions/models/reaction';
+import { PremiumTheme } from '../../../shared/components/premium-badge/premium-themes';
 
 export interface RatingSummary {
   average: number | null;
@@ -17,7 +18,7 @@ export interface MyReviewDto {
 export type ReviewSort = 'recent' | 'top' | 'low' | 'helpful';
 
 export interface PublicReviewDto extends Omit<MyReviewDto, 'gameId'>, ReactionSummaryDto {
-  author: { userId: number; username: string };
+  author: { userId: number; username: string; premiumTheme?: PremiumTheme | null };
   isMine: boolean;
 }
 

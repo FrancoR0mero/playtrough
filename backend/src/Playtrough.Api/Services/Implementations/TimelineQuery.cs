@@ -71,8 +71,11 @@ public sealed class TimelineQuery(AppDbContext db, IOptions<TimelineSettings> se
     private IQueryable<FeedEntryDto> ProjectWithAuthor(IQueryable<TimelineEntry> entries, int viewerId, bool forFeed)
     {
         var excerptLength = settings.Value.ExcerptLength;
+        var now = time.GetUtcNow().UtcDateTime;
         return from entry in entries
                 join author in db.Users.AsNoTracking() on entry.UserId equals author.Id
+                join paid in EntitlementService.LatestPremiumSubscriptions(db) on author.Id equals paid.UserId into subscriptions
+                from paid in subscriptions.DefaultIfEmpty()
                 join game in db.Games.AsNoTracking() on entry.GameId equals game.Id
                 join review in db.Reviews.AsNoTracking() on entry.ReviewId equals (int?)review.Id into reviews
                 from review in reviews.DefaultIfEmpty()
@@ -92,6 +95,8 @@ public sealed class TimelineQuery(AppDbContext db, IOptions<TimelineSettings> se
                 {
                     LikeCount = entry.LikeCount, DislikeCount = entry.DislikeCount, CommentCount = entry.CommentCount,
                     MyReaction = ReactionService.Name((ReactionValue?)mine.Value),
+                    PremiumTheme = author.ClosedAt == null ? EntitlementService.VisiblePremiumTheme(author.PremiumTheme,
+                        (UserSubscriptionStatus?)paid.Status, paid.CurrentPeriodStart, paid.PaidThrough, paid.GraceUntil, now) : null,
                 };
     }
 
@@ -171,7 +176,11 @@ public sealed class TimelineQuery(AppDbContext db, IOptions<TimelineSettings> se
     private IQueryable<TimelineEntryDto> Project(IQueryable<TimelineEntry> entries, bool includeHidden, int viewerId)
     {
         var excerptLength = settings.Value.ExcerptLength;
+        var now = time.GetUtcNow().UtcDateTime;
         return (from e in entries
+                join author in db.Users.AsNoTracking() on e.UserId equals author.Id
+                join paid in EntitlementService.LatestPremiumSubscriptions(db) on author.Id equals paid.UserId into subscriptions
+                from paid in subscriptions.DefaultIfEmpty()
                 join game in db.Games.AsNoTracking() on e.GameId equals game.Id
                 join review in db.Reviews.AsNoTracking() on e.ReviewId equals (int?)review.Id into reviews
                 from review in reviews.DefaultIfEmpty()
@@ -189,6 +198,8 @@ public sealed class TimelineQuery(AppDbContext db, IOptions<TimelineSettings> se
                 {
                     LikeCount = e.LikeCount, DislikeCount = e.DislikeCount, CommentCount = e.CommentCount,
                     MyReaction = ReactionService.Name((ReactionValue?)mine.Value),
+                    PremiumTheme = author.ClosedAt == null ? EntitlementService.VisiblePremiumTheme(author.PremiumTheme,
+                        (UserSubscriptionStatus?)paid.Status, paid.CurrentPeriodStart, paid.PaidThrough, paid.GraceUntil, now) : null,
                 });
     }
 

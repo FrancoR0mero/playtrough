@@ -18,7 +18,7 @@ import { normalizeReviewText, reviewTextLength } from '../reviews/review-text';
 import { MyProfileDto, UpdateProfileRequest } from './models/user';
 import { profileDate, profileError } from './profile-error';
 import { AvatarEditorComponent } from './avatar-editor';
-import { PREMIUM_THEMES, PremiumTheme } from './premium-themes';
+import { PREMIUM_THEMES, PremiumTheme } from '../../shared/components/premium-badge/premium-themes';
 import { UsersService } from './services/users';
 
 export interface ProfileEditResult {
@@ -31,7 +31,7 @@ export interface ProfileEditResult {
   selector: 'app-profile-edit',
   imports: [ReactiveFormsModule, AvatarEditorComponent, UserAvatarComponent, PremiumBadgeComponent],
   templateUrl: './profile-edit.html',
-  styleUrls: ['./premium-themes.css', './profile-edit.css'],
+  styleUrls: ['../../shared/components/premium-badge/premium-themes.css', './profile-edit.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProfileEditComponent {

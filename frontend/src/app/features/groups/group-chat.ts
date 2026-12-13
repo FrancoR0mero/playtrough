@@ -26,11 +26,13 @@ import { ChatMessage, ChatParticipant, GroupChatConnection } from './group-chat-
 import { GroupConfirmation, GroupConfirmationComponent } from './group-confirmation';
 import { ChatHistoryQuery, GroupsApi } from './groups-api';
 import { ReportContentComponent } from '../reports/report-content';
+import { PremiumBadgeComponent } from '../../shared/components/premium-badge/premium-badge';
 
 @Component({
   selector: 'app-group-chat',
-  imports: [DatePipe, DialogModule, ReactiveFormsModule, ReportContentComponent],
+  imports: [DatePipe, DialogModule, ReactiveFormsModule, ReportContentComponent, PremiumBadgeComponent],
   templateUrl: './group-chat.html',
+  styleUrl: '../../shared/components/premium-badge/premium-themes.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GroupChatComponent implements OnInit, OnDestroy {
@@ -519,12 +521,16 @@ export class GroupChatComponent implements OnInit, OnDestroy {
         rows
           .filter((row) => !checked.has(row.id) || visible.has(row.id))
           .map((row) => {
-            const removedAt = visible.get(row.id)?.removedAt;
-            const delivered = row.delivered || visible.get(row.id)?.delivered;
+            const state = visible.get(row.id);
+            if (!state) return row;
+            const removedAt = row.removedAt ?? state.removedAt;
+            const delivered = row.delivered || state.delivered;
             if (delivered) this.delivered.add(row.id);
-            return removedAt && !row.removedAt
-              ? { ...row, text: null, removedAt, delivered }
-              : { ...row, delivered };
+            return {
+              ...row, removedAt, delivered,
+              text: removedAt ? null : row.text,
+              premiumTheme: removedAt ? null : (state.premiumTheme ?? null),
+            };
           }),
       );
     }
@@ -548,10 +554,14 @@ export class GroupChatComponent implements OnInit, OnDestroy {
       if (
         !existing ||
         (message.removedAt && !existing.removedAt) ||
+        (!existing.removedAt && (message.premiumTheme ?? null) !== (existing.premiumTheme ?? null)) ||
         (this.delivered.has(message.id) && !existing.delivered)
       ) {
         const newest = existing?.removedAt ? existing : message;
-        stored.set(message.id, { ...newest, delivered: this.delivered.has(message.id) });
+        stored.set(message.id, {
+          ...newest, delivered: this.delivered.has(message.id),
+          premiumTheme: newest.removedAt ? null : (newest.premiumTheme ?? null),
+        });
         changed = true;
       }
     }

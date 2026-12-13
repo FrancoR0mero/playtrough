@@ -16,6 +16,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { StarRatingComponent } from '../../shared/components/star-rating/star-rating';
 import { UserAvatarComponent } from '../../shared/components/user-avatar/user-avatar';
+import { PremiumBadgeComponent } from '../../shared/components/premium-badge/premium-badge';
 import { GameDetailComponent } from '../games/game-detail';
 import { GameImageComponent } from '../games/game-image';
 import { GameSummary } from '../games/models/game';
@@ -51,10 +52,12 @@ import {
     GameImageComponent,
     StarRatingComponent,
     UserAvatarComponent,
+    PremiumBadgeComponent,
     TimelineEntryMenuComponent,
     ReactionButtonsComponent,
   ],
   templateUrl: './timeline-entry-card.html',
+  styleUrl: '../../shared/components/premium-badge/premium-themes.css',
   host: { class: 'block min-w-0' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -142,8 +142,14 @@ public sealed class ReviewService(AppDbContext db, TimeProvider time, TimelineWr
                     new ReviewAuthorDto(review.AuthorId, review.Username!), review.AuthorId == userId)
                 { LikeCount = review.LikeCount, DislikeCount = review.DislikeCount, MyReaction = ReactionService.Name(review.MyReaction) })
                 .ToListAsync(ct);
+            var page = rows.Take(request.PageSize).ToArray();
+            var themes = await EntitlementService.ReadPremiumThemesAsync(db, time, page.Select(row => row.Author.UserId), ct);
             await transaction.CommitAsync(ct);
-            return new ReviewListResponse(rows.Take(request.PageSize).ToArray(), summary,
+            var items = page.Select(row => row with
+            {
+                Author = row.Author with { PremiumTheme = themes.GetValueOrDefault(row.Author.UserId) },
+            }).ToArray();
+            return new ReviewListResponse(items, summary,
                 request.Page, request.PageSize, rows.Count > request.PageSize);
         });
 

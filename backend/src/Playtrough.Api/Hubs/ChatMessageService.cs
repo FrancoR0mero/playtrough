@@ -75,8 +75,9 @@ public sealed class ChatMessageService(AppDbContext db, GroupAccess access, Chat
             if (!connections.IsSubscribed(connection, groupId, user)) throw new HubException("chat_not_available");
             await RequireMembership(groupId, user, ct);
             var username = await db.Users.Where(item => item.Id == user).Select(item => item.UserName).SingleAsync(ct);
+            var theme = await EntitlementService.ReadPremiumThemeAsync(db, clock, user, ct);
             var existing = await FindAsync(user, clientId, ct);
-            if (existing is not null) return Replay(existing, groupId, clean, username!);
+            if (existing is not null) return Replay(existing, groupId, clean, username!, theme);
             try
             {
                 var sent = await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
@@ -115,14 +116,14 @@ public sealed class ChatMessageService(AppDbContext db, GroupAccess access, Chat
                         throw;
                     }
                 });
-                return ToDto(sent, username!);
+                return ToDto(sent, username!, premiumTheme: theme);
             }
             catch (DbUpdateException)
             {
                 // A connection for another group can race on the author/client UUID.
                 var winner = await FindAsync(user, clientId, ct);
                 if (winner is null) throw;
-                return Replay(winner, groupId, clean, username!);
+                return Replay(winner, groupId, clean, username!, theme);
             }
         }, ct);
     }
@@ -193,17 +194,20 @@ public sealed class ChatMessageService(AppDbContext db, GroupAccess access, Chat
     private Task<GroupMessage?> FindAsync(int author, Guid clientId, CancellationToken ct)
         => db.GroupMessages.AsNoTracking().SingleOrDefaultAsync(item => item.AuthorId == author && item.ClientMessageId == clientId, ct);
 
-    private static ChatMessageDto Replay(GroupMessage message, int groupId, string text, string username)
+    private static ChatMessageDto Replay(GroupMessage message, int groupId, string text, string username, string? premiumTheme)
     {
         if (message.HiddenByModeration) throw new HubException("chat_not_available");
         return message.GroupId == groupId && string.Equals(message.Text, text, StringComparison.Ordinal)
-            ? ToDto(message, username) : throw new HubException("chat_message_id_conflict");
+            ? ToDto(message, username, premiumTheme: premiumTheme) : throw new HubException("chat_message_id_conflict");
     }
 
-    internal static ChatMessageDto ToDto(GroupMessage message, string username, bool delivered = false)
+    internal static ChatMessageDto ToDto(GroupMessage message, string username, bool delivered = false, string? premiumTheme = null)
         => new(message.Id.ToString(CultureInfo.InvariantCulture), message.GroupId, message.AuthorId, username,
             message.RemovedAt.HasValue || message.HiddenByModeration ? null : message.Text, message.CreatedAt, message.RemovedAt, delivered,
-            message.ClientMessageId);
+            message.ClientMessageId)
+        {
+            PremiumTheme = message.RemovedAt.HasValue || message.HiddenByModeration ? null : premiumTheme,
+        };
 }
 
 internal record ChatMessageReference(int GroupId, long MessageId);

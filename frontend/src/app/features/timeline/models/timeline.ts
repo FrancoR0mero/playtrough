@@ -1,5 +1,6 @@
 import { LibraryStatus } from '../../library/models/library';
 import { ReactionSummaryDto } from '../../reactions/models/reaction';
+import { PremiumTheme } from '../../../shared/components/premium-badge/premium-themes';
 
 export type TimelineType = 'added' | 'status_changed' | 'reviewed';
 export type TimelinePerspective = 'self' | 'other';
@@ -21,6 +22,7 @@ export interface TimelineEntryDto extends ReactionSummaryDto {
   review: { id: number; rating: number; excerpt: string | null } | null;
   isHidden: boolean;
   commentCount: number;
+  premiumTheme?: PremiumTheme | null;
 }
 export interface FeedEntryDto extends TimelineEntryDto {
   author: { username: string; avatarUrl: string | null };
