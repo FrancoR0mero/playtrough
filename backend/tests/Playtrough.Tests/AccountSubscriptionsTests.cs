@@ -91,6 +91,8 @@ public sealed class AccountSubscriptionsTests
         Assert.False(benefit.IsAvailable);
         Assert.Equal(expectedPlan == "premium",
             response.Benefits.Any(item => item.Key == PlanBenefit.ActivityComparison && item.IsAvailable));
+        Assert.Equal(expectedPlan == "premium",
+            response.Benefits.Any(item => item.Key == PlanBenefit.PremiumAppearance && item.IsAvailable));
     }
 
     [Fact]
@@ -135,7 +137,9 @@ public sealed class AccountSubscriptionsTests
         {
             var account = (await owner.GetFromJsonAsync<AccountSubscriptionDto>(Route))!;
             Assert.Equal(plan, account.EffectivePlan);
-            Assert.Equal(new PlanBenefitDto(benefit, value, false), Assert.Single(account.Benefits));
+            Assert.Equal(new PlanBenefitDto(benefit, value, false), Assert.Single(account.Benefits, item => item.Key == benefit));
+            Assert.Equal(plan == "premium",
+                account.Benefits.Any(item => item.Key == PlanBenefit.PremiumAppearance && item.IsAvailable));
             Assert.Equal(2, account.Plan!.Version);
         }
     }

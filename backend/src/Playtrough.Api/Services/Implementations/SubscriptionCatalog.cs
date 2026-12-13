@@ -42,9 +42,12 @@ public sealed class SubscriptionCatalog(AppDbContext db, IOptions<SubscriptionCh
         var recommendation = premium
             ? new PlanBenefitDto(PlanBenefit.RecommendationsUnlimited, 1, recommendations.Value.Enabled)
             : new PlanBenefitDto(PlanBenefit.RecommendationsPerDay, FreeDailyRecommendations, recommendations.Value.Enabled);
-        return plan.Benefits.Where(benefit => benefit.Key is not (PlanBenefit.RecommendationsPerDay or PlanBenefit.RecommendationsUnlimited))
+        var benefits = plan.Benefits.Where(benefit => benefit.Key is not
+                (PlanBenefit.RecommendationsPerDay or PlanBenefit.RecommendationsUnlimited or PlanBenefit.PremiumAppearance))
             .Select(benefit => new PlanBenefitDto(benefit.Key, benefit.Value,
                 benefit.Value > 0 && benefit.Key == PlanBenefit.ActivityComparison && premium))
-            .Append(recommendation).OrderBy(benefit => benefit.Key, StringComparer.Ordinal).ToArray();
+            .Append(recommendation);
+        if (premium) benefits = benefits.Append(new PlanBenefitDto(PlanBenefit.PremiumAppearance, 1, true));
+        return benefits.OrderBy(benefit => benefit.Key, StringComparer.Ordinal).ToArray();
     }
 }

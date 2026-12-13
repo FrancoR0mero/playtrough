@@ -36,6 +36,7 @@ public sealed class SubscriptionCatalogTests
                 Assert.Equal(new PlanBenefitDto(PlanBenefit.RecommendationsUnlimited, 1, false),
                     Assert.Single(premium.Benefits, benefit => benefit.Key == PlanBenefit.RecommendationsUnlimited));
                 Assert.Contains(new PlanBenefitDto(PlanBenefit.ActivityComparison, 1, true), premium.Benefits);
+                Assert.Contains(new PlanBenefitDto(PlanBenefit.PremiumAppearance, 1, true), premium.Benefits);
             });
     }
 
@@ -58,7 +59,9 @@ public sealed class SubscriptionCatalogTests
         var plan = Assert.Single(await Plans(user), item => item.Code == "premium");
         Assert.Equal(2, plan.Version);
         Assert.Equal(1200.50m, plan.Price);
-        Assert.Equal(new PlanBenefitDto(PlanBenefit.RecommendationsUnlimited, 1, false), Assert.Single(plan.Benefits));
+        Assert.Collection(plan.Benefits,
+            benefit => Assert.Equal(new PlanBenefitDto(PlanBenefit.PremiumAppearance, 1, true), benefit),
+            benefit => Assert.Equal(new PlanBenefitDto(PlanBenefit.RecommendationsUnlimited, 1, false), benefit));
         var original = await db.SubscriptionPlans.AsNoTracking().Include(item => item.Benefits)
             .SingleAsync(item => item.Code == SubscriptionPlanCode.Premium && item.Version == 1);
         Assert.Null(original.Price);

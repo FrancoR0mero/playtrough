@@ -65,6 +65,7 @@ public sealed class AccountClosure(
                 .SetProperty(item => item.PhoneNumberConfirmed, false)
                 .SetProperty(item => item.AvatarFileName, (string?)null)
                 .SetProperty(item => item.Bio, (string?)null)
+                .SetProperty(item => item.PremiumTheme, (string?)null)
                 .SetProperty(item => item.UsernameChangedAt, (DateTime?)null)
                 .SetProperty(item => item.HiddenByModeration, true)
                 .SetProperty(item => item.ProfileVisibility, Visibility.Private)

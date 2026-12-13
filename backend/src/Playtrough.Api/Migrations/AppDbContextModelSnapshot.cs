@@ -284,6 +284,10 @@ namespace Playtrough.Api.Migrations
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<string>("PremiumTheme")
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
                     b.Property<int>("ProfileVisibility")
                         .HasColumnType("int")
                         .HasDefaultValue(0);
