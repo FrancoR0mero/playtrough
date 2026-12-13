@@ -183,20 +183,23 @@ internal sealed record ReportDocument(string Name, string Title, string Scope, s
 
     internal static ReportDocument ReviewEngagement(ReviewEngagementReportDto data, bool global)
     {
-        var rows = new List<ReportRow>
-        {
+        var rows = new List<ReportRow>();
+        if (!global) rows.AddRange(
+        [
             new("Resumen", "", "Reseñas", data.Totals.Reviews, "reseñas"),
             new("Resumen", "", "Likes", data.Totals.Likes, "reacciones"),
             new("Resumen", "", "Dislikes", data.Totals.Dislikes, "reacciones"),
             new("Resumen", "", "Comentarios", data.Totals.Comments, "comentarios"),
             new("Resumen", "", "Likes entre las reacciones", Percentage(data.Totals.Likes, data.Totals.Likes + data.Totals.Dislikes), "%"),
-        };
+        ]);
         AddRanking("Más likes", data.ByLikes);
         AddRanking("Más dislikes", data.ByDislikes);
         AddRanking("Más comentarios", data.ByComments);
         var scope = global ? "Reseñas públicas visibles para la cuenta autenticada." : "Reseñas vigentes de la cuenta autenticada.";
+        var metrics = global ? "Reacciones de la reseña y de su publicación visible, más los comentarios de esa publicación."
+            : "Reacciones directas y comentarios de la publicación asociada.";
         return new(global ? "reviews-global" : "reviews-personal", global ? "Ranking de reseñas de juegos" : "Impacto de mis reseñas",
-            scope + " Reacciones directas y comentarios de la publicación asociada. Valores actuales.",
+            $"{scope} {metrics} Valores actuales.",
             data.From is { } from && data.To is { } to ? PeriodLabel(from, to) : "Todo el historial.", rows);
 
         void AddRanking(string section, IReadOnlyList<ReviewEngagementRow> ranking)

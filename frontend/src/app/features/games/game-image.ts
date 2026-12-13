@@ -20,11 +20,13 @@ import { ChangeDetectionStrategy, Component, computed, input, signal } from '@an
     <ng-template #placeholder>
       <div
         data-placeholder
-        class="flex h-full w-full flex-col items-center justify-center gap-3 bg-slate-800 px-4 pb-12 text-slate-400"
+        class="flex h-full w-full flex-col items-center justify-center gap-3 bg-slate-800 text-slate-400"
+        [class.px-4]="!compact()"
+        [class.pb-12]="!compact()"
       >
         <svg
           aria-hidden="true"
-          class="h-10 w-10"
+          [class]="compact() ? 'h-5 w-5' : 'h-10 w-10'"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -33,7 +35,9 @@ import { ChangeDetectionStrategy, Component, computed, input, signal } from '@an
           <rect x="3" y="5" width="18" height="14" rx="4" />
           <path d="M6 12h6M9 9v6M16 10h.01M18 14h.01" stroke-linecap="round" />
         </svg>
-        <span class="text-center text-xs">Imagen no disponible</span>
+        @if (!compact()) {
+          <span class="text-center text-xs">Imagen no disponible</span>
+        }
       </div>
     </ng-template>
   `,
@@ -42,6 +46,7 @@ import { ChangeDetectionStrategy, Component, computed, input, signal } from '@an
 export class GameImageComponent {
   readonly src = input<string | null>(null);
   readonly fallbackSrc = input<string | null>(null);
+  readonly compact = input(false);
   private readonly failedUrls = signal<ReadonlySet<string>>(new Set());
   protected readonly imageUrl = computed(
     () =>

@@ -28,8 +28,7 @@ public sealed class ReviewEngagementReports(AppDbContext db, TimeProvider clock)
             ? PrivacyService.UnblockedUsers(db, viewerId).Where(author => author.ProfileVisibility == Visibility.Public
                 && author.HistoryVisibility == Visibility.Public && author.EmailConfirmed && !author.HiddenByModeration)
             : db.Users.AsNoTracking().Where(author => author.Id == viewerId);
-        // The game review holds direct reactions. Its one linked timeline entry holds the
-        // maintained count of visible comments, including updates made by moderation.
+        // Community figures include reactions and comments from the visible linked post.
         var entries = db.TimelineEntries.AsNoTracking().Where(entry => entry.ReviewId != null);
         if (global) entries = entries.Where(entry => !entry.IsHidden);
         var metrics = from review in reviews
@@ -39,7 +38,9 @@ public sealed class ReviewEngagementReports(AppDbContext db, TimeProvider clock)
                       select new
                       {
                           ReviewId = review.Id, review.GameId, Username = author.UserName!, review.CreatedAt,
-                          EntryId = (long?)entry.Id, Likes = review.LikeCount, Dislikes = review.DislikeCount,
+                          EntryId = (long?)entry.Id,
+                          Likes = review.LikeCount + (global ? (int?)entry.LikeCount ?? 0 : 0),
+                          Dislikes = review.DislikeCount + (global ? (int?)entry.DislikeCount ?? 0 : 0),
                           Comments = (int?)entry.CommentCount ?? 0,
                       };
         var totals = await metrics.GroupBy(_ => 1)
@@ -52,6 +53,7 @@ public sealed class ReviewEngagementReports(AppDbContext db, TimeProvider clock)
                      select new RankedReview
                      {
                          ReviewId = row.ReviewId, GameId = row.GameId, Game = game.Name, Username = row.Username,
+                         CoverUrl = global ? game.CoverImageUrl : null,
                          PublishedAt = row.CreatedAt, EntryId = row.EntryId, Likes = row.Likes, Dislikes = row.Dislikes,
                          Comments = row.Comments,
                      };
@@ -66,13 +68,14 @@ public sealed class ReviewEngagementReports(AppDbContext db, TimeProvider clock)
     private static Task<List<ReviewEngagementRow>> TopAsync(IOrderedQueryable<RankedReview> ranking, CancellationToken ct)
         => ranking.ThenByDescending(row => row.PublishedAt).ThenByDescending(row => row.ReviewId).Take(10)
             .Select(row => new ReviewEngagementRow(row.ReviewId, row.GameId, row.Game, row.Username, row.PublishedAt,
-                row.EntryId, row.Likes, row.Dislikes, row.Comments)).ToListAsync(ct);
+                row.EntryId, row.Likes, row.Dislikes, row.Comments) { CoverUrl = row.CoverUrl }).ToListAsync(ct);
 
     private sealed class RankedReview
     {
         public int ReviewId { get; init; }
         public int GameId { get; init; }
         public required string Game { get; init; }
+        public string? CoverUrl { get; init; }
         public required string Username { get; init; }
         public DateTime PublishedAt { get; init; }
         public long? EntryId { get; init; }

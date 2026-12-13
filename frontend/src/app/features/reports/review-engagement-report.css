@@ -43,6 +43,52 @@
   text-underline-offset: 0.2em;
 }
 
+.review-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.review-identity-text {
+  min-width: 0;
+}
+
+.review-cover {
+  width: 2.5rem;
+  aspect-ratio: 2 / 3;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border-radius: 0.35rem;
+  background: var(--surface-raised);
+}
+
+.community-review-table :is(th, td):not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.community-review-table .review-meta a {
+  color: inherit;
+}
+
+@media (max-width: 34rem) {
+  .community-review-table table {
+    font-size: 0.75rem;
+  }
+
+  .review-cover {
+    width: 2rem;
+  }
+
+  .review-identity {
+    gap: 0.4rem;
+  }
+
+  .community-review-table .review-meta {
+    font-size: 0.75rem;
+  }
+}
+
 .review-meta {
   display: flex;
   flex-wrap: wrap;

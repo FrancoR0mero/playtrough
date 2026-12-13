@@ -8,8 +8,11 @@
           ? 'Reseñas de juegos de cuentas públicas visibles para vos.'
           : 'Interacciones en las reseñas de juegos que publicaste.'
       }}
-      Los likes y dislikes se cuentan en la reseña. Los comentarios se cuentan en su publicación
-      asociada.
+      {{
+        global
+          ? 'Cada fila suma los likes y dislikes de la reseña y su publicación visible en el feed. Los comentarios se toman de esa publicación.'
+          : 'Los likes y dislikes se cuentan en la reseña. Los comentarios se cuentan en su publicación asociada.'
+      }}
     </p>
   </header>
 
@@ -85,23 +88,25 @@
           Todo el historial
         }
       </p>
-      <section class="report-sheet report-body" aria-labelledby="review-totals">
-        <h2 id="review-totals">Interacciones recibidas</h2>
-        <dl class="review-totals">
-          @for (metric of summaryLabels; track metric.key) {
-            <div>
-              <dt>{{ metric.label }}</dt>
-              <dd>{{ countLabel(result.totals[metric.key]) }}</dd>
-            </div>
+      @if (!global) {
+        <section class="report-sheet report-body" aria-labelledby="review-totals">
+          <h2 id="review-totals">Interacciones recibidas</h2>
+          <dl class="review-totals">
+            @for (metric of summaryLabels; track metric.key) {
+              <div>
+                <dt>{{ metric.label }}</dt>
+                <dd>{{ countLabel(result.totals[metric.key]) }}</dd>
+              </div>
+            }
+          </dl>
+          @if (result.totals.likes + result.totals.dislikes > 0) {
+            <p class="note">
+              El {{ positiveShare(result.totals.likes, result.totals.dislikes) }} de las reacciones
+              fueron likes.
+            </p>
           }
-        </dl>
-        @if (result.totals.likes + result.totals.dislikes > 0) {
-          <p class="note">
-            El {{ positiveShare(result.totals.likes, result.totals.dislikes) }} de las reacciones
-            fueron likes.
-          </p>
-        }
-      </section>
+        </section>
+      }
       @if (result.totals.reviews) {
         <section class="report-sheet" aria-labelledby="review-ranking">
           <div class="report-body">
@@ -125,6 +130,7 @@
               @let metric = selected().metric;
               <div
                 class="data-table review-table"
+                [class.community-review-table]="global"
                 role="region"
                 aria-label="Ranking de reseñas"
                 tabindex="0"
@@ -159,24 +165,39 @@
                     @for (row of entries; track row.reviewId) {
                       <tr>
                         <th scope="row">
-                          @if (row.entryId !== null) {
-                            <a [routerLink]="['/entries', row.entryId]">{{ row.game }}</a>
-                          } @else {
-                            <a [routerLink]="['/games/local', row.gameId, 'reviews']">{{
-                              row.game
-                            }}</a>
-                          }
-                          <span class="review-meta">
+                          <div class="review-identity">
                             @if (global) {
-                              <span>{{ row.username }}</span>
+                              <span class="review-cover" aria-hidden="true">
+                                <app-game-image [src]="row.coverUrl ?? null" [compact]="true" />
+                              </span>
                             }
-                            <time [attr.datetime]="row.publishedAt">{{
-                              publishedLabel(row.publishedAt)
-                            }}</time>
-                          </span>
-                          <span class="rank-track" aria-hidden="true">
-                            <span [style.width.%]="(100 * row[metric]) / entries[0][metric]"></span>
-                          </span>
+                            <div class="review-identity-text">
+                              @if (row.entryId !== null) {
+                                <a [routerLink]="['/entries', row.entryId]">{{ row.game }}</a>
+                              } @else {
+                                <a [routerLink]="['/games/local', row.gameId, 'reviews']">{{
+                                  row.game
+                                }}</a>
+                              }
+                              <span class="review-meta">
+                                @if (global) {
+                                  <a [routerLink]="['/profile', row.username]">{{
+                                    row.username
+                                  }}</a>
+                                }
+                                <time [attr.datetime]="row.publishedAt">{{
+                                  publishedLabel(row.publishedAt)
+                                }}</time>
+                              </span>
+                              @if (!global) {
+                                <span class="rank-track" aria-hidden="true">
+                                  <span
+                                    [style.width.%]="(100 * row[metric]) / entries[0][metric]"
+                                  ></span>
+                                </span>
+                              }
+                            </div>
+                          </div>
                         </th>
                         <td [class.selected-count]="metric === 'likes'">
                           {{ countLabel(row.likes) }}

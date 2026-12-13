@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { GameImageComponent } from '../games/game-image';
 import { createPeriodReport, reportDateLabel } from './period-report';
 import { ReportDownload } from './report-download';
 
@@ -8,6 +9,7 @@ interface ReviewEngagementRow {
   reviewId: number;
   gameId: number;
   game: string;
+  coverUrl?: string | null;
   username: string;
   publishedAt: string;
   entryId: number | null;
@@ -35,7 +37,7 @@ const percent = new Intl.NumberFormat('es-AR', { style: 'percent', maximumFracti
 
 @Component({
   selector: 'app-review-engagement-report',
-  imports: [ReactiveFormsModule, RouterLink, ReportDownload],
+  imports: [ReactiveFormsModule, RouterLink, ReportDownload, GameImageComponent],
   templateUrl: './review-engagement-report.html',
   styleUrls: ['./library-report.css', './period-report.css', './review-engagement-report.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,

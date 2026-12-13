@@ -15,7 +15,7 @@ namespace Playtrough.Tests;
 public sealed class ReviewEngagementReportsTests
 {
     [Fact]
-    public Task ReportsRankVisibleReviewsWithDirectReactionsAndLinkedComments()
+    public Task ReportsRankVisibleReviewsWithReactionsFromBothSurfacesAndLinkedComments()
         => VerifyAsync(null);
 
     [OutcomeReportsMySqlFact]
@@ -73,25 +73,33 @@ public sealed class ReviewEngagementReportsTests
             (await privateOwner.GetFromJsonAsync<ReviewEngagementReportDto>(mine))!.Totals);
 
         var community = (await owner.GetFromJsonAsync<ReviewEngagementReportDto>(global))!;
-        Assert.Equal(new ReviewEngagementTotals(5, 222, 8, 11), community.Totals);
+        Assert.Equal(new ReviewEngagementTotals(5, 230, 11, 11), community.Totals);
         Assert.Equal(("games_user_4", 200), (community.ByLikes[0].Username, community.ByLikes[0].Likes));
         Assert.DoesNotContain(community.ByLikes, row => row.Username == "games_user_3");
 
         var platform = (await admin.GetFromJsonAsync<ReviewEngagementReportDto>(global))!;
-        Assert.Equal(new ReviewEngagementTotals(4, 22, 8, 11), platform.Totals);
+        Assert.Equal(new ReviewEngagementTotals(4, 30, 11, 11), platform.Totals);
         var leader = platform.ByLikes[0];
-        Assert.Equal(("Estrategia", "games_user_2", 10), (leader.Game, leader.Username, leader.Likes));
-        Assert.Null(leader.EntryId);
+        Assert.Equal(("Aventura", "games_user_1", 13, 3, 3),
+            (leader.Game, leader.Username, leader.Likes, leader.Dislikes, leader.Comments));
+        Assert.NotNull(leader.EntryId);
+        var strategy = Assert.Single(platform.ByLikes, row => row.Game == "Estrategia");
+        Assert.Equal("https://example.invalid/strategy.jpg", strategy.CoverUrl);
+        Assert.Equal(10, strategy.Likes);
+        Assert.Null(strategy.EntryId);
+        Assert.Null(platform.ByDislikes[0].CoverUrl);
         Assert.Equal("Rompecabezas", platform.ByComments[0].Game);
         Assert.NotNull(platform.ByComments[0].EntryId);
         Assert.Equal("Ritmo", platform.ByDislikes[0].Game);
         Assert.Null(platform.ByDislikes[0].EntryId);
+        Assert.Equal(5, platform.ByDislikes[0].Dislikes);
+        Assert.Equal(4, Assert.Single(platform.ByLikes, row => row.Game == "Ritmo").Likes);
         Assert.Equal(0, platform.ByDislikes[0].Comments);
 
         const string january = "from=2026-01-01&to=2026-01-31";
         var filtered = (await admin.GetFromJsonAsync<ReviewEngagementReportDto>($"{global}?{january}"))!;
         Assert.Equal(new DateOnly(2026, 1, 1), filtered.From);
-        Assert.Equal(new ReviewEngagementTotals(3, 12, 7, 11), filtered.Totals);
+        Assert.Equal(new ReviewEngagementTotals(3, 20, 10, 11), filtered.Totals);
         Assert.Equal("Aventura", filtered.ByLikes[0].Game);
         var empty = (await owner.GetFromJsonAsync<ReviewEngagementReportDto>($"{mine}?from=2026-02-01&to=2026-02-02"))!;
         Assert.Equal(new ReviewEngagementTotals(0, 0, 0, 0), empty.Totals);
@@ -104,6 +112,7 @@ public sealed class ReviewEngagementReportsTests
         var exported = await csv.Content.ReadAsStringAsync();
         Assert.Contains("Aventura", exported);
         Assert.Contains("Más comentarios", exported);
+        Assert.DoesNotContain("Resumen", exported);
         Assert.DoesNotContain("games_user_3", exported);
         Assert.True((await pdf.Content.ReadAsByteArrayAsync()).AsSpan().StartsWith("%PDF"u8));
 
@@ -129,6 +138,7 @@ public sealed class ReviewEngagementReportsTests
         var games = new[] { "Aventura", "Rompecabezas", "Estrategia", "Ritmo", "Oculta" }
             .Select((name, index) => new Game { Provider = "fixture", ExternalId = index + 1, Name = name, Slug = name.ToLowerInvariant() })
             .ToArray();
+        games[2].CoverImageUrl = "https://example.invalid/strategy.jpg";
         db.Games.AddRange(games);
         await db.SaveChangesAsync();
 
@@ -140,7 +150,8 @@ public sealed class ReviewEngagementReportsTests
         moderated.HiddenByModeration = true;
         db.Reviews.AddRange(adventure, puzzle, rhythm, strategy, moderated,
             Review(privateOwner, games[0], Day(1, 10), 100, 0), Review(blockedOwner, games[0], Day(1, 11), 200, 0));
-        db.TimelineEntries.AddRange(Publication(adventure, 3), Publication(puzzle, 8), Publication(rhythm, 60, hidden: true));
+        db.TimelineEntries.AddRange(Publication(adventure, 3, likes: 7, dislikes: 1),
+            Publication(puzzle, 8, likes: 1, dislikes: 2), Publication(rhythm, 60, likes: 500, dislikes: 500, hidden: true));
         await db.SaveChangesAsync();
     }
 
@@ -149,8 +160,8 @@ public sealed class ReviewEngagementReportsTests
         => new() { UserId = user.Id, GameId = game.Id, Rating = 4m, Text = "Reseña de prueba", CreatedAt = at,
             LikeCount = likes, DislikeCount = dislikes };
 
-    private static TimelineEntry Publication(Review review, int comments, bool hidden = false)
+    private static TimelineEntry Publication(Review review, int comments, int likes, int dislikes, bool hidden = false)
         => new() { UserId = review.UserId, GameId = review.GameId, Review = review, Type = TimelineEntryType.Reviewed,
             OccurredOn = DateOnly.FromDateTime(review.CreatedAt), RecordedAt = review.CreatedAt, CommentCount = comments,
-            LikeCount = 500, IsHidden = hidden };
+            LikeCount = likes, DislikeCount = dislikes, IsHidden = hidden };
 }
