@@ -92,6 +92,25 @@ export class GroupChatComponent implements OnInit, OnDestroy {
   protected readonly sending = signal(false);
   protected readonly online = signal(this.browser?.navigator.onLine !== false);
   protected readonly pending = signal<{ id: string; text: string } | null>(null);
+  protected readonly connectionLabel = computed(() => {
+    switch (this.state()) {
+      case 'connecting':
+        return 'Conectando…';
+      case 'reconnecting':
+        return 'Reconectando…';
+      case 'offline':
+        return this.online() ? 'Chat desconectado' : 'Sin conexión';
+      case 'revoked':
+        return 'Ya no tenés acceso al chat';
+      case 'ready':
+        if (this.syncing()) return 'Recuperando mensajes…';
+        return this.historyError() ? 'Conectado · historial incompleto' : 'Conectado';
+    }
+  });
+  protected readonly pendingLabel = computed(() => {
+    if (!this.online() || this.state() !== 'ready') return 'En espera de conexión';
+    return this.syncing() && !this.sending() ? 'En espera del historial' : 'Enviando…';
+  });
   protected readonly removing = signal<string | null>(null);
   protected readonly removalError = signal('');
   protected readonly userId = computed(() => this.auth.currentUser()?.id);
@@ -163,7 +182,6 @@ export class GroupChatComponent implements OnInit, OnDestroy {
       if (this.stopping) await this.stopping;
       if (!this.active() || !this.isOnline() || generation !== this.networkGeneration) return;
       this.state.set('connecting');
-      this.error.set('');
       await connection.start();
       if (generation === this.networkGeneration) await this.subscribe(connection);
     } catch {
@@ -202,7 +220,14 @@ export class GroupChatComponent implements OnInit, OnDestroy {
   private async flushPending(): Promise<void> {
     const connection = this.connection;
     const attempt = this.pending();
-    if (!connection || !attempt || this.sending() || this.state() !== 'ready' || !this.isOnline())
+    if (
+      !connection ||
+      !attempt ||
+      this.sending() ||
+      this.syncing() ||
+      this.state() !== 'ready' ||
+      !this.isOnline()
+    )
       return;
     this.sending.set(true);
     try {
@@ -328,7 +353,6 @@ export class GroupChatComponent implements OnInit, OnDestroy {
       this.participants.set(people ?? []);
       this.schedulePresence();
       await this.syncHistory();
-      void this.flushPending();
       this.scheduleReceipts();
     } catch (error) {
       if (!this.active() || generation !== this.networkGeneration) return;
@@ -450,7 +474,10 @@ export class GroupChatComponent implements OnInit, OnDestroy {
         else this.historyError.set(true);
       }
     } finally {
-      if (current()) this.syncing.set(false);
+      if (current()) {
+        this.syncing.set(false);
+        void this.flushPending();
+      }
     }
   }
 

@@ -200,9 +200,10 @@ describe('Group live chat', () => {
       fixture.detectChanges();
       expect(connection.stop).toHaveBeenCalledOnce();
       expect(connection.invoke.mock.calls.map(([method]) => method)).toEqual(['JoinGroup']);
-      expect(root.querySelector('[data-delivery="pending"]')?.getAttribute('title')).toBe(
-        'Esperando conexión',
+      expect(root.querySelector('[data-delivery="pending"]')?.textContent).toContain(
+        'En espera de conexión',
       );
+      expect(root.querySelector('#group-chat-connection')?.textContent).toContain('Sin conexión');
       connection.invoke.mockImplementation(async (method) =>
         method === 'SendMessage' ? message : undefined,
       );
@@ -271,6 +272,41 @@ describe('Group live chat', () => {
     expect(root.querySelector('textarea')).toBeNull();
     expect(connection.stop).toHaveBeenCalledOnce();
     expect(accessLost).toHaveBeenCalledOnce();
+  });
+
+  it('shows history recovery and flushes a queued message when synchronization finishes', async () => {
+    const initial = new Subject<ChatHistoryPage>();
+    const { fixture, root, textarea, submit, connection, history } = await setup(initial);
+    await vi.waitFor(() => expect(history).toHaveBeenCalledWith(42, undefined));
+    fixture.detectChanges();
+    expect(root.querySelector('#group-chat-connection')?.textContent).toContain(
+      'Recuperando mensajes',
+    );
+    textarea.value = 'Hola 🎮';
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    submit();
+    fixture.detectChanges();
+    expect(root.querySelector('[data-delivery="pending"]')?.textContent).toContain(
+      'En espera del historial',
+    );
+    expect(connection.invoke).not.toHaveBeenCalledWith(
+      'SendMessage',
+      42,
+      expect.any(String),
+      'Hola 🎮',
+    );
+    connection.invoke.mockResolvedValueOnce(message);
+    initial.next({ items: [], nextCursor: null, through: '0' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(connection.invoke).toHaveBeenCalledWith(
+      'SendMessage',
+      42,
+      expect.any(String),
+      'Hola 🎮',
+    );
+    expect(root.querySelector('#group-chat-connection')?.textContent).toContain('Conectado');
+    expect(root.querySelector('[data-delivery="pending"]')).toBeNull();
   });
 
   it('joins before reading history and merges overlapping live messages with older pages', async () => {
