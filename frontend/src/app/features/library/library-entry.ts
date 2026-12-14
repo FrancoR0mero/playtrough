@@ -30,6 +30,7 @@ import { LibraryService } from './services/library';
 export class LibraryEntryComponent implements OnChanges {
   @Input({ required: true }) gameId!: number;
   @Input({ required: true }) gameName = '';
+  @Input() collapsible = false;
   private readonly library = inject(LibraryService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);

@@ -390,33 +390,36 @@ select {
 }
 .game-detail-content {
   display: grid;
-  gap: 28px;
+  gap: 20px;
 }
+.game-detail-overview,
 .game-detail-information,
 .game-detail-library {
   min-width: 0;
 }
 .game-detail-information {
   border-top: 1px solid var(--line);
-  padding-top: 24px;
+  padding-top: 20px;
 }
 @media (min-width: 1024px) {
   .game-detail-content {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: start;
-    gap: 40px;
+    column-gap: 40px;
+  }
+  .game-detail-overview {
+    grid-column: 1;
+    grid-row: 1;
   }
   .game-detail-library {
     grid-column: 2;
-    grid-row: 1;
+    grid-row: 1 / span 2;
     padding-left: 32px;
     border-left: 1px solid var(--line);
   }
   .game-detail-information {
     grid-column: 1;
-    grid-row: 1;
-    border: 0;
-    padding: 0;
+    grid-row: 2;
   }
 }
 .library-welcome {
