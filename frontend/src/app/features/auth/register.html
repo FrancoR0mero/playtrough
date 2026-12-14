@@ -20,18 +20,30 @@
       </svg>
     </div>
     <h1 class="mb-3 text-3xl font-semibold tracking-tight text-white">
-      {{ isLogin() ? 'Iniciar sesión' : registeredEmail() ? 'Revisá tu correo' : 'Crear cuenta' }}
-    </h1>
-
-    <p class="mb-7 text-sm leading-relaxed text-slate-400">
       {{
         isLogin()
-          ? 'Volvé a tu espacio y continuá tu recorrido.'
-          : registeredEmail()
-            ? 'Estás a un paso de comenzar.'
-            : 'Creá tu cuenta y empezá tu recorrido.'
+          ? 'Iniciar sesión'
+          : correctingEmail()
+            ? 'Corregir correo'
+            : registeredEmail()
+              ? 'Revisá tu correo'
+              : 'Crear cuenta'
       }}
-    </p>
+    </h1>
+
+    @if (correctingEmail()) {
+      <p class="mb-7 text-sm leading-relaxed text-slate-400">
+        Ingresá la dirección correcta y la contraseña de tu registro.
+      </p>
+    } @else if (!registeredEmail()) {
+      <p class="mb-7 text-sm leading-relaxed text-slate-400">
+        {{
+          isLogin()
+            ? 'Volvé a tu espacio y continuá tu recorrido.'
+            : 'Creá tu cuenta y empezá tu recorrido.'
+        }}
+      </p>
+    }
     @if (isLogin()) {
       @if (passwordUpdated()) {
         <p
@@ -142,12 +154,80 @@
         >¿Olvidaste tu contraseña?</a
       >
     } @else if (registeredEmail(); as email) {
-      <p role="status" class="mb-6 text-slate-200">
-        Te enviamos un link de confirmación a
-        <strong class="break-all text-white">{{ email }}</strong
-        >. Abrilo para activar tu cuenta. Revisá también la carpeta de spam.
-      </p>
-      <app-resend-confirmation [email]="email" [editable]="false" buttonLabel="Reenviar correo" />
+      @if (correctingEmail()) {
+        <form
+          [formGroup]="correctionForm"
+          (ngSubmit)="submitEmailCorrection()"
+          class="space-y-4"
+          [attr.aria-busy]="submitting()"
+        >
+          <div>
+            <label for="corrected-email" class="block">Correo correcto</label>
+            <input
+              id="corrected-email"
+              type="email"
+              formControlName="newEmail"
+              autocomplete="email"
+              required
+              [readOnly]="submitting()"
+              class="ui-input w-full rounded-md border border-slate-600 bg-transparent px-3 py-2 text-white"
+            />
+          </div>
+          <div>
+            <label for="correction-password" class="block">Contraseña de tu registro</label>
+            <input
+              id="correction-password"
+              type="password"
+              formControlName="currentPassword"
+              autocomplete="current-password"
+              required
+              [readOnly]="submitting()"
+              class="ui-input w-full rounded-md border border-slate-600 bg-transparent px-3 py-2 text-white"
+            />
+          </div>
+          @if (correctionRateLimit.message() ?? correctionError(); as message) {
+            <p role="alert" class="text-sm text-red-400">{{ message }}</p>
+          }
+          <button
+            type="submit"
+            [disabled]="
+              correctionForm.invalid || submitting() || correctionRateLimit.remaining() > 0
+            "
+            class="ui-button w-full rounded-md bg-accent px-4 py-2 font-semibold text-white disabled:opacity-50"
+          >
+            {{
+              submitting()
+                ? 'Guardando…'
+                : correctionRateLimit.remaining() > 0
+                  ? 'Reintentar en ' + correctionRateLimit.remaining() + ' s'
+                  : 'Guardar correo y enviar enlace'
+            }}
+          </button>
+          <button
+            type="button"
+            class="ui-button min-h-11 text-indigo-300 underline"
+            [disabled]="submitting()"
+            (click)="toggleEmailCorrection(false)"
+          >
+            Cancelar
+          </button>
+        </form>
+      } @else {
+        <p role="status" class="mb-6 text-slate-200">
+          Te enviamos un enlace de confirmación a
+          <strong class="break-all text-white">{{ email }}</strong
+          >. Abrilo para activar tu cuenta. Revisá también la carpeta de spam.
+        </p>
+        <app-resend-confirmation [email]="email" [editable]="false" buttonLabel="Reenviar correo" />
+        <button
+          id="correct-email"
+          type="button"
+          class="ui-button mt-4 min-h-11 text-indigo-300 underline"
+          (click)="toggleEmailCorrection(true)"
+        >
+          Corregir correo
+        </button>
+      }
       <a
         routerLink="/auth/login"
         [queryParams]="returnUrl() ? { returnUrl: returnUrl() } : {}"

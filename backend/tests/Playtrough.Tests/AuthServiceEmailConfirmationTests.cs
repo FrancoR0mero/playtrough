@@ -190,6 +190,48 @@ public class AuthServiceEmailConfirmationTests
     }
 
     [Fact]
+    public async Task CorrectPendingEmail_ReplacesAddressAndInvalidatesOriginalToken()
+    {
+        using var context = new EmailConfirmationTestContext();
+        await context.InitializeAsync();
+        await context.RunAsync(service => service.RegisterAsync(EmailConfirmationTestContext.Registration()));
+        var original = EmailConfirmationTestContext.Confirmation(await context.Factory.ReadEmailAsync());
+        const string correctedEmail = "corrected@example.com";
+
+        var correction = await context.RunAsync(service => service.CorrectPendingEmailAsync(new()
+        {
+            Email = original.Email, NewEmail = correctedEmail, Password = LoginApiFactory.Password,
+        }));
+        Assert.True(correction.Success);
+
+        var updated = EmailConfirmationTestContext.Confirmation(await context.Factory.ReadEmailAsync());
+        Assert.Equal(correctedEmail, updated.Email);
+        original.Email = correctedEmail;
+        var stale = await context.RunAsync(service => service.ConfirmEmailAsync(original));
+        Assert.Equal(AuthError.InvalidEmailConfirmation, stale.Error);
+        Assert.True((await context.RunAsync(service => service.ConfirmEmailAsync(updated))).Success);
+    }
+
+    [Theory]
+    [InlineData(true, LoginApiFactory.Password)]
+    [InlineData(false, "wrong-password")]
+    public async Task CorrectPendingEmail_RejectsConfirmedAccountOrWrongPassword(bool confirmed, string password)
+    {
+        using var context = new EmailConfirmationTestContext();
+        await context.InitializeAsync();
+        await context.RunAsync(service => service.RegisterAsync(EmailConfirmationTestContext.Registration()));
+        await context.SetConfirmedAsync(confirmed);
+
+        var correction = await context.RunAsync(service => service.CorrectPendingEmailAsync(new()
+        {
+            Email = LoginApiFactory.Email, NewEmail = "corrected@example.com", Password = password,
+        }));
+
+        Assert.Equal(AuthError.InvalidCredentials, correction.Error);
+        Assert.Equal(LoginApiFactory.Email, (await context.Factory.ReadUserAsync()).Email);
+    }
+
+    [Fact]
     public async Task Refresh_AfterEmailMarkedUnconfirmed_ReturnsGenericUnauthorizedResult()
     {
         // Arrange

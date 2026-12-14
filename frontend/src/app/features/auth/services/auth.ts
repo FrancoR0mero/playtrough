@@ -313,6 +313,14 @@ export class AuthService {
     return this.http.post<AuthMessage>(`${environment.apiUrl}/auth/resend-confirmation`, payload);
   }
 
+  correctPendingEmail(email: string, newEmail: string, password: string): Observable<AuthMessage> {
+    return this.http.post<AuthMessage>(`${environment.apiUrl}/auth/correct-pending-email`, {
+      email,
+      newEmail: newEmail.trim(),
+      password,
+    });
+  }
+
   resetPassword(
     email: string,
     token: string,

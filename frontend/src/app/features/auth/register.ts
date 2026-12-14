@@ -3,11 +3,14 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   OnInit,
+  afterNextRender,
   computed,
   inject,
   signal,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -42,6 +45,7 @@ export class RegisterComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -73,6 +77,13 @@ export class RegisterComponent implements OnInit {
   );
   protected readonly showPassword = signal(false);
   protected readonly registeredEmail = signal<string | null>(null);
+  protected readonly correctingEmail = signal(false);
+  protected readonly correctionError = signal<string | null>(null);
+  protected readonly correctionRateLimit = createRateLimitCooldown();
+  protected readonly correctionForm = this.formBuilder.nonNullable.group({
+    newEmail: ['', [Validators.required, Validators.email]],
+    currentPassword: ['', Validators.required],
+  });
   protected readonly needsConfirmation = signal(false);
   protected readonly confirmationEmail = signal('');
   private readonly queryParams = toSignal(this.route.queryParamMap, {
@@ -165,6 +176,58 @@ export class RegisterComponent implements OnInit {
     ],
     password: ['', [Validators.required, Validators.minLength(8), passwordComplexityValidator]],
   });
+
+  protected toggleEmailCorrection(open: boolean): void {
+    this.correctionForm.reset();
+    this.correctionError.set(null);
+    this.correctingEmail.set(open);
+    afterNextRender(
+      () => {
+        this.element.nativeElement
+          .querySelector<HTMLElement>(open ? '#corrected-email' : '#correct-email')
+          ?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected submitEmailCorrection(): void {
+    const email = this.registeredEmail();
+    if (
+      !email ||
+      this.correctionForm.invalid ||
+      this.submitting() ||
+      this.correctionRateLimit.remaining() > 0
+    )
+      return;
+
+    const { newEmail, currentPassword } = this.correctionForm.getRawValue();
+    this.submitting.set(true);
+    this.correctionError.set(null);
+    this.auth
+      .correctPendingEmail(email, newEmail, currentPassword)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.submitting.set(false)),
+      )
+      .subscribe({
+        next: () => {
+          this.registeredEmail.set(newEmail.trim());
+          this.toggleEmailCorrection(false);
+        },
+        error: (error: unknown) => {
+          if (this.correctionRateLimit.handle(error)) return;
+          const status = error instanceof HttpErrorResponse ? error.status : 0;
+          this.correctionError.set(
+            status === 409
+              ? 'Ese correo ya está en uso. Ingresá otro.'
+              : status === 400
+                ? 'No pudimos verificar el registro pendiente. Revisá tu contraseña o intentá iniciar sesión.'
+                : 'No pudimos corregir el correo. Intentá de nuevo.',
+          );
+        },
+      });
+  }
 
   protected onSubmit(): void {
     if (this.submitting() || this.rateLimit().remaining() > 0) return;

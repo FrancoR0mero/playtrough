@@ -46,6 +46,26 @@ public class AuthService(
     private static ServiceResult<AuthMessageDto> ConfirmationSuccess() =>
         ServiceResult<AuthMessageDto>.Ok(new AuthMessageDto("El correo se confirmó correctamente."));
 
+    public async Task<ServiceResult<AuthMessageDto>> CorrectPendingEmailAsync(CorrectPendingEmailRequestDto dto, CancellationToken ct = default)
+    {
+        var user = await userRepository.FindByEmailAsync(dto.Email.Trim(), ct);
+        if (user is null || user.EmailConfirmed || user.ClosedAt is not null)
+            return ServiceResult<AuthMessageDto>.Fail(AuthError.InvalidCredentials);
+
+        var signIn = await signInManager.CheckPasswordSignInAsync(user, dto.Password, lockoutOnFailure: true);
+        if (!signIn.Succeeded)
+            return ServiceResult<AuthMessageDto>.Fail(AuthError.InvalidCredentials);
+
+        // Identity leaves the new address unconfirmed and rotates the security stamp.
+        var updated = await signInManager.UserManager.SetEmailAsync(user, dto.NewEmail.Trim());
+        if (!updated.Succeeded)
+            return ServiceResult<AuthMessageDto>.Fail(updated.Errors.Any(error => error.Code == "DuplicateEmail")
+                ? AuthError.EmailAlreadyExists : AuthError.Unexpected);
+
+        await SendConfirmationAsync(user, ct);
+        return ServiceResult<AuthMessageDto>.Ok(new AuthMessageDto("El correo pendiente se actualizó."));
+    }
+
     public Task<AuthMessageDto> ResendConfirmationAsync(ResendConfirmationRequestDto dto, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();

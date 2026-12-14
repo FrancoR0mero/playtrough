@@ -53,6 +53,30 @@ public class AuthController(IAuthService authService) : ControllerBase
     public async Task<IActionResult> ResendConfirmation([FromBody] ResendConfirmationRequestDto dto, CancellationToken ct)
         => Ok(await authService.ResendConfirmationAsync(dto, ct));
 
+    /// <summary>Corregir el correo de un registro pendiente con la contraseña de la cuenta.</summary>
+    [HttpPost("correct-pending-email")]
+    [EnableRateLimiting(RateLimitPolicies.Login)]
+    [AllowAnonymous]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType(typeof(AuthMessageDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CorrectPendingEmail([FromBody] CorrectPendingEmailRequestDto dto, CancellationToken ct)
+    {
+        var result = await authService.CorrectPendingEmailAsync(dto, ct);
+        if (result.Success) return Ok(result.Value);
+
+        return result.Error switch
+        {
+            AuthError.InvalidCredentials => Problem(statusCode: StatusCodes.Status400BadRequest,
+                title: "Could not verify pending account"),
+            AuthError.EmailAlreadyExists => Problem(statusCode: StatusCodes.Status409Conflict,
+                title: "Email is already in use"),
+            _ => Problem(statusCode: StatusCodes.Status500InternalServerError,
+                title: "Could not update pending email"),
+        };
+    }
+
     /// <summary>Restablecer la contraseña con el token recibido por email.</summary>
     /// <remarks>Endpoint público. Un reset exitoso revoca los refresh tokens y elimina el bloqueo de la cuenta.</remarks>
     /// <response code="200">Contraseña actualizada.</response>

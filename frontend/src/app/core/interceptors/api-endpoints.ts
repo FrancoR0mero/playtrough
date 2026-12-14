@@ -7,5 +7,6 @@ export const PUBLIC_API_ENDPOINTS: readonly string[] = [
   '/auth/reset-password',
   '/auth/confirm-email',
   '/auth/resend-confirmation',
+  '/auth/correct-pending-email',
   '/terms',
 ];

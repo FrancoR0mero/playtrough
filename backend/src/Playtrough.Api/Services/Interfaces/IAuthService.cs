@@ -8,6 +8,7 @@ public interface IAuthService
 {
     Task<ServiceResult<AuthMessageDto>> ConfirmEmailAsync(ConfirmEmailRequestDto dto, CancellationToken ct = default);
     Task<AuthMessageDto> ResendConfirmationAsync(ResendConfirmationRequestDto dto, CancellationToken ct = default);
+    Task<ServiceResult<AuthMessageDto>> CorrectPendingEmailAsync(CorrectPendingEmailRequestDto dto, CancellationToken ct = default);
     Task ProcessResendConfirmationAsync(string email, CancellationToken ct = default);
 
     Task<AuthMessageDto> ForgotPasswordAsync(ForgotPasswordRequestDto dto, CancellationToken ct = default);
