@@ -207,7 +207,10 @@ describe('Pantallas de suscripción', () => {
     button('Cancelar renovación').click();
     render(fixture);
     http.expectNone(`${url}/cancel`);
+    expect(document.activeElement).toBe(button('Conservar renovación'));
+    expect(view.querySelectorAll('time')[1]?.dateTime).toBe(date);
     const confirm = button('Confirmar cancelación');
+    confirm.focus();
     confirm.click();
     confirm.click();
     render(fixture);
@@ -234,6 +237,30 @@ describe('Pantallas de suscripción', () => {
     render(fixture);
     expect(view.textContent).toContain('Renovación cancelada');
     expect(view.textContent).toContain('Fin del acceso');
+    expect(view.querySelector('time')?.dateTime).toBe(date);
+  });
+
+  it('keeps the confirmed plan and renewal date when a foreground refresh fails', async () => {
+    const fixture = TestBed.createComponent(AccountSubscriptionPage);
+    const view = render(fixture);
+    const url = `${environment.apiUrl}/subscriptions/me`;
+    http.expectOne(url).flush({
+      status: 'active',
+      effectivePlan: 'premium',
+      plan: premium,
+      nextRenewalAt: date,
+      accessEndsAt: date,
+    });
+    await fixture.whenStable();
+    render(fixture);
+
+    window.dispatchEvent(new Event('focus'));
+    render(fixture);
+    http.expectOne(url).flush(null, { status: 503, statusText: 'Unavailable' });
+    await fixture.whenStable();
+    render(fixture);
+    expect(view.querySelector('[role="alert"]')?.textContent).toContain('último estado confirmado');
+    expect(view.textContent).toContain('Activa');
     expect(view.querySelector('time')?.dateTime).toBe(date);
   });
 
