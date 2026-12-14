@@ -273,24 +273,21 @@ describe('Login form', () => {
     expect(auth.login).not.toHaveBeenCalled();
   });
 
-  it('disables submission whenever either required field is empty', async () => {
+  it('explains which required field is missing after attempting to submit', async () => {
     // Arrange
     await render();
     const button = fixture.nativeElement.querySelector(
       'button[type="submit"]',
     ) as HTMLButtonElement;
 
-    // Act / Assert
-    expect(button.disabled).toBe(true);
-    input('identifier', 'ana');
-    expect(button.disabled).toBe(true);
-    input('password', 'x');
     expect(button.disabled).toBe(false);
-    input('identifier', '');
-    expect(button.disabled).toBe(true);
     input('identifier', 'ana');
-    input('password', '');
-    expect(button.disabled).toBe(true);
+    button.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#login-password-error').textContent).toContain(
+      'obligatoria',
+    );
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('#login-password'));
     expect(auth.login).not.toHaveBeenCalled();
   });
 

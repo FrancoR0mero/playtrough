@@ -327,10 +327,9 @@ select {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.auth-switch {
-  border-top: 1px solid var(--line);
-  padding-top: 24px;
-  font-size: 12px;
+.auth-card .auth-switch a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .auth-card-standalone {
   max-width: 460px;

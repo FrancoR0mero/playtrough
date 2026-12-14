@@ -157,10 +157,12 @@ export class RegisterComponent implements OnInit {
     const fields = this.isLogin() ? ['identifier', 'password'] : ['email', 'username', 'password'];
     const form: AbstractControl = this.isLogin() ? this.loginForm : this.form;
     const field = fields.find((name) => form.get(name)?.invalid || this.fieldErrors()[name]);
-    if (field)
-      this.element.nativeElement
-        .querySelector<HTMLInputElement>(`[formControlName="${field}"]`)
-        ?.focus();
+    const target = field
+      ? `[formControlName="${field}"]`
+      : !this.isLogin() && this.registrationTermsVersion() && !this.canRegisterWithTerms()
+        ? '#accept-terms'
+        : null;
+    if (target) this.element.nativeElement.querySelector<HTMLInputElement>(target)?.focus();
   }
 
   protected readonly form = this.formBuilder.nonNullable.group({
@@ -242,7 +244,7 @@ export class RegisterComponent implements OnInit {
     this.fieldErrors.set({});
     this.formError.set(null);
 
-    if (this.form.invalid || this.submitting() || !this.canRegisterWithTerms()) {
+    if (this.form.invalid || !this.canRegisterWithTerms()) {
       this.focusFirstError();
       return;
     }
@@ -261,6 +263,7 @@ export class RegisterComponent implements OnInit {
         next: (response) => {
           this.submitting.set(false);
           this.registeredEmail.set(response.email);
+          this.showPassword.set(false);
           this.form.controls.password.reset();
         },
         error: (error: unknown) => {

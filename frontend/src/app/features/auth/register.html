@@ -35,13 +35,15 @@
       <p class="mb-7 text-sm leading-relaxed text-slate-400">
         Ingresá la dirección correcta y la contraseña de tu registro.
       </p>
-    } @else if (!registeredEmail()) {
-      <p class="mb-7 text-sm leading-relaxed text-slate-400">
-        {{
-          isLogin()
-            ? 'Volvé a tu espacio y continuá tu recorrido.'
-            : 'Creá tu cuenta y empezá tu recorrido.'
-        }}
+    } @else if (isLogin() || !registeredEmail()) {
+      <p class="auth-switch mb-5 flex flex-wrap items-center gap-x-2 text-sm text-slate-300">
+        {{ isLogin() ? '¿No tenés cuenta?' : '¿Ya tenés cuenta?' }}
+        <a
+          [routerLink]="isLogin() ? '/auth/register' : '/auth/login'"
+          [queryParams]="returnUrl() ? { returnUrl: returnUrl() } : {}"
+          class="rounded text-indigo-300 focus-visible:outline-2 focus-visible:outline-accent"
+          >{{ isLogin() ? 'Crear cuenta' : 'Iniciar sesión' }}</a
+        >
       </p>
     }
     @if (isLogin()) {
@@ -130,7 +132,7 @@
         </div>
         <button
           type="submit"
-          [disabled]="loginForm.invalid || submitting() || rateLimit().remaining() > 0"
+          [disabled]="submitting() || rateLimit().remaining() > 0"
           class="ui-button flex w-full items-center justify-center gap-2 rounded-md bg-accent px-4 py-2 font-semibold text-white transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
         >
           @if (submitting()) {
@@ -236,13 +238,22 @@
         Ir a iniciar sesión
       </a>
     } @else {
-      <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate class="space-y-5">
+      <form
+        [formGroup]="form"
+        (ngSubmit)="onSubmit()"
+        novalidate
+        class="space-y-5"
+        [attr.aria-busy]="submitting()"
+      >
         <div>
           <label for="email" class="mb-1 block text-sm font-medium text-slate-200">Email</label>
           <input
             id="email"
             type="email"
             formControlName="email"
+            required
+            [readOnly]="submitting()"
+            (input)="clearFieldError('email')"
             [attr.aria-invalid]="fieldError('email') ? 'true' : null"
             [attr.aria-describedby]="fieldError('email') ? 'register-email-error' : null"
             autocomplete="email"
@@ -264,6 +275,9 @@
             id="username"
             type="text"
             formControlName="username"
+            required
+            [readOnly]="submitting()"
+            (input)="clearFieldError('username')"
             [attr.aria-invalid]="fieldError('username') ? 'true' : null"
             [attr.aria-describedby]="fieldError('username') ? 'register-username-error' : null"
             autocomplete="username"
@@ -281,20 +295,36 @@
           <label for="password" class="mb-1 block text-sm font-medium text-slate-200">
             Contraseña
           </label>
-          <input
-            id="password"
-            [attr.aria-invalid]="fieldError('password') ? 'true' : null"
-            [attr.aria-describedby]="
-              fieldError('password')
-                ? 'register-password-rules register-password-error'
-                : 'register-password-rules'
-            "
-            type="password"
-            formControlName="password"
-            autocomplete="new-password"
-            placeholder="••••••••"
-            class="ui-input w-full rounded-md border border-slate-600 bg-transparent px-3 py-2 text-white outline-none transition focus:border-accent"
-          />
+          <div
+            class="password-field flex rounded-md border border-slate-600 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/50"
+          >
+            <input
+              id="password"
+              [attr.aria-invalid]="fieldError('password') ? 'true' : null"
+              [attr.aria-describedby]="
+                fieldError('password')
+                  ? 'register-password-rules register-password-error'
+                  : 'register-password-rules'
+              "
+              [type]="showPassword() ? 'text' : 'password'"
+              formControlName="password"
+              autocomplete="new-password"
+              required
+              [readOnly]="submitting()"
+              (input)="clearFieldError('password')"
+              class="ui-input min-w-0 flex-1 rounded-md bg-transparent px-3 py-2 text-white outline-none"
+            />
+            <button
+              type="button"
+              (click)="showPassword.set(!showPassword())"
+              [attr.aria-pressed]="showPassword()"
+              aria-controls="password"
+              [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+              class="ui-button rounded-md px-3 text-sm text-slate-200 hover:text-white focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              {{ showPassword() ? 'Ocultar' : 'Mostrar' }}
+            </button>
+          </div>
           @if (fieldError('password'); as passwordError) {
             <p id="register-password-error" role="alert" class="mt-1 text-sm text-red-400">
               {{ passwordError }}
@@ -306,6 +336,7 @@
         </div>
 
         @let version = registrationTermsVersion();
+        @let missingConsent = version && submitAttempted() && !canRegisterWithTerms();
         <div class="rounded-md border border-slate-600 px-3 py-2 text-sm text-slate-200">
           <label for="accept-terms" class="flex min-h-11 cursor-pointer items-center gap-3">
             <input
@@ -315,11 +346,18 @@
               class="h-4 w-4 shrink-0 accent-accent disabled:cursor-not-allowed"
               [disabled]="!version || submitting()"
               [checked]="!!version && acceptedTerms() === version"
+              [attr.aria-invalid]="missingConsent ? 'true' : null"
+              [attr.aria-describedby]="missingConsent ? 'register-terms-error' : null"
               (change)="acceptedTerms.set($any($event.target).checked ? version : null)"
             />
             Leí y acepto los Términos y Condiciones (obligatorio)
           </label>
         </div>
+        @if (missingConsent) {
+          <p id="register-terms-error" role="alert" class="text-sm text-red-400">
+            Aceptá los Términos y Condiciones para crear tu cuenta.
+          </p>
+        }
         @if (terms.isLoading()) {
           <p role="status" class="text-sm text-slate-300">Cargando los términos del registro…</p>
         } @else if (!version) {
@@ -333,9 +371,7 @@
 
         <button
           type="submit"
-          [disabled]="
-            form.invalid || submitting() || rateLimit().remaining() > 0 || !canRegisterWithTerms()
-          "
+          [disabled]="submitting() || rateLimit().remaining() > 0 || !version"
           class="ui-button w-full rounded-md bg-accent px-4 py-2 font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {{
@@ -386,17 +422,5 @@
       >
       <a class="py-2" routerLink="/preguntas-frecuentes">Preguntas frecuentes</a>
     </nav>
-    @if (isLogin() || !registeredEmail()) {
-      <p class="auth-switch mt-6 text-center text-sm text-slate-300">
-        {{ isLogin() ? '¿No tenés cuenta?' : '¿Ya tenés cuenta?' }}
-        <a
-          [routerLink]="isLogin() ? '/auth/register' : '/auth/login'"
-          [queryParams]="returnUrl() ? { returnUrl: returnUrl() } : {}"
-          class="ml-1 rounded text-indigo-300 underline underline-offset-4 hover:text-indigo-200 focus-visible:outline-2 focus-visible:outline-accent"
-        >
-          {{ isLogin() ? 'Crear cuenta' : 'Iniciar sesión' }}
-        </a>
-      </p>
-    }
   </section>
 </div>
