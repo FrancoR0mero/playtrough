@@ -95,16 +95,21 @@
       [attr.aria-busy]="loading()"
     >
       @for (game of items(); track game.externalId) {
-        <app-game-card [game]="game" (opened)="openGame(game, $event)" />
+        <app-game-card [game]="game" [landscape]="true" (opened)="openGame(game, $event)" />
       }
       @if (loading()) {
         @for (skeleton of skeletons; track skeleton) {
           <div
             data-skeleton
             aria-hidden="true"
-            [style.aspect-ratio]="aspectRatio"
-            class="rounded-xl border border-white/5 bg-slate-800 motion-safe:animate-pulse"
-          ></div>
+            class="overflow-hidden rounded-xl border border-white/10 bg-slate-900 motion-safe:animate-pulse"
+          >
+            <div [style.aspect-ratio]="aspectRatio" class="bg-slate-800"></div>
+            <div class="space-y-2 p-3 sm:px-4">
+              <div class="h-4 w-4/5 rounded bg-slate-800"></div>
+              <div class="h-3 w-12 rounded bg-slate-800"></div>
+            </div>
+          </div>
         }
       }
     </div>

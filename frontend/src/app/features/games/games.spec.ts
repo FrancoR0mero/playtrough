@@ -10,7 +10,8 @@ import { jwtInterceptor } from '../../core/interceptors/jwt-interceptor';
 import { createSession } from '../auth/auth-test-helpers';
 import { TokenStorageService } from '../auth/services/token-storage';
 import { LibraryService } from '../library/services/library';
-import { GAME_CARD_ASPECT_RATIO, GamesComponent } from './games';
+import { CATALOG_ART_ASPECT_RATIO } from './game-card';
+import { GamesComponent } from './games';
 import { GameSummary } from './models/game';
 
 const GAMES: GameSummary[] = [
@@ -290,7 +291,9 @@ describe('Game search screen', () => {
     const card = cards()[0];
     expect(card.textContent).toContain('Portal');
     expect(card.textContent).toContain('2007');
-    expect(card.style.aspectRatio).toBe(GAME_CARD_ASPECT_RATIO);
+    expect(card.querySelector<HTMLElement>('[data-game-art]')?.style.aspectRatio).toBe(
+      CATALOG_ART_ASPECT_RATIO,
+    );
     const img = card.querySelector('img')!;
     expect(img.getAttribute('loading')).toBe('lazy');
     expect(img.classList.contains('object-cover')).toBe(true);

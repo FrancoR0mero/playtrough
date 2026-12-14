@@ -31,12 +31,11 @@ import {
 } from 'rxjs';
 import { ProblemDetails } from '../auth/models/register';
 import { createRateLimitCooldown } from '../auth/rate-limit-cooldown';
-import { GAME_CARD_ASPECT_RATIO, GameCardComponent } from './game-card';
+import { CATALOG_ART_ASPECT_RATIO, GameCardComponent } from './game-card';
 import { GameDetailComponent } from './game-detail';
 import { GameSummary } from './models/game';
 import { GameCatalogService } from './services/game-catalog';
 
-export { GAME_CARD_ASPECT_RATIO } from './game-card';
 const PAGE_SIZE = 20;
 
 @Component({
@@ -68,7 +67,7 @@ export class GamesComponent implements OnInit {
   private paginationOrigin?: HTMLButtonElement;
 
   protected readonly search = new FormControl('', { nonNullable: true });
-  protected readonly aspectRatio = GAME_CARD_ASPECT_RATIO;
+  protected readonly aspectRatio = CATALOG_ART_ASPECT_RATIO;
   protected readonly skeletons = Array.from({ length: 8 }, (_, index) => index);
   protected readonly items = signal<GameSummary[]>([]);
   protected readonly loading = signal(false);
