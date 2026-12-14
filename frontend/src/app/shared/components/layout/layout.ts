@@ -6,7 +6,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet, isActive } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../../features/auth/services/auth';
 import { HasRoleDirective } from '../../directives/has-role';
@@ -54,6 +54,10 @@ export class LayoutComponent {
   private readonly moreToggle = viewChild<ElementRef<HTMLButtonElement>>('moreToggle');
   private readonly main = viewChild<ElementRef<HTMLElement>>('main');
   private readonly router = inject(Router);
+  protected readonly peopleDirectory = isActive('/people', this.router, {
+    paths: 'exact',
+    queryParams: 'ignored',
+  });
 
   protected toggleMenu(menu: 'guest' | 'account' | 'more'): void {
     this.openMenu.update((open) => (open === menu ? null : menu));

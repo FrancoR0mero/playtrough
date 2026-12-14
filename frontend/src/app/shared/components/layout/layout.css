@@ -28,6 +28,10 @@
   padding-bottom: 0;
 }
 
+.has-mobile-navigation .site-header.people-directory {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
 .brand {
   display: inline-flex;
   justify-self: start;

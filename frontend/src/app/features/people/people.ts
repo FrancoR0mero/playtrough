@@ -3,11 +3,13 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   OnInit,
   afterNextRender,
   inject,
   signal,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -24,6 +26,7 @@ import {
   timer,
 } from 'rxjs';
 import { PeopleSearchState } from '../../shared/components/people-search/people-search-state';
+import { PeopleSearchComponent } from '../../shared/components/people-search/people-search';
 import { createRateLimitCooldown } from '../auth/rate-limit-cooldown';
 import { FriendRowComponent } from '../friends/friend-row';
 import { FriendshipButtonComponent } from '../friends/friendship-button';
@@ -36,7 +39,7 @@ import { UsersService } from '../profile/services/users';
 
 @Component({
   selector: 'app-people',
-  imports: [FriendRowComponent, FriendshipButtonComponent],
+  imports: [FriendRowComponent, FriendshipButtonComponent, PeopleSearchComponent],
   templateUrl: './people.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -47,9 +50,14 @@ export class PeopleComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+  private readonly rows = viewChildren<ElementRef<HTMLElement>>('resultRow');
+  private readonly moreButton = viewChild<ElementRef<HTMLButtonElement>>('moreButton');
+  private readonly retryButton = viewChild<ElementRef<HTMLButtonElement>>('retryButton');
+  private readonly injector = inject(Injector);
   private readonly queries = new Subject<{ q: string; delay: number }>();
   private readonly pages = new Subject<number>();
-  private query = '';
+  protected readonly query = signal('');
+  private pageOrigin?: HTMLButtonElement;
   private page = 0;
   private failedPage = 1;
   private readonly searchState = inject(PeopleSearchState);
@@ -70,7 +78,8 @@ export class PeopleComponent implements OnInit {
     this.queries
       .pipe(
         switchMap(({ q, delay }) => {
-          this.query = q;
+          this.query.set(q);
+          this.pageOrigin = undefined;
           this.page = 0;
           this.failedPage = 1;
           this.items.set([]);
@@ -94,6 +103,7 @@ export class PeopleComponent implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((result) => {
+        const firstNewIndex = this.items().length;
         const unique = new Map(this.items().map((user) => [user.username.toLowerCase(), user]));
         for (const user of result.items)
           if (!unique.has(user.username.toLowerCase()))
@@ -102,6 +112,11 @@ export class PeopleComponent implements OnInit {
         this.page = result.page;
         this.hasMore.set(result.hasMore);
         this.searched.set(true);
+        this.restorePageFocus(
+          () =>
+            this.rows()[firstNewIndex]?.nativeElement.querySelector('a') ??
+            this.moreButton()?.nativeElement,
+        );
       });
     merge(
       visibleSocialRefresh(),
@@ -110,18 +125,18 @@ export class PeopleComponent implements OnInit {
       ),
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.queries.next({ q: this.query, delay: 0 }));
+      .subscribe(() => this.queries.next({ q: this.query(), delay: 0 }));
     let initialized = false;
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const q = (params.get('q') ?? '').trim();
-      if (initialized && q === this.query) return;
+      if (initialized && q === this.query()) return;
       initialized = true;
       this.searchState.restore(q);
       this.queries.next({ q, delay: 0 });
     });
     this.search.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((value) => {
       const q = value.trim();
-      if (q === this.query) return;
+      if (q === this.query()) return;
       this.queries.next({ q, delay: 400 });
       void this.router.navigate([], {
         relativeTo: this.route,
@@ -139,6 +154,7 @@ export class PeopleComponent implements OnInit {
     return this.users.search(q, page).pipe(
       catchError((error) => {
         this.failedPage = page;
+        this.restorePageFocus(() => this.retryButton()?.nativeElement);
         if (this.cooldown.handle(error)) {
           this.error.set('Podés reintentar cuando termine la espera.');
           return EMPTY;
@@ -155,13 +171,33 @@ export class PeopleComponent implements OnInit {
       finalize(() => this.loading.set(false)),
     );
   }
-  protected more(): void {
-    if (!this.loading() && this.hasMore() && !this.error() && !this.cooldown.remaining())
+  protected more(button: HTMLButtonElement): void {
+    if (!this.loading() && this.hasMore() && !this.error() && !this.cooldown.remaining()) {
+      this.pageOrigin = button.ownerDocument.activeElement === button ? button : undefined;
       this.pages.next(this.page + 1);
+    }
   }
-  protected retry(): void {
-    if (!this.loading() && this.error() && !this.invalidQuery() && !this.cooldown.remaining())
+  protected retry(button: HTMLButtonElement): void {
+    if (!this.loading() && this.error() && !this.invalidQuery() && !this.cooldown.remaining()) {
+      this.pageOrigin = button.ownerDocument.activeElement === button ? button : undefined;
       this.pages.next(this.failedPage);
+    }
+  }
+
+  private restorePageFocus(target: () => HTMLElement | undefined): void {
+    const origin = this.pageOrigin;
+    this.pageOrigin = undefined;
+    if (!origin) return;
+    const query = this.query();
+    afterNextRender(
+      () => {
+        const { activeElement, body } = origin.ownerDocument;
+        if (this.query() !== query || (activeElement !== origin && activeElement !== body)) return;
+        const next = target();
+        (next && !next.matches(':disabled') ? next : this.heading()?.nativeElement)?.focus();
+      },
+      { injector: this.injector },
+    );
   }
   protected updateRelationship(username: string, relationship: RelationshipDto): void {
     this.items.update((items) =>

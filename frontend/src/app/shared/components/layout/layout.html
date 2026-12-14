@@ -5,6 +5,7 @@
   <a class="skip-link" href="#main-content" (click)="skipToContent($event)">Saltar al contenido</a>
   <header
     class="site-header"
+    [class.people-directory]="peopleDirectory()"
     [attr.data-shell-disclosure]="auth.isAuthenticated() ? null : 'guest'"
   >
     <a routerLink="/" (click)="closeMenu()" class="brand">
@@ -66,7 +67,9 @@
           </div>
         }
       </div>
-      <app-people-search />
+      @if (!peopleDirectory()) {
+        <app-people-search />
+      }
       <nav class="desktop-navigation" aria-label="Navegación principal">
         <ul>
           @for (item of navigationItems; track item.path) {
