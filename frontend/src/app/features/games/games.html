@@ -33,7 +33,13 @@
       Escribí al menos 2 caracteres para ver sugerencias.
     </p>
   </form>
-  <p aria-live="polite" aria-atomic="true" class="mt-5 text-sm text-slate-400">
+  <p
+    #resultsStatus
+    tabindex="-1"
+    aria-live="polite"
+    aria-atomic="true"
+    class="mt-5 w-fit text-sm text-slate-400"
+  >
     @if (loading()) {
       {{ items().length ? 'Cargando más juegos…' : 'Buscando juegos…' }}
     } @else if (searched() && (items().length || !isLimited())) {
@@ -49,6 +55,7 @@
       }}
       para «{{ search.value.trim() }}»
     }
+    <span class="sr-only">{{ pageAnnouncement() }}</span>
   </p>
   @if (isLimited()) {
     <div data-search-limit role="status" class="mt-4 rounded-xl border border-slate-700 p-4">
@@ -70,6 +77,7 @@
       <p>{{ cooldown.message() || error() }}</p>
       @if (retryable()) {
         <button
+          #retryButton
           type="button"
           data-action="retry"
           (click)="retry()"
@@ -109,6 +117,7 @@
   @if (hasMore() && !error()) {
     <div class="mt-8 text-center">
       <button
+        #moreButton
         type="button"
         data-action="load-more"
         (click)="loadMore()"

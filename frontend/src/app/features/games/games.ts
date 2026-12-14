@@ -1,15 +1,18 @@
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
+import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   OnInit,
   afterNextRender,
   inject,
   signal,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -47,15 +50,22 @@ export class GamesComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
   private readonly dialogs = inject(Dialog);
   private readonly queries = new Subject<{ q: string; delay: number }>();
   private readonly pages = new Subject<number>();
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
+  private readonly cards = viewChildren(GameCardComponent);
+  private readonly resultsStatus = viewChild.required<ElementRef<HTMLElement>>('resultsStatus');
+  private readonly moreButton = viewChild<ElementRef<HTMLButtonElement>>('moreButton');
+  private readonly retryButton = viewChild<ElementRef<HTMLButtonElement>>('retryButton');
   private preview: DialogRef<void, GameDetailComponent> | null = null;
   protected readonly fullSearch = signal(false);
   private query = '';
   private page = 0;
   private failedPage = 1;
+  private paginationOrigin?: HTMLButtonElement;
 
   protected readonly search = new FormControl('', { nonNullable: true });
   protected readonly aspectRatio = GAME_CARD_ASPECT_RATIO;
@@ -68,6 +78,7 @@ export class GamesComponent implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly retryable = signal(false);
   protected readonly invalidQuery = signal(false);
+  protected readonly pageAnnouncement = signal('');
   protected readonly cooldown = createRateLimitCooldown();
 
   constructor() {
@@ -87,6 +98,8 @@ export class GamesComponent implements OnInit {
           this.query = q;
           this.page = 0;
           this.failedPage = 1;
+          this.paginationOrigin = undefined;
+          this.pageAnnouncement.set('');
           this.items.set([]);
           this.hasMore.set(false);
           this.isLimited.set(false);
@@ -111,14 +124,17 @@ export class GamesComponent implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((response) => {
+        const previousCount = this.items().length;
         const unique = new Map(this.items().map((game) => [game.externalId, game]));
         for (const game of response.items)
           if (!unique.has(game.externalId)) unique.set(game.externalId, game);
-        this.items.set([...unique.values()]);
+        const games = [...unique.values()];
+        this.items.set(games);
         this.page = response.page;
         this.hasMore.set(response.hasMore);
         this.isLimited.set(response.isLimited ?? false);
         this.searched.set(true);
+        if (response.page > 1) this.completePagination(games, previousCount);
       });
 
     let initialized = false;
@@ -198,13 +214,42 @@ export class GamesComponent implements OnInit {
 
   protected loadMore(): void {
     if (this.loading() || !this.hasMore() || this.error() || this.cooldown.remaining()) return;
+    this.rememberPaginationFocus(this.moreButton()?.nativeElement);
     this.pages.next(this.page + 1);
   }
 
   protected retry(): void {
     if (this.loading() || !this.retryable() || this.cooldown.remaining() || this.query.length < 2)
       return;
+    if (this.failedPage > 1) this.rememberPaginationFocus(this.retryButton()?.nativeElement);
     this.pages.next(this.failedPage);
+  }
+
+  private rememberPaginationFocus(button: HTMLButtonElement | undefined): void {
+    this.paginationOrigin = this.document.activeElement === button ? button : undefined;
+    this.pageAnnouncement.set('');
+  }
+
+  private completePagination(games: GameSummary[], previousCount: number): void {
+    const added = games.length - previousCount;
+    this.pageAnnouncement.set(
+      added === 1 ? 'Se agregó 1 juego.' : added > 1 ? `Se agregaron ${added} juegos.` : '',
+    );
+    const origin = this.paginationOrigin;
+    this.paginationOrigin = undefined;
+    if (!origin) return;
+    afterNextRender(
+      () => {
+        const focused = this.document.activeElement;
+        if (this.items() !== games || (focused !== origin && focused !== this.document.body))
+          return;
+        const nextCard = this.cards()[previousCount];
+        if (nextCard) nextCard.focus();
+        else if (this.hasMore()) this.moreButton()?.nativeElement.focus();
+        else this.resultsStatus().nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   protected openGame(game: GameSummary, origin: HTMLButtonElement): void {

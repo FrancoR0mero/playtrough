@@ -342,6 +342,7 @@ describe('Game search screen', () => {
     vi.advanceTimersByTime(0);
     flush([GAMES[0], GAMES[0]], true);
     expect(cards()).toHaveLength(1);
+    button('load-more')!.focus();
     button('load-more')!.click();
     button('load-more')!.click();
     fixture.detectChanges();
@@ -354,6 +355,10 @@ describe('Game search screen', () => {
     fixture.detectChanges();
     expect(cards()).toHaveLength(2);
     expect(button('load-more')).toBeNull();
+    expect(document.activeElement).toBe(cards()[1]);
+    expect(fixture.nativeElement.querySelector('[aria-live="polite"]').textContent).toContain(
+      'Se agregó 1 juego.',
+    );
   });
 
   it('cancels load more and resets pagination and cards on a new query', () => {
