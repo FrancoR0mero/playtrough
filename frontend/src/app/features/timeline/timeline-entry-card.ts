@@ -1,4 +1,5 @@
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -50,6 +51,7 @@ import {
     ReportContentComponent,
     RouterLink,
     GameImageComponent,
+    NgTemplateOutlet,
     StarRatingComponent,
     UserAvatarComponent,
     PremiumBadgeComponent,
@@ -67,6 +69,7 @@ export class TimelineEntryCardComponent {
   readonly showAuthor = input(false);
   readonly showActions = input(false);
   readonly detail = input(false);
+  readonly compact = input(false);
   readonly originPages = input(1);
   readonly commentCount = input<number>();
   readonly compose = output<void>();
