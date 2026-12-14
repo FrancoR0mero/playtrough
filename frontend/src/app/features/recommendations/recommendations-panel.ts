@@ -93,7 +93,7 @@ export class RecommendationsPanel implements OnInit {
   protected readonly actionLabel = computed(() => {
     if (this.generating()) return 'Buscando juegos…';
     if (this.retryOperation()) return 'Reintentar generación';
-    return this.generation() ? 'Regenerar recomendaciones' : 'Generar recomendaciones';
+    return this.generation() ? 'Buscar otros juegos' : 'Generar recomendaciones';
   });
 
   ngOnInit(): void {

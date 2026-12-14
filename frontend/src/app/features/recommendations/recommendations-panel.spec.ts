@@ -139,7 +139,7 @@ describe('Panel de recomendaciones', () => {
     expect(panel.textContent).toContain('Se reutilizó una selección guardada.');
     expect(document.activeElement).toBe(panel.querySelector('.results-title'));
 
-    actions(panel, 'Regenerar recomendaciones').click();
+    actions(panel, 'Buscar otros juegos').click();
     const refresh = http.expectOne({ method: 'POST', url: `${url}/generations` });
     expect(refresh.request.body.refresh).toBe(true);
     expect(refresh.request.body.operationId).not.toBe(first.request.body.operationId);
@@ -155,7 +155,7 @@ describe('Panel de recomendaciones', () => {
     getState(generation, { ...used, plan: 'premium', used: 16, limit: null, remaining: null });
     expect(panel.textContent).toContain('Generaciones sin límite diario');
     expect(panel.textContent).not.toContain('Se renueva el');
-    expect(actions(panel, 'Regenerar recomendaciones').getAttribute('aria-disabled')).toBe('false');
+    expect(actions(panel, 'Buscar otros juegos').getAttribute('aria-disabled')).toBe('false');
   });
 
   it('restores saved feedback, supports clearing it and preserves it if the next save fails', async () => {
@@ -199,10 +199,10 @@ describe('Panel de recomendaciones', () => {
     getState({ ...generation, isStale: true, items: [] }, empty);
     expect(panel.textContent).toContain('selección está desactualizada');
     expect(panel.textContent).toContain('Se renueva el');
-    expect(actions(panel, 'Regenerar recomendaciones').getAttribute('aria-disabled')).toBe('true');
+    expect(actions(panel, 'Buscar otros juegos').getAttribute('aria-disabled')).toBe('true');
     actions(panel, 'Actualizar estado').click();
     getState(generation, used);
-    expect(actions(panel, 'Regenerar recomendaciones').getAttribute('aria-disabled')).toBe('false');
+    expect(actions(panel, 'Buscar otros juegos').getAttribute('aria-disabled')).toBe('false');
     http.expectNone(`${url}/generations`);
   });
 

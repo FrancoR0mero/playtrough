@@ -197,6 +197,9 @@
           class="shell-panel more-panel"
           [hidden]="openMenu() !== 'more'"
         >
+          <li>
+            <app-recommendation-button [returnFocusTo]="moreToggle" />
+          </li>
           @for (item of moreItems; track item.path) {
             @if (item.enabled) {
               <li *appHasRole="item.minRole">

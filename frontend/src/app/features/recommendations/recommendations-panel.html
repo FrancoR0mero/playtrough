@@ -27,26 +27,22 @@
     } @else {
       @if (generation(); as result) {
         <h3 #results class="results-title" tabindex="-1">Juegos sugeridos</h3>
-        <p class="date">
-          Generadas el
-          <time [attr.datetime]="result.createdAt">{{
-            result.createdAt | date: 'dd/MM/yyyy, HH:mm'
-          }}</time>
-        </p>
         @if (source() === 'generated') {
           <p role="status" class="notice fresh">Nuevas recomendaciones disponibles.</p>
         } @else if (source() === 'cache') {
           <p role="status" class="notice">Se reutilizó una selección guardada.</p>
         }
-        @if (result.isStale) {
-          <p role="status" class="notice stale">
-            Esta selección está desactualizada. Podés pedir nuevas recomendaciones.
-          </p>
-        }
-        @if (result.limitedContext) {
-          <p class="notice">
-            La selección incluye sugerencias generales. Tu biblioteca y tus puntuaciones ayudan a
-            personalizarla.
+        @if (result.isStale || result.limitedContext) {
+          <p class="notice selection-context">
+            @if (result.isStale) {
+              <span class="stale">Esta selección está desactualizada.</span>
+            }
+            @if (result.limitedContext) {
+              <span
+                >Incluye sugerencias generales. Sumá juegos o puntuaciones para
+                personalizarla.</span
+              >
+            }
           </p>
         }
         @if (result.items.length) {
@@ -69,16 +65,18 @@
                   </svg>
                 </span>
                 <div class="game">
-                  <button
-                    #origin
-                    type="button"
-                    class="game-link"
-                    [disabled]="openingGame()"
-                    (click)="openGame(game, origin)"
-                  >
-                    {{ game.name }}
-                  </button>
-                  <p>{{ game.reason }}</p>
+                  <h4 class="game-title">
+                    <button
+                      #origin
+                      type="button"
+                      class="game-link"
+                      [attr.aria-disabled]="openingGame()"
+                      (click)="openGame(game, origin)"
+                    >
+                      {{ game.name }}
+                    </button>
+                  </h4>
+                  <p class="reason">{{ game.reason }}</p>
                   <div
                     class="feedback"
                     role="group"
@@ -118,6 +116,12 @@
             Los juegos de esta selección ya no están disponibles para recomendar.
           </p>
         }
+        <p class="date">
+          Generadas el
+          <time [attr.datetime]="result.createdAt">{{
+            result.createdAt | date: 'dd/MM/yyyy, HH:mm'
+          }}</time>
+        </p>
       } @else {
         <p class="notice">
           Pedí tu primera selección de juegos. Podemos incluir títulos de tu backlog y del catálogo.

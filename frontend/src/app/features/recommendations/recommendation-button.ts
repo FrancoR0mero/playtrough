@@ -5,6 +5,7 @@ import {
   DestroyRef,
   effect,
   inject,
+  input,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -20,6 +21,7 @@ import { AuthService } from '../auth/services/auth';
       #trigger
       type="button"
       class="trigger"
+      [class.menu-trigger]="returnFocusTo()"
       aria-label="Recomendaciones de juegos"
       title="Recomendaciones de juegos"
       aria-haspopup="dialog"
@@ -32,6 +34,7 @@ import { AuthService } from '../auth/services/auth';
           d="M12 2.8 14.3 9l6.2 2.3-6.2 2.3L12 20l-2.3-6.4-6.2-2.3L9.7 9 12 2.8ZM20 3v4m-2-2h4"
         />
       </svg>
+      <span>Recomendaciones</span>
     </button>
     @if (openingFailed()) {
       <p role="alert" class="load-error">El panel no abrió. Volvé a tocar el botón.</p>
@@ -43,12 +46,35 @@ import { AuthService } from '../auth/services/auth';
       position: relative;
     }
     .trigger {
-      display: grid;
-      place-items: center;
-      width: 44px;
-      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      min-width: 44px;
+      min-height: 44px;
       border-radius: 9px;
-      color: #c9b5ff;
+      color: var(--focus-ring);
+      font-size: 0.875rem;
+      font-weight: 650;
+    }
+    .trigger span {
+      display: none;
+    }
+    .menu-trigger {
+      width: 100%;
+      justify-content: flex-start;
+      padding-inline: 0.65rem;
+    }
+    .menu-trigger span {
+      display: inline;
+    }
+    @media (min-width: 768px) {
+      .trigger {
+        padding-inline: 0.65rem;
+      }
+      .trigger span {
+        display: inline;
+      }
     }
     .trigger:hover,
     .trigger[aria-expanded='true'] {
@@ -56,6 +82,7 @@ import { AuthService } from '../auth/services/auth';
     }
     svg {
       width: 22px;
+      flex: 0 0 22px;
       fill: none;
       stroke: currentColor;
       stroke-width: 1.6;
@@ -76,6 +103,7 @@ import { AuthService } from '../auth/services/auth';
   `,
 })
 export class RecommendationButton {
+  readonly returnFocusTo = input<HTMLElement>();
   private readonly dialogs = inject(Dialog);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
@@ -117,7 +145,7 @@ export class RecommendationButton {
         ariaModal: true,
         ariaLabelledBy: 'recommendations-title',
         autoFocus: '[data-action="close-recommendations"]',
-        restoreFocus: origin,
+        restoreFocus: this.returnFocusTo() ?? origin,
         width: 'calc(100vw - 24px)',
         maxWidth: '29rem',
       });

@@ -68,9 +68,16 @@ h2 {
 }
 
 .notice + .notice,
-.date + .notice,
 .games + .notice {
   margin-top: 0.55rem;
+}
+
+.date {
+  margin-top: 0.5rem;
+}
+
+.selection-context span {
+  display: block;
 }
 
 .fresh {
@@ -138,7 +145,7 @@ h2 {
   text-underline-offset: 3px;
 }
 
-.game p {
+.reason {
   color: var(--text);
   font-size: 0.875rem;
   line-height: 1.45;
@@ -181,9 +188,32 @@ h2 {
   cursor: progress;
 }
 
-.game .feedback-error {
+.feedback-error {
   margin-top: 0.4rem;
   color: #fecaca;
+}
+
+@media (max-width: 479px) {
+  .games li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.45rem 0.75rem;
+  }
+
+  .game {
+    display: contents;
+  }
+
+  .reason,
+  .feedback,
+  .feedback-error {
+    grid-column: 1 / -1;
+  }
+
+  .feedback {
+    margin-top: 0;
+  }
 }
 
 .panel-footer {
