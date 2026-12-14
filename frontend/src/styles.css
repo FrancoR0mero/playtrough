@@ -687,6 +687,9 @@ select {
     padding-inline: 12px;
     font-size: 12px;
   }
+  .library-page :is(#library-status, #library-sort) {
+    padding-inline: 9px;
+  }
   .auth-layout .auth-story {
     display: none;
   }

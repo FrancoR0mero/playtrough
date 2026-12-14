@@ -36,7 +36,7 @@ import {
 import { visibleSocialRefresh } from '../profile/social-refresh';
 import { FriendsService } from '../friends/services/friends';
 import { createRateLimitCooldown } from '../auth/rate-limit-cooldown';
-import { GAME_CARD_ASPECT_RATIO, GameCardComponent } from '../games/game-card';
+import { CATALOG_ART_ASPECT_RATIO, GameCardComponent } from '../games/game-card';
 import { GameDetailComponent } from '../games/game-detail';
 import { GameSummary } from '../games/models/game';
 import { ConfirmLibraryRemovalComponent } from './confirm-library-removal';
@@ -64,8 +64,8 @@ const EMPTY_COUNTS: LibraryResponse['counts'] = {
   total: 0,
 };
 const SORTS = [
-  { value: 'recent', label: 'Cambios recientes' },
-  { value: 'added', label: 'Agregados recientemente' },
+  { value: 'recent', label: 'Último cambio' },
+  { value: 'added', label: 'Agregados' },
   { value: 'name', label: 'Nombre' },
   { value: 'release', label: 'Lanzamiento' },
 ] as const;
@@ -123,6 +123,7 @@ export class LibraryComponent implements OnInit {
   protected readonly sorts = SORTS;
   protected readonly filters = signal<Filters>({ status: '', q: '', sort: 'recent' });
   protected readonly search = new FormControl('', { nonNullable: true });
+  protected readonly statusFilter = new FormControl<LibraryStatus | ''>('', { nonNullable: true });
   protected readonly sort = new FormControl<LibrarySort>('recent', { nonNullable: true });
   protected readonly items = signal<LibraryEntryDto[]>([]);
   protected readonly counts = signal<LibraryResponse['counts']>({ ...EMPTY_COUNTS });
@@ -137,7 +138,7 @@ export class LibraryComponent implements OnInit {
   protected readonly invalidQuery = signal(false);
   protected readonly saving = signal<number | null>(null);
   protected readonly cooldown = createRateLimitCooldown();
-  protected readonly aspectRatio = GAME_CARD_ASPECT_RATIO;
+  protected readonly aspectRatio = CATALOG_ART_ASPECT_RATIO;
   protected readonly skeletons = Array.from({ length: 8 }, (_, index) => index);
 
   constructor() {
@@ -152,6 +153,7 @@ export class LibraryComponent implements OnInit {
       .pipe(
         switchMap(({ filters, delay }) => {
           this.filters.set(filters);
+          this.statusFilter.setValue(filters.status, { emitEvent: false });
           this.page = 0;
           this.dirtyPagination = false;
           this.failedPage = { page: 1, rebuild: false };
@@ -215,6 +217,9 @@ export class LibraryComponent implements OnInit {
     this.sort.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((sort) => this.setFilters({ ...this.filters(), sort }, 0));
+    this.statusFilter.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((status) => this.chooseTab(status));
     this.library.changes$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((change) => {
       if (!this.username()) this.applyChange(change);
     });
@@ -317,11 +322,6 @@ export class LibraryComponent implements OnInit {
 
   protected chooseTab(status: LibraryStatus | ''): void {
     this.setFilters({ ...this.filters(), status }, 0);
-  }
-
-  protected chooseMobileStatus(value: string): void {
-    const tab = this.tabs.find((option) => option.value === value);
-    if (tab) this.chooseTab(tab.value);
   }
 
   protected clearStatus(): void {
@@ -451,7 +451,6 @@ export class LibraryComponent implements OnInit {
         this.mutate(
           entry,
           this.library.changeStatus(entry.gameId, action.value, localCalendarDate()),
-          'Estado actualizado',
           action.origin,
         );
       return;
@@ -472,13 +471,7 @@ export class LibraryComponent implements OnInit {
     );
     this.confirmation.closed.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((confirmed) => {
       this.confirmation = null;
-      if (confirmed)
-        this.mutate(
-          entry,
-          this.library.remove(entry.gameId),
-          'Quitado de tu biblioteca',
-          action.origin,
-        );
+      if (confirmed) this.mutate(entry, this.library.remove(entry.gameId), action.origin);
       else if (!action.origin.isConnected) this.focusTab();
     });
   }
@@ -486,7 +479,6 @@ export class LibraryComponent implements OnInit {
   private mutate(
     entry: LibraryEntryDto,
     operation: Observable<LibraryEntryDto | void>,
-    message: string,
     origin: HTMLButtonElement,
   ): void {
     if (this.saving() !== null) return;
@@ -499,8 +491,12 @@ export class LibraryComponent implements OnInit {
         finalize(() => this.saving.set(null)),
       )
       .subscribe({
-        next: () => {
-          this.notice.set(message);
+        next: (updated) => {
+          this.notice.set(
+            updated
+              ? `Movido a «${this.state(updated.status).label}».`
+              : 'Quitado de tu biblioteca',
+          );
           afterNextRender(
             () => {
               const target =

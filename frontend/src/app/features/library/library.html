@@ -57,17 +57,22 @@
       />
     </div>
     <div class="min-w-0 md:hidden">
-      <label for="library-status" class="mb-2 block text-sm text-slate-200">Estado</label>
+      <div class="mb-2 flex items-center justify-between gap-2">
+        <label for="library-status" class="text-sm text-slate-200">Estado</label>
+        <span id="library-status-count" class="text-xs text-slate-400">
+          {{ counts()[filters().status || 'total'] }} en total
+        </span>
+      </div>
       <select
         #mobileStatus
         id="library-status"
         aria-controls="library-panel"
-        [value]="filters().status"
-        (change)="chooseMobileStatus(mobileStatus.value)"
+        aria-describedby="library-status-count"
+        [formControl]="statusFilter"
         class="ui-input w-full min-w-0 border text-white"
       >
         @for (tab of tabs; track tab.value) {
-          <option [value]="tab.value">{{ tab.label }} ({{ counts()[tab.count] }})</option>
+          <option [value]="tab.value">{{ tab.label }}</option>
         }
       </select>
     </div>
@@ -190,17 +195,21 @@
         @for (entry of items(); track entry.gameId) {
           <app-game-card
             [game]="entry"
+            [landscape]="true"
+            [describedBy]="'library-state-' + entry.gameId"
             [priorityCover]="$index < 4"
             [attr.data-library-game-id]="entry.gameId"
             (opened)="openGame(entry, $event)"
           >
-            <span game-card-badge class="mb-3 inline-block rounded-full bg-slate-950">
-              <span
-                data-library-badge
-                class="block rounded-full border px-2 py-1 text-xs {{ state(entry.status).style }}"
-                >{{ state(entry.status).label }}</span
-              >
-            </span>
+            <span
+              game-card-badge
+              data-library-badge
+              [id]="'library-state-' + entry.gameId"
+              class="mb-2 inline-block rounded-full border px-2 py-1 text-xs font-medium {{
+                state(entry.status).style
+              }}"
+              >{{ state(entry.status).label }}</span
+            >
             @if (!username()) {
               <app-library-card-menu
                 game-card-actions
@@ -218,9 +227,15 @@
             <div
               data-library-skeleton
               aria-hidden="true"
-              [style.aspect-ratio]="aspectRatio"
-              class="rounded-xl border border-white/5 bg-slate-800 motion-safe:animate-pulse"
-            ></div>
+              class="overflow-hidden rounded-xl border border-white/10 bg-slate-900 motion-safe:animate-pulse"
+            >
+              <div [style.aspect-ratio]="aspectRatio" class="bg-slate-800"></div>
+              <div class="space-y-2 p-3 sm:px-4">
+                <div class="h-5 w-16 rounded-full bg-slate-800"></div>
+                <div class="h-4 w-4/5 rounded bg-slate-800"></div>
+                <div class="h-3 w-12 rounded bg-slate-800"></div>
+              </div>
+            </div>
           }
         }
       </div>

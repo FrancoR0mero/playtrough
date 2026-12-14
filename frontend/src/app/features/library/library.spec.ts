@@ -156,6 +156,7 @@ describe('Personal library screen', () => {
     fixture.detectChanges();
     expect(element<HTMLInputElement>('#library-search')?.value).toBe('Portal');
     expect(element<HTMLSelectElement>('#library-sort')?.value).toBe('name');
+    expect(element<HTMLSelectElement>('#library-status')?.value).toBe('beaten');
     expect(tab('beaten').getAttribute('aria-selected')).toBe('true');
     tab('backlog').click();
     fixture.detectChanges();
@@ -380,7 +381,7 @@ describe('Personal library screen', () => {
     expect(tab('playing').textContent).toContain('0');
     expect(tab(status).textContent).toContain('1');
     expect(tab('all').textContent).toContain('2');
-    expect(element('[data-action-notice]')?.textContent).toContain('Estado actualizado');
+    expect(element('[data-action-notice]')?.textContent).toContain('Movido a');
     noRequest();
   });
 
@@ -657,6 +658,7 @@ describe('Personal library screen', () => {
     http.expectOne(`${url}/games/17`).flush(LIBRARY_GAMES[0]);
     await fixture.whenStable();
     (document.querySelector('[data-action="choose-completed"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
     (document.querySelector('[data-action="save-library"]') as HTMLButtonElement).click();
     http
       .expectOne(`${url}/17/status`)

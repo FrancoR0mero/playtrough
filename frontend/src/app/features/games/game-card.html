@@ -6,6 +6,7 @@
     (click)="opened.emit(card)"
     aria-haspopup="dialog"
     [attr.aria-label]="'Ver detalle de ' + game().name"
+    [attr.aria-describedby]="describedBy()"
     [style.aspect-ratio]="landscape() ? null : aspectRatio"
     class="group relative isolate w-full overflow-hidden rounded-xl border border-white/10 bg-slate-900 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
     [class]="landscape() ? 'flex h-full flex-col hover:border-violet-300/60' : 'block'"

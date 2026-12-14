@@ -24,6 +24,7 @@ export class GameCardComponent {
     input.required<Pick<GameSummary, 'gameId' | 'name' | 'coverUrl' | 'releaseYear'>>();
   readonly priorityCover = input(false);
   readonly landscape = input(false);
+  readonly describedBy = input<string>();
   readonly opened = output<HTMLButtonElement>();
   protected readonly aspectRatio = GAME_CARD_ASPECT_RATIO;
   protected readonly artAspectRatio = CATALOG_ART_ASPECT_RATIO;
