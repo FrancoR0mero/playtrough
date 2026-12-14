@@ -196,7 +196,7 @@ describe('ResetPasswordComponent', () => {
     expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain(
       'inválido o venció',
     );
-    expect(fixture.nativeElement.querySelector('a').textContent).toContain('Pedir un nuevo link');
+    expect(fixture.nativeElement.querySelector('a').textContent).toContain('Pedir un nuevo enlace');
   });
 
   it('WeakPassword_ShowsServerRuleUnderPasswordAndAllowsCorrection', () => {

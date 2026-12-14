@@ -97,7 +97,7 @@ describe('ForgotPasswordComponent', () => {
       response.complete();
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain(
-        'Si el email está registrado, te enviamos un link para restablecer tu contraseña.',
+        'Si el email está registrado, vas a recibir un enlace para restablecer tu contraseña.',
       );
       expect(button().disabled).toBe(true);
       expect((fixture.nativeElement.querySelector('input') as HTMLInputElement).readOnly).toBe(
