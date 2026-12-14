@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { NotificationItem, NotificationPage, NotificationsApi } from './notifications-api';
 import { NotificationsCenterComponent } from './notifications-center';
@@ -23,6 +23,7 @@ describe('NotificationsCenterComponent', () => {
     const readAll = vi.fn().mockReturnValue(of({ unreadCount: 0 }));
     const changes = new Subject<number>();
     const refresh = vi.fn(() => changes.next(1));
+    const markOpened = vi.fn();
     TestBed.configureTestingModule({
       imports: [NotificationsCenterComponent],
       providers: [
@@ -30,7 +31,7 @@ describe('NotificationsCenterComponent', () => {
         { provide: NotificationsApi, useValue: { list, read, readAll } },
         {
           provide: NotificationsState,
-          useValue: { account: signal(1), unreadCount: signal(2), changes, refresh },
+          useValue: { account: signal(1), unreadCount: signal(2), changes, refresh, markOpened },
         },
       ],
     });
@@ -39,7 +40,7 @@ describe('NotificationsCenterComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     const button = (label: string) =>
       [...root.querySelectorAll('button')].find((element) => element.textContent.trim() === label)!;
-    return { fixture, root, button, list, read, readAll, refresh };
+    return { fixture, root, button, list, read, readAll, refresh, markOpened };
   }
 
   beforeEach(() => vi.useFakeTimers());
@@ -49,13 +50,17 @@ describe('NotificationsCenterComponent', () => {
   });
 
   it('preserves the received requests tab in a notification link', () => {
-    const { root } = setup(
+    const { root, markOpened } = setup(
       of({
         ...page,
         items: [{ ...item, destination: '/friends?tab=received' }],
       }),
     );
     expect(root.querySelector('li a')?.getAttribute('href')).toBe('/friends?tab=received');
+    const link = root.querySelector<HTMLAnchorElement>('li a')!;
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    link.click();
+    expect(markOpened).toHaveBeenCalledWith('42');
   });
 
   it('shows essential notices without a destination and lets the holder mark them as read', () => {
@@ -86,23 +91,39 @@ describe('NotificationsCenterComponent', () => {
     expect(root.querySelector('a[href="/notifications/preferences"]')?.textContent).toContain(
       'Preferencias',
     );
-    list.mockReturnValueOnce(
-      of({
-        ...empty,
-        items: [{ ...item, id: '41', destination: null, message: 'Aviso sin detalles' }],
-      }),
-    );
-    button('Cargar anteriores').click();
+    const older = {
+      ...empty,
+      items: [{ ...item, id: '41', destination: null, message: 'Aviso sin detalles' }],
+    };
+    list.mockReturnValueOnce(of(older));
+    const more = button('Cargar anteriores');
+    more.focus();
+    more.click();
     fixture.detectChanges();
     expect(list).toHaveBeenLastCalledWith('older');
     expect(root.querySelectorAll('li')).toHaveLength(2);
     expect(root.querySelectorAll('li a')).toHaveLength(1);
+    expect((document.activeElement as HTMLElement).dataset['notificationId']).toBe('41');
 
+    list.mockReturnValueOnce(of(page)).mockReturnValueOnce(of(older));
     button('Marcar todas como leídas').click();
     expect(readAll).toHaveBeenCalledWith('cutoff');
     expect(refresh).toHaveBeenCalledOnce();
     await vi.advanceTimersByTimeAsync(60);
-    expect(list).toHaveBeenLastCalledWith();
+    fixture.detectChanges();
+    expect(list).toHaveBeenLastCalledWith('older');
+    expect(root.querySelectorAll('li')).toHaveLength(2);
+    expect(button('Marcar como leída')).toBeUndefined();
+  });
+
+  it('keeps the rendered rows when a background refresh fails', async () => {
+    const { fixture, root, list, refresh } = setup();
+    list.mockReturnValueOnce(throwError(() => new Error('offline')));
+    refresh();
+    await vi.advanceTimersByTimeAsync(60);
+    fixture.detectChanges();
+    expect(root.querySelector('li')?.textContent).toContain(item.message);
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain('No pudimos actualizar');
   });
 
   it('shows a load failure, retries, and uses the refreshed page after an individual read', async () => {

@@ -95,4 +95,16 @@ export class NotificationsState {
     const account = this.account();
     if (account !== null) this.invalidations.next(account);
   }
+
+  markOpened(id: string): void {
+    const account = this.account();
+    if (account === null) return;
+    // The destination can replace the center before the read request completes.
+    this.api.read(id).subscribe({
+      next: () => {
+        if (this.account() === account) this.refresh();
+      },
+      error: () => undefined,
+    });
+  }
 }
