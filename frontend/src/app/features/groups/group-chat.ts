@@ -30,7 +30,13 @@ import { PremiumBadgeComponent } from '../../shared/components/premium-badge/pre
 
 @Component({
   selector: 'app-group-chat',
-  imports: [DatePipe, DialogModule, ReactiveFormsModule, ReportContentComponent, PremiumBadgeComponent],
+  imports: [
+    DatePipe,
+    DialogModule,
+    ReactiveFormsModule,
+    ReportContentComponent,
+    PremiumBadgeComponent,
+  ],
   templateUrl: './group-chat.html',
   styleUrl: '../../shared/components/premium-badge/premium-themes.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -66,6 +72,7 @@ export class GroupChatComponent implements OnInit, OnDestroy {
   private readonly delivered = new Set<string>();
   private destroyed = false;
   private readonly log = viewChild<ElementRef<HTMLElement>>('messageLog');
+  private readonly messageInput = viewChild<ElementRef<HTMLTextAreaElement>>('messageInput');
 
   protected readonly settings = { maxLength: 2000 };
   protected readonly draft = new FormControl('', { nonNullable: true });
@@ -170,7 +177,7 @@ export class GroupChatComponent implements OnInit, OnDestroy {
     }
   }
 
-  protected send(): void {
+  protected send(trigger: HTMLButtonElement): void {
     if (
       !this.active() ||
       this.pending() ||
@@ -178,6 +185,8 @@ export class GroupChatComponent implements OnInit, OnDestroy {
       this.count() > this.settings.maxLength
     )
       return;
+    if (trigger.ownerDocument.activeElement === trigger)
+      this.messageInput()?.nativeElement.focus({ preventScroll: true });
     const text = this.clean();
     const attempt =
       this.draftAttempt?.text === text ? this.draftAttempt : { id: crypto.randomUUID(), text };
@@ -236,7 +245,12 @@ export class GroupChatComponent implements OnInit, OnDestroy {
 
   private completeAttempt(id: string): void {
     if (this.pending()?.id === id) this.pending.set(null);
-    if (this.draftAttempt?.id === id) this.draftAttempt = undefined;
+    if (this.draftAttempt?.id !== id) return;
+    if (this.error()) {
+      if (this.draft.value === this.draftAttempt.text) this.draft.reset();
+      this.error.set('');
+    }
+    this.draftAttempt = undefined;
   }
 
   private isOnline(): boolean {
@@ -327,6 +341,7 @@ export class GroupChatComponent implements OnInit, OnDestroy {
   }
 
   protected noteTyping(text: string): void {
+    if (this.error() && normalizePlainText(text) !== this.draftAttempt?.text) this.error.set('');
     if (!text.trim()) {
       this.stopTyping();
       return;
@@ -527,7 +542,9 @@ export class GroupChatComponent implements OnInit, OnDestroy {
             const delivered = row.delivered || state.delivered;
             if (delivered) this.delivered.add(row.id);
             return {
-              ...row, removedAt, delivered,
+              ...row,
+              removedAt,
+              delivered,
               text: removedAt ? null : row.text,
               premiumTheme: removedAt ? null : (state.premiumTheme ?? null),
             };
@@ -554,12 +571,14 @@ export class GroupChatComponent implements OnInit, OnDestroy {
       if (
         !existing ||
         (message.removedAt && !existing.removedAt) ||
-        (!existing.removedAt && (message.premiumTheme ?? null) !== (existing.premiumTheme ?? null)) ||
+        (!existing.removedAt &&
+          (message.premiumTheme ?? null) !== (existing.premiumTheme ?? null)) ||
         (this.delivered.has(message.id) && !existing.delivered)
       ) {
         const newest = existing?.removedAt ? existing : message;
         stored.set(message.id, {
-          ...newest, delivered: this.delivered.has(message.id),
+          ...newest,
+          delivered: this.delivered.has(message.id),
           premiumTheme: newest.removedAt ? null : (newest.premiumTheme ?? null),
         });
         changed = true;

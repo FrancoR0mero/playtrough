@@ -91,6 +91,7 @@ describe('Group live chat', () => {
     fixture.detectChanges();
 
     connection.invoke.mockRejectedValueOnce(new Error('chat_rate_limited'));
+    button().focus();
     submit();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -99,6 +100,8 @@ describe('Group live chat', () => {
     expect(first[3]).toBe('Hola 🎮');
     expect(root.textContent).toContain('Esperá unos segundos');
     expect(textarea.value).toContain('Hola 🎮');
+    expect(button().textContent).toContain('Reintentar envío');
+    expect(document.activeElement).toBe(textarea);
 
     connection.invoke.mockResolvedValueOnce(message);
     submit();
@@ -110,19 +113,43 @@ describe('Group live chat', () => {
     expect(textarea.value).toBe('');
   });
 
+  it('clears the retry if a late confirmation arrives for the restored draft', async () => {
+    const { fixture, root, textarea, submit, connection, events } = await setup();
+    textarea.value = 'Hola 🎮';
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    connection.invoke.mockRejectedValueOnce(new Error('Envío sin confirmar'));
+    submit();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const [, , id] = connection.invoke.mock.calls[1];
+    expect(textarea.value).toBe('Hola 🎮');
+    events.get('MessageCreated')!({ ...message, clientMessageId: id });
+    fixture.detectChanges();
+    expect(textarea.value).toBe('');
+    expect(root.querySelector('#group-chat-send-error')).toBeNull();
+  });
+
   it('renders Premium in history and live messages and clears it when recovery returns no theme', async () => {
-    const { fixture, root, history, events, connection } = await setup(of({
-      items: [{ ...message, premiumTheme: 'nebula' }], nextCursor: null, through: message.id,
-    }));
+    const { fixture, root, history, events, connection } = await setup(
+      of({
+        items: [{ ...message, premiumTheme: 'nebula' }],
+        nextCursor: null,
+        through: message.id,
+      }),
+    );
     const row = (id: string) => root.querySelector(`[data-message-id="${id}"]`)!;
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(row(message.id)?.querySelector('[data-premium-theme="nebula"] app-premium-badge')).toBeTruthy();
+      expect(
+        row(message.id)?.querySelector('[data-premium-theme="nebula"] app-premium-badge'),
+      ).toBeTruthy();
     });
 
     events.get('MessageCreated')!({ ...message, id: '48', premiumTheme: 'solar' });
     fixture.detectChanges();
-    expect(row('48').querySelector('[data-premium-theme="solar"] app-premium-badge')).not.toBeNull();
+    expect(
+      row('48').querySelector('[data-premium-theme="solar"] app-premium-badge'),
+    ).not.toBeNull();
 
     connection.onreconnecting.mock.calls[0][0]();
     history.mockReturnValueOnce(of({ items: [], nextCursor: null, through: '48' }));

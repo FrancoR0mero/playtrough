@@ -173,7 +173,7 @@
     </button>
   }
   @if (state() !== 'revoked') {
-    <form class="mt-4" (submit)="$event.preventDefault(); send()">
+    <form class="mt-4" (submit)="$event.preventDefault(); send(sendButton)">
       <p aria-live="polite" class="wrap-anywhere min-h-6 text-sm text-indigo-200">
         {{ typingLabel() }}
       </p>
@@ -189,10 +189,17 @@
         [readOnly]="pending() !== null"
         (input)="noteTyping(messageInput.value)"
         (blur)="stopTyping()"
-        aria-describedby="group-chat-count"
+        [attr.aria-describedby]="
+          error() ? 'group-chat-count group-chat-send-error' : 'group-chat-count'
+        "
         [attr.aria-invalid]="count() > settings.maxLength"
         class="w-full resize-y rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-white"
       ></textarea>
+      @if (error()) {
+        <p id="group-chat-send-error" role="alert" class="mt-2 text-sm text-red-300">
+          {{ error() }}
+        </p>
+      }
       <div class="mt-2 flex flex-wrap items-center justify-end gap-3">
         <span
           id="group-chat-count"
@@ -201,17 +208,15 @@
           >{{ count() }} / {{ settings.maxLength }}</span
         >
         <button
+          #sendButton
           type="submit"
           class="ui-button min-h-11 bg-accent px-5 text-white disabled:opacity-50"
           [disabled]="pending() !== null || count() === 0 || count() > settings.maxLength"
         >
-          Enviar
+          {{ error() ? 'Reintentar envío' : 'Enviar' }}
         </button>
       </div>
     </form>
-  }
-  @if (error()) {
-    <p role="alert" class="mt-2 text-sm text-red-300">{{ error() }}</p>
   }
   @if (removalError()) {
     <p role="alert" class="mt-2 text-sm text-red-300">{{ removalError() }}</p>
