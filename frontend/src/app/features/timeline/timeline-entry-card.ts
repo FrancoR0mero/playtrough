@@ -70,6 +70,7 @@ export class TimelineEntryCardComponent {
   readonly showActions = input(false);
   readonly detail = input(false);
   readonly compact = input(false);
+  readonly priorityCover = input(false);
   readonly originPages = input(1);
   readonly commentCount = input<number>();
   readonly compose = output<void>();

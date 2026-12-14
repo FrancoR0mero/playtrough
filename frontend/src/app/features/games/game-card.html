@@ -9,7 +9,12 @@
     [style.aspect-ratio]="aspectRatio"
     class="group relative isolate block w-full overflow-hidden rounded-xl border border-white/10 bg-slate-900 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
   >
-    <app-game-image class="absolute inset-0" [src]="game().coverUrl" />
+    <app-game-image
+      class="absolute inset-0"
+      [src]="game().coverUrl"
+      [gameId]="game().gameId"
+      [priority]="priorityCover()"
+    />
     <span
       aria-hidden="true"
       class="absolute inset-0 bg-gradient-to-t from-black via-black/15 to-transparent group-hover:from-black/90"

@@ -157,6 +157,7 @@
         @for (entry of items(); track entry.gameId) {
           <app-game-card
             [game]="entry"
+            [priorityCover]="$index < 4"
             [attr.data-library-game-id]="entry.gameId"
             (opened)="openGame(entry, $event)"
           >

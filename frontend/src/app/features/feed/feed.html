@@ -29,6 +29,7 @@
               perspective="other"
               [showAuthor]="true"
               [compact]="true"
+              [priorityCover]="$index < 2"
               [referenceTime]="displayTime()"
               [originPages]="pages()"
               (missing)="entryMissing($event)"
