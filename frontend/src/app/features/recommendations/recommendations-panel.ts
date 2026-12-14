@@ -5,10 +5,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
   OnInit,
+  afterNextRender,
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, forkJoin } from 'rxjs';
@@ -51,6 +55,12 @@ export class RecommendationsPanel implements OnInit {
   private readonly dialogs = inject(Dialog);
   private readonly api = inject(RecommendationsApi);
   private readonly destroy = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
+  private readonly content = viewChild.required<ElementRef<HTMLElement>>('content');
+  private readonly results = viewChild<ElementRef<HTMLElement>>('results');
+  private readonly retryRead = viewChild<ElementRef<HTMLButtonElement>>('retryRead');
+  private readonly generateButton = viewChild<ElementRef<HTMLButtonElement>>('generateButton');
 
   protected readonly generation = signal<RecommendationGeneration | null>(null);
   protected readonly quota = signal<RecommendationQuota | null>(null);
@@ -91,9 +101,15 @@ export class RecommendationsPanel implements OnInit {
     this.destroy.onDestroy(() => this.gameDialog?.close());
   }
 
-  protected load(): void {
-    if (this.loading() || this.generating() || this.checkingQuota() || this.savingFeedback() !== null)
+  protected load(trigger?: HTMLButtonElement): void {
+    if (
+      this.loading() ||
+      this.generating() ||
+      this.checkingQuota() ||
+      this.savingFeedback() !== null
+    )
       return;
+    const origin = this.focusOrigin(trigger);
     this.loading.set(true);
     this.loadError.set(false);
     this.actionError.set('');
@@ -110,13 +126,21 @@ export class RecommendationsPanel implements OnInit {
           this.generation.set(current.generation);
           this.quota.set(quota);
           this.quotaError.set(false);
+          if (origin) this.revealResults(origin);
         },
-        error: () => this.loadError.set(true),
+        error: () => {
+          this.loadError.set(true);
+          this.restoreFocus(
+            origin,
+            () => this.retryRead()?.nativeElement ?? this.title().nativeElement,
+          );
+        },
       });
   }
 
-  protected generate(): void {
+  protected generate(trigger: HTMLButtonElement): void {
     if (!this.canGenerate()) return;
+    const origin = this.focusOrigin(trigger);
     const operation = this.retryOperation() ?? {
       operationId: crypto.randomUUID(),
       refresh: this.generation() !== null,
@@ -135,6 +159,7 @@ export class RecommendationsPanel implements OnInit {
           this.feedbackError.set(null);
           this.generation.set(response.generation);
           this.source.set(response.source);
+          this.revealResults(origin);
           this.updateQuota();
         },
         error: (error: unknown) => {
@@ -146,14 +171,54 @@ export class RecommendationsPanel implements OnInit {
           this.actionError.set(
             REQUEST_ERRORS[code] ?? 'No pudimos cargar nuevas recomendaciones. Probá de nuevo.',
           );
+          this.restoreFocus(
+            origin,
+            () => this.generateButton()?.nativeElement ?? this.title().nativeElement,
+          );
           this.updateQuota();
         },
       });
   }
 
+  private focusOrigin(trigger?: HTMLButtonElement): HTMLButtonElement | undefined {
+    return trigger?.ownerDocument.activeElement === trigger ? trigger : undefined;
+  }
+
+  private revealResults(origin?: HTMLButtonElement): void {
+    afterNextRender(
+      () => {
+        const area = this.content().nativeElement;
+        const target = this.results()?.nativeElement ?? this.title().nativeElement;
+        if (origin && this.canRestoreFocus(origin)) target.focus({ preventScroll: true });
+        if (
+          !area.contains(area.ownerDocument.activeElement) ||
+          area.ownerDocument.activeElement === target
+        )
+          area.scrollTop = 0;
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private restoreFocus(origin: HTMLButtonElement | undefined, target: () => HTMLElement): void {
+    if (!origin) return;
+    afterNextRender(
+      () => {
+        if (this.canRestoreFocus(origin)) target().focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private canRestoreFocus(origin: HTMLButtonElement): boolean {
+    const { activeElement, body } = origin.ownerDocument;
+    return activeElement === origin || activeElement === body;
+  }
+
   protected rate(game: RecommendedGame, helpful: boolean): void {
     const generation = this.generation();
-    if (!generation || this.loading() || this.generating() || this.savingFeedback() !== null) return;
+    if (!generation || this.loading() || this.generating() || this.savingFeedback() !== null)
+      return;
 
     const isHelpful = game.isHelpful === helpful ? null : helpful;
     this.savingFeedback.set(game.gameId);

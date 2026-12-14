@@ -1,6 +1,6 @@
-<section class="panel" [attr.aria-busy]="loading() || generating() || checkingQuota()">
+<section class="panel">
   <header class="panel-header">
-    <h2 id="recommendations-title">Recomendaciones de juegos</h2>
+    <h2 #title id="recommendations-title" tabindex="-1">Recomendaciones de juegos</h2>
     <button
       type="button"
       class="close"
@@ -14,16 +14,19 @@
     </button>
   </header>
 
-  <div class="panel-content">
+  <div #content class="panel-content">
     @if (loading() && !generation()) {
       <p role="status" class="notice">Cargando recomendaciones…</p>
     } @else if (loadError() && !generation()) {
       <p role="alert" class="notice error">No pudimos consultar tus recomendaciones.</p>
-      <button type="button" class="secondary" (click)="load()">Reintentar consulta</button>
+      <button #retryRead type="button" class="secondary" (click)="load(retryRead)">
+        Reintentar consulta
+      </button>
     } @else if (!available()) {
       <p role="status" class="notice">Las recomendaciones no están disponibles en este momento.</p>
     } @else {
       @if (generation(); as result) {
+        <h3 #results class="results-title" tabindex="-1">Juegos sugeridos</h3>
         <p class="date">
           Generadas el
           <time [attr.datetime]="result.createdAt">{{
@@ -121,18 +124,15 @@
         </p>
       }
 
-      @if (generating()) {
-        <p role="status" class="notice">Buscando juegos que encajen con tu biblioteca…</p>
-      }
       @if (loadError()) {
         <p role="alert" class="notice error">No pudimos actualizar tus recomendaciones.</p>
-      }
-      @if (actionError()) {
-        <p role="alert" class="notice error">{{ actionError() }}</p>
       }
     }
   </div>
 
+  @if (actionError() && !quota()) {
+    <p role="alert" class="notice error panel-footer">{{ actionError() }}</p>
+  }
   @if (available() && quota(); as usage) {
     <footer class="panel-footer">
       @if (quotaError()) {
@@ -161,15 +161,28 @@
           <p role="status" class="quota">Hay una búsqueda en curso para tu cuenta.</p>
         }
         <button
+          #refreshState
           type="button"
           class="secondary"
           [disabled]="loading() || generating() || checkingQuota() || savingFeedback() !== null"
-          (click)="load()"
+          (click)="load(refreshState)"
         >
           Actualizar estado
         </button>
       }
-      <button type="button" class="primary" [disabled]="!canGenerate()" (click)="generate()">
+      <div role="status" class="notice" [class.sr-only]="!generating()">
+        {{ generating() ? 'Buscando juegos que encajen con tu biblioteca…' : '' }}
+      </div>
+      @if (actionError()) {
+        <p role="alert" class="notice error">{{ actionError() }}</p>
+      }
+      <button
+        #generateButton
+        type="button"
+        class="primary"
+        [attr.aria-disabled]="!canGenerate()"
+        (click)="generate(generateButton)"
+      >
         {{ actionLabel() }}
       </button>
     </footer>

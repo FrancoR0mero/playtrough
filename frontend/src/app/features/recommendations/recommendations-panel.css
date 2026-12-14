@@ -53,6 +53,12 @@ h2 {
   padding: 0.9rem 1.1rem;
 }
 
+.results-title {
+  width: fit-content;
+  margin-bottom: 0.35rem;
+  font-weight: 650;
+}
+
 .date,
 .notice,
 .quota {
@@ -209,7 +215,7 @@ h2 {
   color: white;
 }
 
-.primary:hover:not(:disabled) {
+.primary:hover:not([aria-disabled='true']) {
   background: #694ac6;
 }
 
@@ -227,6 +233,7 @@ h2 {
   background: var(--surface-raised);
 }
 
-button:disabled {
+button:disabled,
+.primary[aria-disabled='true'] {
   opacity: 0.58;
 }

@@ -119,6 +119,7 @@ describe('Panel de recomendaciones', () => {
     const panel = await open();
     getState(null, { ...used, used: 0, remaining: 5 });
     const button = actions(panel, 'Generar recomendaciones');
+    button.focus();
     button.click();
     button.click();
     const first = http.expectOne({ method: 'POST', url: `${url}/generations` });
@@ -127,14 +128,16 @@ describe('Panel de recomendaciones', () => {
     http.expectOne(`${url}/quota`).flush(used);
     render();
     expect(panel.querySelector('[role="alert"]')?.textContent).toContain('tardó demasiado');
+    expect(document.activeElement).toBe(button);
 
-    actions(panel, 'Reintentar generación').click();
+    button.click();
     const retry = http.expectOne({ method: 'POST', url: `${url}/generations` });
     expect(retry.request.body).toEqual(first.request.body);
     retry.flush({ source: 'cache', generation });
     http.expectOne(`${url}/quota`).flush(used);
     render();
     expect(panel.textContent).toContain('Se reutilizó una selección guardada.');
+    expect(document.activeElement).toBe(panel.querySelector('.results-title'));
 
     actions(panel, 'Regenerar recomendaciones').click();
     const refresh = http.expectOne({ method: 'POST', url: `${url}/generations` });
@@ -152,7 +155,7 @@ describe('Panel de recomendaciones', () => {
     getState(generation, { ...used, plan: 'premium', used: 16, limit: null, remaining: null });
     expect(panel.textContent).toContain('Generaciones sin límite diario');
     expect(panel.textContent).not.toContain('Se renueva el');
-    expect(actions(panel, 'Regenerar recomendaciones').disabled).toBe(false);
+    expect(actions(panel, 'Regenerar recomendaciones').getAttribute('aria-disabled')).toBe('false');
   });
 
   it('restores saved feedback, supports clearing it and preserves it if the next save fails', async () => {
@@ -196,10 +199,10 @@ describe('Panel de recomendaciones', () => {
     getState({ ...generation, isStale: true, items: [] }, empty);
     expect(panel.textContent).toContain('selección está desactualizada');
     expect(panel.textContent).toContain('Se renueva el');
-    expect(actions(panel, 'Regenerar recomendaciones').disabled).toBe(true);
+    expect(actions(panel, 'Regenerar recomendaciones').getAttribute('aria-disabled')).toBe('true');
     actions(panel, 'Actualizar estado').click();
     getState(generation, used);
-    expect(actions(panel, 'Regenerar recomendaciones').disabled).toBe(false);
+    expect(actions(panel, 'Regenerar recomendaciones').getAttribute('aria-disabled')).toBe('false');
     http.expectNone(`${url}/generations`);
   });
 
@@ -209,9 +212,12 @@ describe('Panel de recomendaciones', () => {
     http.expectOne(url).flush(null, { status: 503, statusText: 'Unavailable' });
     render();
     expect(panel.querySelector('[role="alert"]')?.textContent).toContain('No pudimos consultar');
-    actions(panel, 'Reintentar consulta').click();
+    const retry = actions(panel, 'Reintentar consulta');
+    retry.focus();
+    retry.click();
     getState(null, { ...used, available: false, canGenerate: false, limit: 0, remaining: 0 });
     expect(panel.textContent).toContain('Las recomendaciones no están disponibles');
+    expect(document.activeElement).toBe(panel.querySelector('#recommendations-title'));
     expect(actions(panel, 'Generar recomendaciones')).toBeUndefined();
   });
 
