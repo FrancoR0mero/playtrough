@@ -100,6 +100,11 @@ export class GroupDetailComponent {
         this.group.set(group);
         if (!this.focusOnLoad) return;
         this.focusOnLoad = false;
+        if (
+          this.tab() === 'chat' &&
+          (group?.membership === 'member' || group?.membership === 'owner')
+        )
+          return;
         afterNextRender(() => this.heading()?.nativeElement.focus(), { injector: this.injector });
       });
   }

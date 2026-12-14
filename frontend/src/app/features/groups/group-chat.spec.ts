@@ -306,7 +306,10 @@ describe('Group live chat', () => {
       'Hola 🎮',
     );
     expect(root.querySelector('#group-chat-connection')?.textContent).toContain('Conectado');
-    expect(root.querySelector('[data-delivery="pending"]')).toBeNull();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.querySelector('[data-delivery="pending"]')).toBeNull();
+    });
   });
 
   it('joins before reading history and merges overlapping live messages with older pages', async () => {
@@ -319,7 +322,7 @@ describe('Group live chat', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const list = root.querySelector<HTMLElement>('[role="log"]')!;
-    const anchor = list.querySelector<HTMLElement>('[data-message-id="46"]')!;
+    const anchor = list.querySelector<HTMLElement>('[data-message-id="46"] [data-history-anchor]')!;
     list.scrollTop = 30;
     vi.spyOn(anchor, 'getBoundingClientRect').mockImplementation(
       () => new DOMRect(0, list.querySelector('[data-message-id="44"]') ? 220 : 100, 100, 30),
@@ -334,9 +337,11 @@ describe('Group live chat', () => {
         through: null,
       }),
     );
-    [...root.querySelectorAll('button')]
-      .find((item) => item.textContent?.trim() === 'Cargar mensajes anteriores')!
-      .click();
+    const loadOlder = [...root.querySelectorAll('button')].find(
+      (item) => item.textContent?.trim() === 'Cargar mensajes anteriores',
+    )!;
+    loadOlder.focus();
+    loadOlder.click();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(history).toHaveBeenLastCalledWith(42, { before: '46' });
@@ -347,6 +352,41 @@ describe('Group live chat', () => {
       '47',
     ]);
     expect(list.scrollTop).toBe(150);
+    expect(document.activeElement).toBe(list);
+  });
+
+  it('separates days and offers a keyboard action for new messages while reading', async () => {
+    const { fixture, root, events } = await setup(
+      of({
+        items: [{ ...message, createdAt: '2026-11-18T12:00:00Z' }],
+        nextCursor: null,
+        through: '47',
+      }),
+    );
+    const log = root.querySelector<HTMLElement>('[role="log"]')!;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(log.querySelector('[data-message-id="47"]')).not.toBeNull();
+    });
+    Object.defineProperties(log, {
+      scrollHeight: { value: 800 },
+      clientHeight: { value: 200 },
+    });
+    log.scrollTop = 0;
+    events.get('MessageCreated')!({ ...message, id: '48', authorId: 8 });
+    fixture.detectChanges();
+    expect(log.scrollTop).toBe(0);
+    expect(log.textContent).toContain('18/11/2026');
+    expect(log.textContent).toContain('19/11/2026');
+    const latest = [...root.querySelectorAll('button')].find(
+      (item) => item.textContent?.trim() === '1 mensaje nuevo',
+    )!;
+    latest.focus();
+    latest.click();
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(log);
+    expect(root.textContent).not.toContain('1 mensaje nuevo');
+    expect(log.scrollTop).toBe(800);
   });
 
   it('recovers every page from the confirmed checkpoint even if live delivery already reached a newer ID', async () => {
