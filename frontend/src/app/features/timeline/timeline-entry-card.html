@@ -131,6 +131,7 @@
           <a
             [id]="entryLinkId(entry().id, 'comments')"
             [routerLink]="['/entries', entry().id]"
+            fragment="entry-comments-title"
             [state]="origin('comments')"
             class="inline-flex min-h-11 items-center text-violet-300 hover:underline"
             data-comment-count

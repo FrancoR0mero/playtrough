@@ -53,6 +53,7 @@ export class EntryCommentsComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly heading = viewChild<ElementRef<HTMLHeadingElement>>('heading');
   private readonly composer = viewChild<ElementRef<HTMLTextAreaElement>>('composer');
   private cursor: string | null = null;
   private readonly missingComments = new Set<number>();
@@ -95,6 +96,10 @@ export class EntryCommentsComponent implements OnInit {
     this.load();
     const timer = setInterval(() => this.now.set(Date.now()), 60_000);
     this.destroyRef.onDestroy(() => clearInterval(timer));
+  }
+
+  focusHeading(): void {
+    this.heading()?.nativeElement.focus();
   }
 
   focusComposer(): void {

@@ -159,7 +159,10 @@ describe('Timeline entry detail', () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
-  it('opens the composer from a paginated card and restores focus to its link when going back', async () => {
+  it.each([
+    ['comments', '/entries/42#entry-comments-title', '#entry-comments-title'],
+    ['compose', '/entries/42?comment=1', 'textarea'],
+  ])('focuses %s from a paginated card and restores the originating link on return', async (link, url, target) => {
     const f = await setup('/feed');
     const page = (id: number, cursor: string | null = null, next: string | null = null) => {
       f.http
@@ -170,14 +173,15 @@ describe('Timeline entry detail', () => {
     page(5, null, 'v1.more');
     f.button('Cargar más').click();
     page(42, 'v1.more');
-    expect(f.root().querySelector('#entry-42-comments')?.getAttribute('href')).toBe('/entries/42');
-    const trigger = f.root().querySelector<HTMLAnchorElement>('#entry-42-compose')!;
+    const triggerId = `#entry-42-${link}`;
+    const trigger = f.root().querySelector<HTMLAnchorElement>(triggerId)!;
+    expect(trigger.getAttribute('href')).toBe(url);
     trigger.focus();
     trigger.click();
     await f.harness.fixture.whenStable();
-    expect(TestBed.inject(Router).url).toBe('/entries/42?comment=1');
+    expect(TestBed.inject(Router).url).toBe(url);
     f.flushEntry();
-    expect(document.activeElement).toBe(f.root().querySelector('textarea'));
+    expect(document.activeElement).toBe(f.root().querySelector(target));
     const returned = firstValueFrom(
       TestBed.inject(Router).events.pipe(
         filter((event) => event instanceof NavigationEnd && event.urlAfterRedirects === '/feed'),
@@ -189,6 +193,6 @@ describe('Timeline entry detail', () => {
     expect(TestBed.inject(Router).url).toBe('/feed');
     page(5, null, 'v1.more');
     page(42, 'v1.more');
-    expect(document.activeElement).toBe(f.root().querySelector('#entry-42-compose'));
+    expect(document.activeElement).toBe(f.root().querySelector(triggerId));
   });
 });
