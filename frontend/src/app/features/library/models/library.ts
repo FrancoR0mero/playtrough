@@ -50,6 +50,7 @@ export interface LibraryQuery {
   status?: LibraryStatus;
   q?: string;
   sort?: LibrarySort;
+  deferMetadata?: boolean;
   page?: number;
   pageSize?: number;
 }

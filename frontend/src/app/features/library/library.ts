@@ -227,6 +227,7 @@ export class LibraryComponent implements OnInit {
     const query: LibraryQuery = {
       ...filters,
       status: filters.status || undefined,
+      deferMetadata: true,
       pageSize: PAGE_SIZE,
     };
     const username = this.username();
