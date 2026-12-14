@@ -60,7 +60,7 @@ import { GameCoversService } from './services/game-covers';
 })
 export class GameImageComponent {
   readonly src = input<string | null>(null);
-  readonly fallbackSrc = input<string | null>(null);
+  readonly fallbackSources = input<readonly (string | null | undefined)[]>([]);
   readonly compact = input(false);
   readonly gameId = input<number>();
   readonly priority = input(false);
@@ -80,7 +80,7 @@ export class GameImageComponent {
         ? resolved.url
         : original;
     return (
-      [url, this.fallbackSrc()].find(
+      [url, ...this.fallbackSources()].find(
         (candidate) => candidate && !this.failedUrls().has(candidate),
       ) ?? null
     );

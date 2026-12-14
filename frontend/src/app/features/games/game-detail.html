@@ -16,8 +16,9 @@
   <div class="relative h-44 shrink-0 overflow-hidden sm:h-60 sm:rounded-t-2xl">
     <app-game-image
       class="absolute inset-0"
-      [src]="detail() ? detail()!.coverUrlLarge : game.coverUrl"
-      [fallbackSrc]="detail()?.coverUrl ?? null"
+      [src]="detail()?.coverUrlLarge ?? null"
+      [fallbackSources]="[detail()?.coverUrl, game.coverUrl]"
+      [priority]="true"
     />
     <div
       aria-hidden="true"
