@@ -27,9 +27,12 @@ public static class ConfigureGameCatalog
         services.AddMemoryCache();
         services.AddSingleton<GameBrainGate>();
         services.AddHostedService<GameMetadataCleanup>();
+        services.AddSingleton<GameCoverRefresh>();
+        services.AddHostedService(provider => provider.GetRequiredService<GameCoverRefresh>());
         services.AddSingleton<GameCatalogCache>();
         services.AddScoped<IGameRepository, GameRepository>();
-        services.AddScoped<IGameService, GameService>();
+        services.AddScoped<GameService>();
+        services.AddScoped<IGameService>(provider => provider.GetRequiredService<GameService>());
         services.AddHttpClient<GameBrainClient>((provider, client) =>
         {
             var settings = provider.GetRequiredService<IOptions<GameBrainOptions>>().Value;
