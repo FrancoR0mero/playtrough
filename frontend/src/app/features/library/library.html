@@ -114,10 +114,12 @@
     [attr.aria-labelledby]="'library-tab-' + (filters().status || 'all')"
   >
     <p
+      #results
+      tabindex="-1"
       aria-live="polite"
       aria-atomic="true"
       data-library-results
-      class="mt-4 text-sm text-slate-400"
+      class="mt-4 w-fit text-sm text-slate-400"
     >
       {{
         loading()
@@ -126,6 +128,7 @@
             ? items().length + (items().length === 1 ? ' juego' : ' juegos')
             : ''
       }}
+      <span class="sr-only">{{ pageNotice() }}</span>
     </p>
     @if (error()) {
       <div
@@ -136,6 +139,7 @@
         <p>{{ cooldown.message() || error() }}</p>
         @if (retryable()) {
           <button
+            #retryButton
             type="button"
             data-action="retry-library-list"
             (click)="retry()"
@@ -227,6 +231,7 @@
     @if (hasMore() && !error()) {
       <div class="mt-8 text-center">
         <button
+          #moreButton
           type="button"
           data-action="load-more"
           (click)="loadMore()"

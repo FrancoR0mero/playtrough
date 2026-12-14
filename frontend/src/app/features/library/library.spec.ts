@@ -269,6 +269,7 @@ describe('Personal library screen', () => {
   it('loads more once, deduplicates by local ID and hides the button on the last page', () => {
     start();
     flush([LIBRARY_GAMES[0]], { hasMore: true });
+    button('load-more').focus();
     click('load-more');
     button('load-more').click();
     const pending = request();
@@ -277,6 +278,8 @@ describe('Personal library screen', () => {
     fixture.detectChanges();
     expect(cards()).toHaveLength(2);
     expect(button('load-more')).toBeNull();
+    expect(document.activeElement).toBe(cards()[1]);
+    expect(element('[data-library-results]')?.textContent).toContain('Se cargó 1 juego más.');
     noRequest();
   });
 

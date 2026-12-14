@@ -1,4 +1,5 @@
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
+import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -10,6 +11,8 @@ import {
   afterNextRender,
   inject,
   signal,
+  viewChild,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -90,12 +93,18 @@ export class LibraryComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
+  private readonly cards = viewChildren(GameCardComponent);
+  private readonly results = viewChild.required<ElementRef<HTMLElement>>('results');
+  private readonly more = viewChild<ElementRef<HTMLButtonElement>>('moreButton');
+  private readonly retryControl = viewChild<ElementRef<HTMLButtonElement>>('retryButton');
   private readonly queries = new Subject<{ filters: Filters; delay: number }>();
   private readonly pages = new Subject<PageRequest>();
   private readonly known = new Map<number, LibraryEntryDto>();
   private page = 0;
   private dirtyPagination = false;
   private failedPage: PageRequest = { page: 1, rebuild: false };
+  private pagination?: { origin: HTMLButtonElement | null };
   private preview: DialogRef<void, GameDetailComponent> | null = null;
   private confirmation: DialogRef<boolean, ConfirmLibraryRemovalComponent> | null = null;
   protected readonly username = signal<string | null>(null);
@@ -121,6 +130,7 @@ export class LibraryComponent implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
   protected readonly notice = signal('');
+  protected readonly pageNotice = signal('');
   protected readonly retryable = signal(false);
   protected readonly invalidQuery = signal(false);
   protected readonly saving = signal<number | null>(null);
@@ -143,6 +153,8 @@ export class LibraryComponent implements OnInit {
           this.page = 0;
           this.dirtyPagination = false;
           this.failedPage = { page: 1, rebuild: false };
+          this.pagination = undefined;
+          this.pageNotice.set('');
           this.known.clear();
           this.items.set([]);
           if (this.username()) this.counts.set({ ...EMPTY_COUNTS });
@@ -166,13 +178,16 @@ export class LibraryComponent implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(({ response, replace }) => {
-        this.items.set(this.unique([...(replace ? [] : this.items()), ...response.items]));
+        const previous = this.items();
+        const items = this.unique([...(replace ? [] : previous), ...response.items]);
+        this.items.set(items);
         this.counts.set(response.counts);
         this.page = response.page;
         this.dirtyPagination = false;
         this.hasMore.set(response.hasMore);
         this.loaded.set(true);
         for (const entry of response.items) this.known.set(entry.gameId, entry);
+        if (response.page > 1 && this.pagination) this.completePagination(previous, items);
       });
 
     let initialized = false;
@@ -325,12 +340,46 @@ export class LibraryComponent implements OnInit {
       this.saving() !== null
     )
       return;
+    this.beginPagination(this.more()?.nativeElement);
     this.pages.next({ page: this.page + 1, rebuild: this.dirtyPagination });
   }
 
   protected retry(): void {
-    if (!this.loading() && this.retryable() && !this.cooldown.remaining())
-      this.pages.next(this.failedPage);
+    if (this.loading() || !this.retryable() || this.cooldown.remaining()) return;
+    if (this.failedPage.page > 1) this.beginPagination(this.retryControl()?.nativeElement);
+    this.pages.next(this.failedPage);
+  }
+
+  private beginPagination(button: HTMLButtonElement | undefined): void {
+    this.pagination = { origin: button && this.document.activeElement === button ? button : null };
+    this.pageNotice.set('');
+  }
+
+  private completePagination(previous: LibraryEntryDto[], items: LibraryEntryDto[]): void {
+    const origin = this.pagination?.origin;
+    this.pagination = undefined;
+    const loadedIds = new Set(previous.map((entry) => entry.gameId));
+    const added = items.filter((entry) => !loadedIds.has(entry.gameId));
+    this.pageNotice.set(
+      added.length === 1
+        ? 'Se cargó 1 juego más.'
+        : added.length > 1
+          ? `Se cargaron ${added.length} juegos más.`
+          : '',
+    );
+    if (!origin) return;
+    afterNextRender(
+      () => {
+        const focused = this.document.activeElement;
+        if (this.items() !== items || (focused !== origin && focused !== this.document.body))
+          return;
+        const firstNewCard = this.cards()[items.findIndex((entry) => entry === added[0])];
+        if (firstNewCard) firstNewCard.focus();
+        else if (this.hasMore()) this.more()?.nativeElement.focus();
+        else this.results().nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   private reload(): void {
