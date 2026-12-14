@@ -68,7 +68,12 @@ describe('Timeline entry detail', () => {
     expect(f.root().querySelector('[aria-label="Cargando entrada"]')).not.toBeNull();
     expect(document.activeElement).toBe(f.root().querySelector('h1'));
     f.flushEntry();
-    expect(f.root().querySelector('app-timeline-entry-card a[href="/profile/bea"]')).not.toBeNull();
+    const card = f.root().querySelector('app-timeline-entry-card')!;
+    const gameName = feedEntry().game.name;
+    expect(f.root().querySelector('h1')?.textContent?.trim()).toBe(gameName);
+    expect(card.textContent).not.toContain(gameName);
+    expect(card.querySelector('a[href="/profile/bea"]')).not.toBeNull();
+    expect(f.button('Ver ficha del juego').getAttribute('aria-haspopup')).toBe('dialog');
     expect(f.root().querySelector('[data-comment-count]')?.textContent).toContain('0 comentarios');
     f.button('Comentar').click();
     expect(document.activeElement).toBe(f.root().querySelector('textarea'));

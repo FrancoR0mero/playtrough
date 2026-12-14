@@ -1,11 +1,19 @@
-<article class="min-w-0 py-5" [attr.aria-busy]="busy()" [attr.data-premium-theme]="entry().premiumTheme ?? null">
+<article
+  class="min-w-0 py-5"
+  [attr.aria-busy]="busy()"
+  [attr.data-premium-theme]="entry().premiumTheme ?? null"
+>
   <ng-template #authorLink>
     @if (showAuthor() && author(); as user) {
       <a
         [routerLink]="['/profile', user.username]"
         class="inline-flex min-h-11 max-w-full items-center gap-x-2 text-white hover:underline"
       >
-        <app-user-avatar [class.premium-avatar]="entry().premiumTheme" [username]="user.username" [avatarUrl]="user.avatarUrl" />
+        <app-user-avatar
+          [class.premium-avatar]="entry().premiumTheme"
+          [username]="user.username"
+          [avatarUrl]="user.avatarUrl"
+        />
         <span class="premium-author min-w-0 wrap-anywhere font-semibold">{{ user.username }}</span>
         @if (entry().premiumTheme) {
           <app-premium-badge />
@@ -18,74 +26,106 @@
       <ng-container [ngTemplateOutlet]="authorLink" />
     </div>
   }
-  <div [class]="compact() ? 'flex items-start gap-3 sm:gap-5' : 'flex flex-col gap-4 sm:flex-row sm:items-start'">
+  <div
+    [class]="
+      compact()
+        ? 'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 sm:gap-x-5'
+        : 'flex flex-col gap-4 sm:flex-row sm:items-start'
+    "
+  >
     @if (!compact() || entry().game.coverUrl) {
       <div
-        [class]="compact()
-          ? 'order-last mt-1 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-800 sm:w-32'
-          : 'w-full shrink-0 overflow-hidden rounded-xl bg-slate-800 sm:w-44'"
+        [class]="
+          compact()
+            ? 'col-start-2 row-start-1 mt-1 w-20 overflow-hidden rounded-lg bg-slate-800 sm:w-32'
+            : 'w-full shrink-0 overflow-hidden rounded-xl bg-slate-800 sm:w-44'
+        "
         [style.aspect-ratio]="aspectRatio"
       >
         <app-game-image [src]="entry().game.coverUrl" [compact]="compact()" />
       </div>
     }
-    <div class="min-w-0 flex-1">
-      <div class="flex items-start justify-between gap-3">
-        @if (showAuthor()) {
-          <div [class]="compact() ? 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1' : ''">
-            @if (compact()) {
-              <ng-container [ngTemplateOutlet]="authorLink" />
-            }
-            <time
-              class="text-sm text-slate-400"
-              [attr.datetime]="publishedAt()"
-              [title]="fullDate(entry().recordedAt)"
-              data-publication-date
-              >{{ relativeTime() }}</time
-            >
-            @if (entry().occurredOn !== publishedAt().slice(0, 10)) {
-              <span class="block text-sm text-slate-400" [class.mt-1]="!compact()" data-effective-date
-                >{{ feedText.played }}
-                <time [attr.datetime]="entry().occurredOn">{{
-                  effectiveDate(entry().occurredOn)
-                }}</time></span
+    <div [class]="compact() ? 'contents' : 'min-w-0 flex-1'">
+      <div
+        class="min-w-0"
+        [class.row-start-1]="compact()"
+        [class.col-start-1]="compact()"
+        [class.col-span-full]="compact() && !entry().game.coverUrl"
+      >
+        <div class="flex items-start justify-between gap-3">
+          @if (showAuthor()) {
+            <div [class]="compact() ? 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1' : ''">
+              @if (compact()) {
+                <ng-container [ngTemplateOutlet]="authorLink" />
+              }
+              <time
+                class="text-sm text-slate-400"
+                [attr.datetime]="publishedAt()"
+                [title]="fullDate(entry().recordedAt)"
+                data-publication-date
+                >{{ relativeTime() }}</time
               >
-            }
-          </div>
-        } @else {
-          <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <time [attr.datetime]="entry().occurredOn" class="premium-author text-sm text-slate-400">{{
-              date(entry().occurredOn)
-            }}</time>
-            @if (entry().premiumTheme) {
-              <app-premium-badge />
-            }
-          </div>
-        }
-        @if (showActions() && perspective() === 'self') {
-          <app-timeline-entry-menu
-            [hidden]="entry().isHidden"
-            [gameName]="entry().game.name"
-            [disabled]="busy() || cooldown.remaining() > 0"
-            (chosen)="changeVisibility($event)"
-          />
-        }
+              @if (entry().occurredOn !== publishedAt().slice(0, 10)) {
+                <span
+                  class="block text-sm text-slate-400"
+                  [class.mt-1]="!compact()"
+                  data-effective-date
+                  >{{ feedText.played }}
+                  <time [attr.datetime]="entry().occurredOn">{{
+                    effectiveDate(entry().occurredOn)
+                  }}</time></span
+                >
+              }
+            </div>
+          } @else {
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <time
+                [attr.datetime]="entry().occurredOn"
+                class="premium-author text-sm text-slate-400"
+                >{{ date(entry().occurredOn) }}</time
+              >
+              @if (entry().premiumTheme) {
+                <app-premium-badge />
+              }
+            </div>
+          }
+          @if (showActions() && perspective() === 'self') {
+            <app-timeline-entry-menu
+              [hidden]="entry().isHidden"
+              [gameName]="entry().game.name"
+              [disabled]="busy() || cooldown.remaining() > 0"
+              (chosen)="changeVisibility($event)"
+            />
+          }
+        </div>
+        <p class="mt-1 leading-snug text-slate-200" [class.text-lg]="!compact()">
+          {{ action(entry(), perspective()) }}
+          @if (detail()) {
+            este juego.
+          } @else {
+            <ng-container [ngTemplateOutlet]="gamePreview" />
+          }
+        </p>
       </div>
-      <p class="mt-1 leading-snug text-slate-200" [class.text-lg]="!compact()">
-        {{ action(entry(), perspective()) }}
+      <ng-template #gamePreview>
         <button
           #gameButton
           type="button"
           [disabled]="busy()"
           (click)="openGame(gameButton)"
           aria-haspopup="dialog"
-          class="min-h-11 max-w-full wrap-anywhere text-left font-semibold text-white underline decoration-slate-600 underline-offset-4 hover:decoration-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+          class="min-h-11 max-w-full wrap-anywhere text-left underline underline-offset-4"
+          [class]="
+            detail()
+              ? 'text-sm text-violet-300 hover:text-violet-100'
+              : 'font-semibold text-white decoration-slate-600 hover:decoration-accent'
+          "
         >
-          {{ entry().game.name }}
+          {{ detail() ? 'Ver ficha del juego' : entry().game.name }}
         </button>
-      </p>
-      @if (entry().type === 'reviewed') {
-        @if (entry().review; as review) {
+      </ng-template>
+      @if (entry().type === 'reviewed' && entry().review; as review) {
+        <div class="col-span-full">
           <app-star-rating mode="read" [value]="review.rating" />
           @if (review.excerpt) {
             <p
@@ -105,9 +145,14 @@
           @if (perspective() !== 'self') {
             <app-report-content contentType="review" [targetId]="review.id" />
           }
-        }
+        </div>
       }
-      <div class="mt-3 flex flex-wrap items-start gap-x-3 gap-y-1 text-sm">
+      @if (detail()) {
+        <div class="col-span-full">
+          <ng-container [ngTemplateOutlet]="gamePreview" />
+        </div>
+      }
+      <div class="col-span-full mt-3 flex flex-wrap items-start gap-x-3 gap-y-1 text-sm">
         <app-reaction-buttons
           [target]="reactionTarget()"
           [summary]="entry()"
@@ -148,7 +193,7 @@
         }
       </div>
       @if (perspective() === 'self' && entry().isHidden) {
-        <p class="mt-3 flex items-center gap-2 text-sm text-slate-300" data-hidden>
+        <p class="col-span-full mt-3 flex items-center gap-2 text-sm text-slate-300" data-hidden>
           <svg
             aria-hidden="true"
             width="18"
