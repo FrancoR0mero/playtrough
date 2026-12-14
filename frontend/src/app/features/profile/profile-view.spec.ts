@@ -43,7 +43,9 @@ describe('Social profile screen', () => {
           provide: ActivatedRoute,
           useValue: {
             paramMap: params,
-            queryParamMap: of(convertToParamMap(options.editAppearance ? { edit: 'appearance' } : {})),
+            queryParamMap: of(
+              convertToParamMap(options.editAppearance ? { edit: 'appearance' } : {}),
+            ),
             snapshot: { paramMap: params.value },
           },
         },
@@ -108,13 +110,18 @@ describe('Social profile screen', () => {
     expect(f.root.querySelector('app-friends-preview')).not.toBeNull();
   });
 
-  it.each(['classic', 'glacial'] as const)('shows the badge and the %s theme on a visible profile', (premiumTheme) => {
-    const f = setup('jugador', { ...OTHER_PROFILE, premiumTheme });
-    f.fixture.detectChanges();
-    expect(f.root.querySelector('[aria-label="Suscripción Premium"]')).not.toBeNull();
-    expect(f.root.querySelector('.profile-header')?.getAttribute('data-premium-theme')).toBe(premiumTheme);
-    expect(!!f.root.querySelector('.profile-cover')).toBe(premiumTheme !== 'classic');
-  });
+  it.each(['classic', 'glacial'] as const)(
+    'shows the badge and the %s theme on a visible profile',
+    (premiumTheme) => {
+      const f = setup('jugador', { ...OTHER_PROFILE, premiumTheme });
+      f.fixture.detectChanges();
+      expect(f.root.querySelector('[aria-label="Suscripción Premium"]')).not.toBeNull();
+      expect(f.root.querySelector('.profile-header')?.getAttribute('data-premium-theme')).toBe(
+        premiumTheme,
+      );
+      expect(!!f.root.querySelector('.profile-cover')).toBe(premiumTheme !== 'classic');
+    },
+  );
 
   it.each([
     ['private', 'Este perfil es privado'],
@@ -144,9 +151,7 @@ describe('Social profile screen', () => {
       expect(f.root.querySelector('app-friends-preview')).toBeNull();
       expect(f.root.querySelector('app-profile-privacy')).toBeNull();
       expect(f.root.querySelector('[data-action="privacy-settings"]')).toBeNull();
-      expect(f.root.querySelector('[data-action="view-library"]')?.getAttribute('href')).toBe(
-        '/profile/jugador/library',
-      );
+      expect(f.root.querySelector('[data-action="view-library"]')).toBeNull();
       expect(f.root.querySelector('a[href="/profile/jugador/friends"]')).toBeNull();
     },
   );
@@ -327,14 +332,21 @@ describe('Social profile screen', () => {
     const f = setup(undefined, undefined, { editAppearance: true, ownProfile: profile });
     f.fixture.detectChanges();
     await f.fixture.whenStable();
-    expect(f.dialog.open).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.objectContaining({
-      data: profile,
-      autoFocus: '[data-selected-theme]',
-      restoreFocus: f.root.querySelector('[data-action="edit-profile"]'),
-    }));
-    expect(f.navigate).toHaveBeenCalledWith([], expect.objectContaining({
-      queryParams: { edit: null }, replaceUrl: true,
-    }));
+    expect(f.dialog.open).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.objectContaining({
+        data: profile,
+        autoFocus: '[data-selected-theme]',
+        restoreFocus: f.root.querySelector('[data-action="edit-profile"]'),
+      }),
+    );
+    expect(f.navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({
+        queryParams: { edit: null },
+        replaceUrl: true,
+      }),
+    );
     f.closed.next(undefined);
     f.fixture.detectChanges();
     expect(f.dialog.open).toHaveBeenCalledOnce();

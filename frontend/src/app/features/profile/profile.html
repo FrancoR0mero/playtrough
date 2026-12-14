@@ -94,7 +94,10 @@
       [attr.aria-labelledby]="!restricted() ? 'profile-tab-profile' : null"
     >
       @let theme = restricted() ? null : user.premiumTheme;
-      <div class="profile-header flex flex-wrap items-center gap-5" [attr.data-premium-theme]="theme ?? null">
+      <div
+        class="profile-header flex flex-wrap items-center gap-5"
+        [attr.data-premium-theme]="theme ?? null"
+      >
         @if (theme && theme !== 'classic') {
           <div class="premium-cover profile-cover" aria-hidden="true"></div>
         }
@@ -111,7 +114,9 @@
         <div class="flex min-w-0 flex-1 basis-72 items-center gap-5" data-profile-identity>
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <h2 class="min-w-0 break-words text-2xl font-semibold text-white">{{ user.username }}</h2>
+              <h2 class="min-w-0 break-words text-2xl font-semibold text-white">
+                {{ user.username }}
+              </h2>
               @if (theme) {
                 <app-premium-badge />
               }
@@ -144,10 +149,8 @@
           </button>
           <a
             routerLink="/profile/settings/privacy"
-            aria-label="Configuración de privacidad"
-            title="Configuración de privacidad"
             data-action="privacy-settings"
-            class="ui-button inline-flex min-h-11 min-w-11 items-center justify-center border border-slate-600 text-white"
+            class="ui-button inline-flex min-h-11 items-center justify-center gap-2 border border-slate-600 px-4 text-white"
           >
             <svg
               aria-hidden="true"
@@ -165,22 +168,30 @@
               />
               <circle cx="11" cy="12" r="3" />
             </svg>
+            Privacidad
           </a>
         }
-        @if (relationship(); as relation) {
+      </div>
+      @if (restricted()) {
+        <app-profile-restriction [restriction]="restriction()" />
+      }
+      @if (relationship(); as relation) {
+        <div class="mt-4">
           <app-friendship-button
             [username]="user.username"
             [relationship]="relation"
             (relationshipChanged)="refreshSocial()"
           />
-        }
-      </div>
-      <a
-        [routerLink]="own() ? ['/library'] : ['/profile', user.username, 'library']"
-        data-action="view-library"
-        class="ui-button mt-6 inline-flex min-h-11 items-center border border-slate-600 px-5 py-3 text-white"
-        >{{ own() ? 'Ver mi biblioteca' : 'Ver biblioteca' }}</a
-      >
+        </div>
+      }
+      @if (!restricted()) {
+        <a
+          [routerLink]="own() ? ['/library'] : ['/profile', user.username, 'library']"
+          data-action="view-library"
+          class="ui-button mt-6 inline-flex min-h-11 items-center border border-slate-600 px-5 py-3 text-white"
+          >{{ own() ? 'Ver mi biblioteca' : 'Ver biblioteca' }}</a
+        >
+      }
       @if (!own()) {
         <div class="mt-4">
           <app-block-user-button [username]="user.username" (blocked)="blocked()" />
@@ -192,9 +203,7 @@
       @if (user.hiddenByModeration) {
         <p class="mt-7 text-slate-400">La biografía y el avatar están ocultos por moderación.</p>
       }
-      @if (restricted()) {
-        <app-profile-restriction [restriction]="restriction()" />
-      } @else {
+      @if (!restricted()) {
         @if (user.bio) {
           <p class="mt-7 whitespace-pre-line break-words text-slate-200">{{ user.bio }}</p>
         } @else if (own() && !user.hiddenByModeration) {

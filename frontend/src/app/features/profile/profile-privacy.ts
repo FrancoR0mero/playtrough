@@ -2,9 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -22,6 +26,9 @@ import { UsersService } from './services/users';
 export class ProfilePrivacyComponent {
   private readonly users = inject(UsersService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly confirmation = viewChild<ElementRef<HTMLElement>>('confirmation');
+  private readonly saveError = viewChild<ElementRef<HTMLElement>>('saveError');
   private readonly saved = signal<PrivacyDto | null>(null);
   protected readonly form = new FormGroup({
     visibility: new FormControl<Visibility>('public', { nonNullable: true }),
@@ -44,7 +51,7 @@ export class ProfilePrivacyComponent {
     },
     {
       value: 'private' as const,
-      label: 'Privado',
+      label: 'Solo mis amigos',
       description: 'Solo vos y tus amigos.',
     },
   ];
@@ -74,8 +81,10 @@ export class ProfilePrivacyComponent {
       });
   }
 
-  protected save(): void {
+  protected save(trigger: HTMLButtonElement): void {
     if (!this.loaded() || !this.changed() || this.saving() || this.cooldown.remaining()) return;
+    const origin = trigger.ownerDocument.activeElement;
+    const restoreFocus = origin === trigger || trigger.form?.contains(origin);
     this.saving.set(true);
     this.error.set(null);
     this.status.set(null);
@@ -88,12 +97,27 @@ export class ProfilePrivacyComponent {
           this.form.setValue(value);
           this.saving.set(false);
           this.status.set('Privacidad actualizada');
+          if (restoreFocus) this.focusSaveResult(trigger, this.confirmation);
         },
         error: (error) => {
           this.saving.set(false);
           this.handleError(error, true);
+          if (restoreFocus) this.focusSaveResult(trigger, this.saveError);
         },
       });
+  }
+
+  private focusSaveResult(
+    trigger: HTMLButtonElement,
+    target: () => ElementRef<HTMLElement> | undefined,
+  ): void {
+    afterNextRender(
+      () => {
+        const { activeElement, body } = trigger.ownerDocument;
+        if (activeElement === trigger || activeElement === body) target()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   protected keyboard(event: KeyboardEvent): void {
@@ -127,7 +151,7 @@ export class ProfilePrivacyComponent {
     }
     this.error.set(
       profileError(error).code === 'invalid_visibility'
-        ? 'Elegí Público o Privado para tu cuenta.'
+        ? 'Elegí Público o Solo mis amigos para tu cuenta.'
         : saving
           ? 'No pudimos guardar la privacidad. Revisá tu conexión e intentá de nuevo.'
           : 'No pudimos cargar la privacidad. Revisá tu conexión y reintentá.',
