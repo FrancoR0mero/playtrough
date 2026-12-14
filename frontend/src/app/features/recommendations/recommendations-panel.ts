@@ -16,6 +16,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, forkJoin } from 'rxjs';
+import { GameImageComponent } from '../games/game-image';
 import type { GameSummary } from '../games/models/game';
 import {
   RecommendationGeneration,
@@ -47,7 +48,7 @@ type FeedbackState = 'saving' | 'saved' | 'cleared' | 'error';
 
 @Component({
   selector: 'app-recommendations-panel',
-  imports: [DatePipe],
+  imports: [DatePipe, GameImageComponent],
   templateUrl: './recommendations-panel.html',
   styleUrl: './recommendations-panel.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -79,7 +80,6 @@ export class RecommendationsPanel implements OnInit {
     Array.from(this.feedbackStates().values()).includes('saving'),
   );
   protected readonly source = signal<RecommendationResponse['source'] | null>(null);
-  protected readonly failedCovers = signal<ReadonlySet<string>>(new Set());
   private readonly retryOperation = signal<RecommendationOperation | null>(null);
   private gameDialog: DialogRef<void> | null = null;
 
@@ -268,10 +268,6 @@ export class RecommendationsPanel implements OnInit {
         },
         error: () => this.quotaError.set(true),
       });
-  }
-
-  protected markCoverFailed(url: string): void {
-    this.failedCovers.update((urls) => new Set([...urls, url]));
   }
 
   protected async openGame(game: RecommendedGame, origin: HTMLButtonElement): Promise<void> {

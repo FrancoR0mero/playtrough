@@ -105,29 +105,11 @@ h2 {
 }
 
 .cover {
-  position: relative;
-  display: grid;
   width: 2.75rem;
   height: 3.55rem;
   flex: 0 0 2.75rem;
-  place-items: center;
   overflow: hidden;
   border-radius: 7px;
-  background: var(--surface-raised);
-  color: var(--muted);
-}
-
-.cover img {
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.cover svg {
-  width: 20px;
 }
 
 .game {
