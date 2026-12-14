@@ -1,6 +1,7 @@
 <section class="page-container" aria-labelledby="group-form-title">
   <a
     [routerLink]="editId() ? ['/groups', editId()] : ['/groups']"
+    [queryParams]="listQuery()"
     class="inline-flex min-h-11 items-center text-sm text-indigo-300 underline"
     >{{ editId() ? 'Volver al grupo' : 'Volver a grupos' }}</a
   >

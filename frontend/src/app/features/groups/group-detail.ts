@@ -8,6 +8,7 @@ import { GroupConfirmation, GroupConfirmationComponent } from './group-confirmat
 import { GroupChatComponent } from './group-chat';
 import { GroupClassificationSummaryComponent } from './group-classification-summary';
 import { GroupPeopleComponent } from './group-people';
+import { groupFilterQuery, readGroupFilters } from './group-list-query';
 import { GroupReviewsComponent } from './group-reviews';
 import { GroupProfile, GroupsApi } from './groups-api';
 
@@ -31,6 +32,10 @@ export class GroupDetailComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly reload = new Subject<void>();
+  protected readonly listQuery = toSignal(
+    this.route.queryParamMap.pipe(map((params) => groupFilterQuery(readGroupFilters(params)))),
+    { requireSync: true },
+  );
 
   protected readonly group = signal<GroupProfile | null>(null);
   protected readonly error = signal('');
@@ -150,7 +155,10 @@ export class GroupDetailComponent {
           .subscribe({
             next: () => {
               if (this.group()?.id === group.id)
-                void this.router.navigate(['/groups'], { replaceUrl: true });
+                void this.router.navigate(['/groups'], {
+                  replaceUrl: true,
+                  queryParams: this.listQuery(),
+                });
             },
             error: (response: HttpErrorResponse) => {
               if (this.group()?.id !== group.id) return;

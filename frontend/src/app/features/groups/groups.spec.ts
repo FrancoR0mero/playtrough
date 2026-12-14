@@ -92,11 +92,13 @@ describe('Groups', () => {
     root.querySelector('summary')!.click();
     checkbox(root, 'retro').click();
     checkbox(root, 'pc').click();
+    const searched = nextNavigation();
     submit(root);
+    await searched;
     const filterUrl = url + '?q=club&genreId=rpg&subgenreIds=jrpg&tagIds=retro&tagIds=pc';
     http.expectOne(filterUrl).flush({ items: [group], nextCursor: 42 });
     harness.detectChanges();
-    const card = root.querySelector('a[href="/groups/42"]');
+    const card = root.querySelector('a[href^="/groups/42?"]');
     for (const value of ['Privado', 'RPG', 'JRPG', 'Soulslike', 'Retro', 'PC']) {
       expect(card?.textContent).toContain(value);
     }
@@ -107,6 +109,7 @@ describe('Groups', () => {
     const more = Array.from(root.querySelectorAll('button')).find(
       (button) => button.textContent?.trim() === 'Cargar más',
     )!;
+    more.focus();
     more.click();
     http.expectOne(filterUrl + '&cursor=42').flush({
       items: [{ ...group, id: 41, name: 'Otro club' }],
@@ -114,12 +117,31 @@ describe('Groups', () => {
     });
     harness.detectChanges();
     expect(
-      Array.from(root.querySelectorAll('li a')).map((link) => link.getAttribute('href')),
+      Array.from(root.querySelectorAll<HTMLAnchorElement>('li a')).map((link) => link.pathname),
     ).toEqual(['/groups/42', '/groups/41']);
+    expect(document.activeElement?.getAttribute('href')).toContain('/groups/41?q=club');
+    const filteredAgain = nextNavigation();
     submit(root);
+    await filteredAgain;
     http
       .expectOne(url + '?q=club&genreId=disparos&tagIds=retro&tagIds=pc')
       .flush({ items: [], nextCursor: null });
+  });
+
+  it('restores the applied filters when returning from a group', async () => {
+    const selected = '?q=club&genreId=rpg&subgenreIds=jrpg&tagIds=retro';
+    const harness = await RouterTestingHarness.create('/groups/42' + selected);
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(url + '/42').flush({ ...group, membership: 'none' });
+    harness.detectChanges();
+    const back = harness.routeNativeElement!.querySelector<HTMLAnchorElement>('a')!;
+    expect(back.getAttribute('href')).toBe('/groups' + selected);
+    await harness.navigateByUrl(back.getAttribute('href')!);
+    http.expectOne(url + '/classification').flush(catalog);
+    http.expectOne(url + selected).flush({ items: [group], nextCursor: null });
+    harness.detectChanges();
+    expect(harness.routeNativeElement!.querySelector('input')!.value).toBe('club');
+    expect(harness.routeNativeElement!.textContent).toContain('3 activos');
   });
 
   it('validates a group, sends the normalized draft and opens the created group', async () => {

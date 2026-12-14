@@ -14,6 +14,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, Subject, switchMap } from 'rxjs';
 import { normalizePlainText } from '../../shared/plain-text';
 import { GroupTagPickerComponent } from './group-tag-picker';
+import { groupFilterQuery, readGroupFilters } from './group-list-query';
 import { GroupClassificationCatalog, GroupPrivacy, GroupProfile, GroupsApi } from './groups-api';
 
 @Component({
@@ -29,6 +30,10 @@ export class GroupFormComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly reload = new Subject<void>();
   private readonly group = signal<GroupProfile | null>(null);
+  protected readonly listQuery = toSignal(
+    this.route.queryParamMap.pipe(map((params) => groupFilterQuery(readGroupFilters(params)))),
+    { requireSync: true },
+  );
 
   protected readonly form = new FormGroup({
     name: new FormControl('', {
@@ -185,7 +190,10 @@ export class GroupFormComponent implements OnInit {
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (id) => {
         if (this.editId() === editId)
-          void this.router.navigate(['/groups', id], { replaceUrl: group !== null });
+          void this.router.navigate(['/groups', id], {
+            replaceUrl: group !== null,
+            queryParams: this.listQuery(),
+          });
       },
       error: (response: HttpErrorResponse) => {
         if (this.editId() !== editId) return;

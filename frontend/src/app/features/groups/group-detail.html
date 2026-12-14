@@ -1,6 +1,7 @@
 <section class="page-container">
   <a
     routerLink="/groups"
+    [queryParams]="listQuery()"
     class="inline-flex min-h-11 items-center text-sm text-indigo-300 underline"
     >Volver a grupos</a
   >
@@ -24,6 +25,7 @@
           @if (item.version) {
             <a
               [routerLink]="['/groups', item.id, 'edit']"
+              [queryParams]="listQuery()"
               class="ui-button min-h-11 border border-slate-600 px-4 text-white"
               >Editar grupo</a
             >
@@ -95,6 +97,8 @@
         <nav aria-label="Secciones del grupo" class="mt-7 flex gap-4 border-b border-white/10">
           <a
             [routerLink]="['/groups', visible.id]"
+            [queryParams]="{ tab: null }"
+            queryParamsHandling="merge"
             [attr.aria-current]="tab() === 'members' ? 'page' : null"
             [class.border-accent]="tab() === 'members'"
             [class.border-transparent]="tab() !== 'members'"
@@ -104,6 +108,7 @@
           <a
             [routerLink]="['/groups', visible.id]"
             [queryParams]="{ tab: 'reviews' }"
+            queryParamsHandling="merge"
             [attr.aria-current]="tab() === 'reviews' ? 'page' : null"
             [class.border-accent]="tab() === 'reviews'"
             [class.border-transparent]="tab() !== 'reviews'"
@@ -113,6 +118,7 @@
           <a
             [routerLink]="['/groups', visible.id]"
             [queryParams]="{ tab: 'chat' }"
+            queryParamsHandling="merge"
             [attr.aria-current]="tab() === 'chat' ? 'page' : null"
             [class.border-accent]="tab() === 'chat'"
             [class.border-transparent]="tab() !== 'chat'"
