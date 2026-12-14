@@ -124,8 +124,10 @@ export class GamesComponent implements OnInit {
     let initialized = false;
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const q = (params.get('q') ?? '').trim();
-      if (initialized && q === this.query) return;
+      const fullSearch = q.length >= 2 && params.get('mode') === 'full';
+      if (initialized && q === this.query && fullSearch === this.fullSearch()) return;
       initialized = true;
+      this.fullSearch.set(fullSearch);
       this.search.setValue(q, { emitEvent: false });
       this.queries.next({ q, delay: 0 });
     });
@@ -138,19 +140,26 @@ export class GamesComponent implements OnInit {
         if (q === this.query) return;
         this.fullSearch.set(false);
         this.queries.next({ q, delay: 400 });
-        void this.router.navigate([], {
-          relativeTo: this.route,
-          queryParams: { q: q || null },
-          queryParamsHandling: 'merge',
-          replaceUrl: true,
-        });
+        this.writeSearchUrl(q, false);
       });
   }
 
   protected searchAll(): void {
-    if (this.search.value.trim().length < 2 || this.cooldown.remaining() > 0) return;
+    const q = this.search.value.trim();
+    if (q.length < 2 || this.cooldown.remaining() > 0 || (this.loading() && this.fullSearch()))
+      return;
     this.fullSearch.set(true);
-    this.queries.next({ q: this.search.value.trim(), delay: 0 });
+    this.queries.next({ q, delay: 0 });
+    this.writeSearchUrl(q, true);
+  }
+
+  private writeSearchUrl(q: string, fullSearch: boolean): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { q: q || null, mode: fullSearch ? 'full' : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   private fetchPage(q: string, page: number) {

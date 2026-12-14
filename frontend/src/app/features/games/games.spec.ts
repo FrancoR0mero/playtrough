@@ -102,10 +102,14 @@ describe('Game search screen', () => {
     fixture.detectChanges();
   }
   function request() {
-    return http.expectOne((req) => (req.url === endpoint || req.url === `${environment.apiUrl}/games/suggestions`));
+    return http.expectOne(
+      (req) => req.url === endpoint || req.url === `${environment.apiUrl}/games/suggestions`,
+    );
   }
   function noRequest(): void {
-    http.expectNone((req) => (req.url === endpoint || req.url === `${environment.apiUrl}/games/suggestions`));
+    http.expectNone(
+      (req) => req.url === endpoint || req.url === `${environment.apiUrl}/games/suggestions`,
+    );
   }
   function cards(): HTMLButtonElement[] {
     return Array.from(fixture.nativeElement.querySelectorAll('[data-game-card]'));
@@ -147,11 +151,15 @@ describe('Game search screen', () => {
     const full = request();
     expect(full.request.url).toBe(endpoint);
     expect(full.request.params.get('page')).toBe('1');
+    expect(navigate).toHaveBeenLastCalledWith(
+      [],
+      expect.objectContaining({ queryParams: { q: 'Portal', mode: 'full' } }),
+    );
     full.flush({ items: GAMES, page: 1, pageSize: 20, hasMore: false });
   });
 
   it('starts with an invitation and does not request queries shorter than two trimmed characters', () => {
-    expect(fixture.nativeElement.textContent).toContain('¿Qué juego querés agregar?');
+    expect(fixture.nativeElement.textContent).toContain('Escribí al menos 2 caracteres');
     for (const q of ['', ' ', 'a', ' a ']) {
       type(q);
       vi.advanceTimersByTime(500);
@@ -210,7 +218,7 @@ describe('Game search screen', () => {
     vi.advanceTimersByTime(500);
     noRequest();
     expect(fixture.nativeElement.querySelector('[data-skeleton]')).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('¿Qué juego querés agregar?');
+    expect(fixture.nativeElement.textContent).toContain('Escribí al menos 2 caracteres');
   });
 
   it('writes and clears q using replaceUrl without adding a history entry per keystroke', () => {
@@ -218,7 +226,7 @@ describe('Game search screen', () => {
     expect(navigate).toHaveBeenLastCalledWith(
       [],
       expect.objectContaining({
-        queryParams: { q: 'Portal' },
+        queryParams: { q: 'Portal', mode: null },
         queryParamsHandling: 'merge',
         replaceUrl: true,
       }),
@@ -226,7 +234,7 @@ describe('Game search screen', () => {
     type('');
     expect(navigate).toHaveBeenLastCalledWith(
       [],
-      expect.objectContaining({ queryParams: { q: null } }),
+      expect.objectContaining({ queryParams: { q: null, mode: null } }),
     );
     vi.advanceTimersByTime(500);
     noRequest();
@@ -239,6 +247,19 @@ describe('Game search screen', () => {
     flush();
     expect(cards()).toHaveLength(2);
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('restores full results from the URL and returns to suggestions on editing', () => {
+    params.next(convertToParamMap({ q: 'Portal', mode: 'full' }));
+    vi.advanceTimersByTime(0);
+    const full = request();
+    expect(full.request.url).toBe(endpoint);
+    full.flush({ items: GAMES, page: 1, pageSize: 20, hasMore: false });
+    type('Portal 2');
+    vi.advanceTimersByTime(400);
+    const suggestions = request();
+    expect(suggestions.request.url).toBe(`${environment.apiUrl}/games/suggestions`);
+    suggestions.flush({ items: GAMES, page: 1, pageSize: 10, hasMore: false });
   });
 
   it('ignores its own URL update and handles navigation followed by a previously typed query', () => {
@@ -306,14 +327,18 @@ describe('Game search screen', () => {
     request().flush({ items: [], page: 1, pageSize: 20, hasMore: false, isLimited: true });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-search-limit]')).not.toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('No encontramos juegos');
+    expect(fixture.nativeElement.textContent).toContain('No pudimos consultar todo el catálogo');
+    expect(fixture.nativeElement.textContent).not.toContain('No encontramos juegos');
+    expect(fixture.nativeElement.querySelector('[aria-live="polite"]').textContent).not.toContain(
+      '0 sugerencias',
+    );
     expect(button('load-more')).toBeNull();
   });
 
   it('appends pages without duplicates, prevents double requests and hides load more at the end', () => {
     search();
     flush([]);
-    input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    input().form!.dispatchEvent(new Event('submit', { cancelable: true }));
     vi.advanceTimersByTime(0);
     flush([GAMES[0], GAMES[0]], true);
     expect(cards()).toHaveLength(1);
@@ -334,7 +359,7 @@ describe('Game search screen', () => {
   it('cancels load more and resets pagination and cards on a new query', () => {
     search();
     flush([]);
-    input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    input().form!.dispatchEvent(new Event('submit', { cancelable: true }));
     vi.advanceTimersByTime(0);
     flush([GAMES[0]], true);
     button('load-more')!.click();
@@ -388,7 +413,7 @@ describe('Game search screen', () => {
   it('preserves existing cards after a page failure and retries that page instead of skipping it', () => {
     search();
     flush([]);
-    input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    input().form!.dispatchEvent(new Event('submit', { cancelable: true }));
     vi.advanceTimersByTime(0);
     flush([GAMES[0]], true);
     button('load-more')!.click();
