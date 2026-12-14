@@ -17,7 +17,10 @@ describe('Pantallas de suscripción', () => {
     price: 8500,
     currency: 'ARS',
     interval: 'month',
-    benefits: [{ key: 'recommendationsUnlimited', value: 1, isAvailable: false }, appearanceBenefit],
+    benefits: [
+      { key: 'recommendationsUnlimited', value: 1, isAvailable: false },
+      appearanceBenefit,
+    ],
   };
   const free: SubscriptionPlan = {
     code: 'free',
@@ -113,9 +116,16 @@ describe('Pantallas de suscripción', () => {
     expect(view.textContent).toContain('8.500');
     expect(view.textContent).toContain('ARS por mes');
     expect(view.textContent).not.toContain('15 recomendaciones');
-    expect(view.querySelector('article[aria-labelledby="plan-free"] [aria-label="Temas disponibles"]')).toBeNull();
-    const themes = view.querySelectorAll('article[aria-labelledby="plan-premium"] [aria-label="Temas disponibles"] li');
-    expect(Array.from(themes, (theme) => theme.textContent?.trim())).toEqual(['Clásico', 'Nebulosa', 'Glacial', 'Solar']);
+    expect(view.querySelector('table')?.textContent).toContain('Temas para el perfil');
+    expect(view.querySelector('table')?.textContent).not.toContain('Sin límite diario');
+    expect(view.querySelector('details')?.open).toBe(false);
+    const themes = view.querySelectorAll('details [aria-label="Temas disponibles"] li');
+    expect(Array.from(themes, (theme) => theme.textContent?.trim())).toEqual([
+      'Clásico',
+      'Nebulosa',
+      'Glacial',
+      'Solar',
+    ]);
     expect(view.querySelector('a[href="/subscription"]')?.textContent).toContain('Iniciar sesión');
   });
 
@@ -301,13 +311,18 @@ describe('Pantallas de suscripción', () => {
       plan: premium,
       nextRenewalAt: null,
       accessEndsAt: date,
-      benefits: [{ key: 'recommendationsUnlimited', value: 1, isAvailable: true }, appearanceBenefit],
+      benefits: [
+        { key: 'recommendationsUnlimited', value: 1, isAvailable: true },
+        appearanceBenefit,
+      ],
     };
     http.expectOne(url).flush(account);
     await fixture.whenStable();
     render(fixture);
     expect(view.textContent).toContain('Generaciones de recomendaciones sin límite diario');
-    expect(view.querySelector('a[href="/profile?edit=appearance"]')?.textContent).toContain('Elegir tema');
+    expect(view.querySelector('a[href="/profile?edit=appearance"]')?.textContent).toContain(
+      'Elegir tema',
+    );
 
     window.dispatchEvent(new Event('focus'));
     render(fixture);
@@ -349,7 +364,9 @@ describe('Pantallas de suscripción', () => {
       render(fixture);
       const values = Array.from(view.querySelectorAll('dd'), (node) => node.textContent?.trim());
       expect(values.slice(0, 2)).toEqual([effectivePlan === 'free' ? 'Free' : 'Premium', label]);
-      expect(!!view.querySelector('a[href="/profile?edit=appearance"]')).toBe(effectivePlan === 'premium');
+      expect(!!view.querySelector('a[href="/profile?edit=appearance"]')).toBe(
+        effectivePlan === 'premium',
+      );
       if (dateLabel) {
         expect(view.textContent).toContain(dateLabel);
         expect(view.querySelector('time')?.dateTime).toBe(date);
