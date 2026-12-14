@@ -34,14 +34,26 @@ import { BlocksService } from './services/blocks';
       <div
         role="group"
         aria-label="Confirmar bloqueo"
+        aria-describedby="block-consequences"
         class="mt-4 max-w-2xl border-t border-white/10 pt-5"
       >
-        <h2 class="font-semibold text-white">
-          Se bloqueará al usuario {{ username() }}. ¿Está seguro?
-        </h2>
+        <h2 class="font-semibold text-white">¿Bloquear a {{ username() }}?</h2>
+        <p id="block-consequences" class="mt-2 text-sm leading-relaxed text-slate-300">
+          Si son amigos, se eliminará la amistad. También se cancelarán las solicitudes pendientes
+          entre ustedes. Si desbloqueás a esta persona, esos vínculos no se recuperan.
+        </p>
         <div class="mt-4 flex flex-wrap gap-3">
           <button
-            #confirmButton
+            #cancelButton
+            type="button"
+            data-action="cancel-block"
+            (click)="cancel()"
+            [disabled]="busy()"
+            class="ui-button min-h-11 border border-slate-600 px-4 py-2 text-white"
+          >
+            Cancelar
+          </button>
+          <button
             type="button"
             data-action="confirm-block"
             (click)="block()"
@@ -49,14 +61,6 @@ import { BlocksService } from './services/blocks';
             class="ui-button min-h-11 border border-red-400 px-4 py-2 text-red-200 disabled:opacity-50"
           >
             {{ busy() ? 'Bloqueando…' : 'Bloquear' }}
-          </button>
-          <button
-            type="button"
-            (click)="cancel()"
-            [disabled]="busy()"
-            class="ui-button min-h-11 border border-slate-600 px-4 py-2 text-white"
-          >
-            Cancelar
           </button>
         </div>
       </div>
@@ -77,12 +81,12 @@ export class BlockUserButtonComponent {
   protected readonly cooldown = createRateLimitCooldown();
   private readonly injector = inject(Injector);
   private readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('blockButton');
-  private readonly confirmation = viewChild<ElementRef<HTMLButtonElement>>('confirmButton');
+  private readonly cancelButton = viewChild<ElementRef<HTMLButtonElement>>('cancelButton');
   protected confirm(): void {
     this.confirming.set(true);
     afterNextRender(
       () => {
-        const button = this.confirmation()?.nativeElement;
+        const button = this.cancelButton()?.nativeElement;
         button?.scrollIntoView?.({ block: 'center' });
         button?.focus({ preventScroll: true });
       },
