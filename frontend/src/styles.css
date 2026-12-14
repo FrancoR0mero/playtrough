@@ -727,39 +727,13 @@ select {
     padding: 8px 10px;
     border-radius: 9px;
   }
-  .auth-login .auth-story {
+  .auth-layout .auth-story {
     display: none;
   }
   .auth-layout {
     display: block;
     max-width: 520px;
     padding: 24px 20px 40px;
-  }
-  .auth-story {
-    min-height: 0;
-    padding: 24px;
-    margin-bottom: 32px;
-    border-radius: 14px;
-  }
-  .auth-story h2 {
-    max-width: 330px;
-    margin-top: 12px;
-    font-size: 30px;
-  }
-  .auth-story .eyebrow {
-    font-size: 8px;
-  }
-  .auth-story-copy,
-  .auth-story-note {
-    display: none;
-  }
-  .journey-art {
-    inset: -170px -100px -180px 0;
-    opacity: 0.45;
-    background-position: 75% 55%;
-  }
-  .auth-story::after {
-    background: linear-gradient(90deg, #1a1829e8, #1a182930);
   }
   .auth-layout > .auth-card {
     max-width: none;
