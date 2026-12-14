@@ -34,7 +34,12 @@
     <form [formGroup]="form" (ngSubmit)="save()" class="space-y-5">
       <div>
         <p class="mb-2 text-sm font-medium">Tu puntuación</p>
-        <app-star-rating mode="input" formControlName="rating" label="Tu puntuación" />
+        <app-star-rating
+          mode="input"
+          formControlName="rating"
+          label="Tu puntuación"
+          [showValue]="true"
+        />
         @if (form.controls.rating.invalid) {
           <p class="mt-2 text-sm text-slate-300">Elegí una puntuación</p>
         }
@@ -128,7 +133,7 @@
       </div>
     } @else if (loaded()) {
       @if (mine(); as review) {
-        <app-star-rating [value]="review.rating" />
+        <app-star-rating [value]="review.rating" [showValue]="true" />
         <p class="text-sm text-slate-400">
           <time [attr.datetime]="review.editedAt ?? review.createdAt">{{
             date(review.editedAt ?? review.createdAt)

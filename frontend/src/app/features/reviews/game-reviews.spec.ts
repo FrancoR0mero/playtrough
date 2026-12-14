@@ -280,6 +280,7 @@ describe('Game reviews screen', () => {
     expect(el('[data-my-review] time').textContent).toBe('02/11/2026');
     expect(fixture.nativeElement.querySelectorAll('[data-review-id]')).toHaveLength(1);
     expect(el('[data-review-id="1"]')).toBeNull();
+    expect(el('[data-review-id="2"] app-star-rating .score').textContent).toContain('5 / 5');
     expect(el<HTMLButtonElement>('[data-my-review] [data-reaction="like"]').disabled).toBe(true);
     expect(el('textarea')).toBeNull();
     expect(
@@ -288,6 +289,7 @@ describe('Game reviews screen', () => {
     ).toBeTruthy();
     click('edit-review');
     expect(el<HTMLTextAreaElement>('textarea').value).toBe('Mi opinión');
+    expect(el('[role="radiogroup"]').textContent).toContain('4 / 5');
     http.expectNone(mineUrl);
     click('cancel-review');
     expect(document.activeElement).toBe(button('edit-review'));
@@ -311,6 +313,7 @@ describe('Game reviews screen', () => {
     text.value = 'Mi borrador';
     text.dispatchEvent(new Event('input'));
     fixture.detectChanges();
+    expect(el('[role="radiogroup"]').textContent).toContain('4 / 5');
     click('save-review');
     http
       .expectOne({ method: 'PUT', url: mineUrl })

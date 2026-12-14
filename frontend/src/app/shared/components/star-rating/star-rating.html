@@ -50,4 +50,7 @@
   @if (mode() === 'read' && value() === null) {
     <span>Sin puntuación</span>
   }
+  @if (showValue() && score(); as score) {
+    <span aria-hidden="true" class="score">{{ score }} / 5</span>
+  }
 </div>
