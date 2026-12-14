@@ -59,10 +59,12 @@ describe('Pantallas de suscripción', () => {
     const view = render(fixture);
     const url = `${environment.apiUrl}/subscriptions`;
     const button = () => view.querySelector<HTMLButtonElement>('button')!;
+    button().focus();
     button().click();
     render(fixture);
     const first = http.expectOne({ method: 'POST', url });
-    expect(button().disabled).toBe(true);
+    expect(button().getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(button());
     expect(first.request.body).toEqual({ planVersion: 2, idempotencyKey: expect.any(String) });
     first.flush({ status: 'pending', checkoutUrl: null }, { status: 202, statusText: 'Accepted' });
     await fixture.whenStable();

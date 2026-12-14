@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { PREMIUM_THEMES } from '../../shared/components/premium-badge/premium-themes';
 import { AuthService } from '../auth/services/auth';
 import { CheckoutAction } from './checkout-action';
-import { PLAN_NAMES, formatPlanAmount } from './subscription-display';
+import { PLAN_NAMES, formatPlanAmount, monthlyPlanPrice } from './subscription-display';
 import { SubscriptionPlan, SubscriptionsApi } from './subscriptions-api';
 
 @Component({
@@ -20,6 +20,7 @@ export class PlansPage {
   protected readonly result = rxResource({ stream: () => this.api.plans() });
   protected readonly names = PLAN_NAMES;
   protected readonly amount = formatPlanAmount;
+  protected readonly monthlyPrice = monthlyPlanPrice;
   protected readonly themes = PREMIUM_THEMES;
   protected readonly plans = computed(() => (this.result.hasValue() ? this.result.value() : []));
   protected readonly premium = computed(() => this.plans().find((plan) => plan.code === 'premium'));

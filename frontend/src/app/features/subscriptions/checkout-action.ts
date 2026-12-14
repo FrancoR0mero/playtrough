@@ -3,9 +3,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -21,8 +25,11 @@ import { SubscriptionsApi } from './subscriptions-api';
 export class CheckoutAction {
   private readonly api = inject(SubscriptionsApi);
   private readonly destroy = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly redirectLink = viewChild<ElementRef<HTMLAnchorElement>>('redirectLink');
   private intent?: { version: number; key: string };
   readonly planVersion = input.required<number>();
+  readonly monthlyPrice = input<string | null>(null);
   readonly label = input('Contratar en modo de prueba');
   readonly resume = input(false);
   protected readonly busy = signal(false);
@@ -30,8 +37,9 @@ export class CheckoutAction {
   protected readonly error = signal<string | null>(null);
   protected readonly checkoutUrl = signal<string | null>(null);
 
-  protected start() {
+  protected start(trigger: HTMLButtonElement): void {
     if (this.busy()) return;
+    const focused = trigger.ownerDocument.activeElement === trigger;
     const version = this.planVersion();
     if (this.intent?.version !== version) this.intent = { version, key: crypto.randomUUID() };
     this.busy.set(true);
@@ -53,6 +61,15 @@ export class CheckoutAction {
               return;
             }
             this.checkoutUrl.set(url);
+            if (focused)
+              afterNextRender(
+                () => {
+                  const { activeElement, body } = trigger.ownerDocument;
+                  if (activeElement === trigger || activeElement === body)
+                    this.redirectLink()?.nativeElement.focus();
+                },
+                { injector: this.injector },
+              );
             this.redirectToCheckout(url);
           }
         },

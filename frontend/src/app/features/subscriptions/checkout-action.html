@@ -1,24 +1,37 @@
+<p class="mb-2 text-sm text-slate-300">
+  @if (monthlyPrice(); as price) {
+    <strong class="text-white">{{ price }}</strong
+    >.
+  }
+  El pago continúa en Mercado Pago.
+</p>
 @if (checkoutUrl(); as url) {
-  <a class="ui-button inline-flex min-h-11 items-center bg-accent px-4 text-white" [href]="url">
+  <a
+    #redirectLink
+    class="ui-button inline-flex min-h-11 items-center bg-accent px-4 text-white"
+    [href]="url"
+  >
     Ir a Mercado Pago
   </a>
 } @else {
   <button
+    #startButton
     type="button"
-    class="ui-button min-h-11 bg-accent px-4 text-white disabled:opacity-60"
-    [disabled]="busy()"
-    (click)="start()"
+    class="ui-button min-h-11 bg-accent px-4 text-white aria-disabled:opacity-60"
+    [attr.aria-disabled]="busy()"
+    (click)="start(startButton)"
   >
-    {{ busy() ? 'Preparando checkout…' : pending() ? 'Volver a consultar' : label() }}
+    {{ busy() ? 'Preparando pago…' : pending() ? 'Volver a consultar' : label() }}
   </button>
 }
-<p class="mt-2 text-sm text-slate-300">
-  Para la demo, abrí Playtrough en incógnito y usá la cuenta compradora de prueba en Mercado Pago.
+<p role="status" class="mt-2 text-sm text-slate-300" [class.sr-only]="!busy() && !pending()">
+  @if (busy()) {
+    Preparando el enlace de pago…
+  } @else if (pending()) {
+    La solicitud está pendiente. Podés volver a consultar en unos segundos.
+  }
 </p>
 @if (pending()) {
-  <p class="mt-2 text-sm text-slate-300" role="status">
-    La solicitud está pendiente. Podés volver a consultar en unos segundos.
-  </p>
   @if (!resume()) {
     <a
       class="mt-1 inline-flex min-h-11 items-center text-sm text-indigo-300 underline"
@@ -31,3 +44,11 @@
 @if (error(); as message) {
   <p class="mt-2 text-sm text-red-200" role="alert">{{ message }}</p>
 }
+<details class="mt-2 max-w-lg text-sm text-slate-300">
+  <summary class="min-h-11 cursor-pointer py-3 text-indigo-200">
+    Ayuda para el pago de prueba
+  </summary>
+  <p>
+    Para la demo, abrí Playtrough en incógnito y usá la cuenta compradora de prueba en Mercado Pago.
+  </p>
+</details>
