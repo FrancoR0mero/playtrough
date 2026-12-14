@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { NotificationsState } from './notifications-state';
 
@@ -11,7 +11,7 @@ import { NotificationsState } from './notifications-state';
       routerLink="/notifications"
       routerLinkActive="active"
       ariaCurrentWhenActive="page"
-      [attr.aria-label]="unread() ? 'Notificaciones, sin leer: ' + unread() : 'Notificaciones'"
+      [attr.aria-label]="label()"
       class="bell-link"
     >
       <span class="bell-icon" aria-hidden="true"></span>
@@ -77,4 +77,9 @@ import { NotificationsState } from './notifications-state';
 })
 export class NotificationsBellComponent {
   protected readonly unread = inject(NotificationsState).unreadCount;
+  protected readonly label = computed(() => {
+    const count = this.unread();
+    if (count === null) return 'Notificaciones, contador no disponible';
+    return count ? 'Notificaciones, sin leer: ' + count : 'Notificaciones';
+  });
 }

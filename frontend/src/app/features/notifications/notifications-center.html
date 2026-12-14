@@ -2,11 +2,16 @@
   <div class="mx-auto max-w-3xl">
     <header class="flex flex-wrap items-end justify-between gap-4 border-b border-(--line) pb-5">
       <div>
-        <h1 id="notifications-title" class="text-3xl font-semibold tracking-tight">
+        <h1
+          #heading
+          id="notifications-title"
+          tabindex="-1"
+          class="w-fit text-3xl font-semibold tracking-tight"
+        >
           Notificaciones
         </h1>
         <p class="mt-1 text-sm text-(--muted)" aria-live="polite">
-          {{ unread() === 1 ? '1 sin leer' : unread() + ' sin leer' }}
+          {{ unread() === null ? 'Contador de no leídas no disponible' : unread() + ' sin leer' }}
         </p>
       </div>
       <div class="flex flex-wrap gap-2">

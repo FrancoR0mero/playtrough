@@ -3,9 +3,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  afterNextRender,
   effect,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
@@ -33,6 +36,7 @@ export class NotificationsCenterComponent {
   private readonly state = inject(NotificationsState);
   protected readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private olderRequest?: Subscription;
   protected readonly rows = signal<NotificationItem[]>([]);
   protected readonly nextCursor = signal<string | null>(null);
@@ -46,6 +50,7 @@ export class NotificationsCenterComponent {
   protected readonly unread = this.state.unreadCount;
 
   constructor() {
+    afterNextRender(() => this.heading()?.nativeElement.focus());
     effect((onCleanup) => {
       const account = this.state.account();
       this.rows.set([]);

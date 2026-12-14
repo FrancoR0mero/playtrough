@@ -27,7 +27,7 @@ export class NotificationsState {
   readonly account = computed(() => this.auth.currentUser()?.id ?? null);
   readonly unreadCount = computed(() => {
     const count = this.count();
-    return count?.account === this.account() ? count.value : 0;
+    return count?.account === this.account() ? count.value : null;
   });
   readonly changes = this.invalidations.pipe(filter((account) => account === this.account()));
 
