@@ -39,16 +39,20 @@ describe('NotificationPreferencesComponent', () => {
     const response = new Subject<NotificationPreference>();
     setPreference.mockReturnValue(response);
 
+    groupsInput().focus();
     groupsInput().click();
     fixture.detectChanges();
     expect(setPreference).toHaveBeenCalledWith('groups', false);
-    expect(root.querySelector('fieldset')?.disabled).toBe(true);
+    expect(groupsInput().getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(groupsInput());
+    expect(root.textContent).toContain('Guardando…');
     response.next({ ...groups, enabled: false });
     response.complete();
     fixture.detectChanges();
 
     expect(groupsInput().checked).toBe(false);
-    expect(root.querySelector('fieldset')?.disabled).toBe(false);
+    expect(groupsInput().hasAttribute('aria-disabled')).toBe(false);
+    expect(document.activeElement).toBe(groupsInput());
     expect(root.textContent).toContain('Avisos de grupos desactivados.');
   });
 
@@ -57,16 +61,20 @@ describe('NotificationPreferencesComponent', () => {
     setPreference
       .mockReturnValueOnce(throwError(() => new Error('offline')))
       .mockReturnValueOnce(of({ ...groups, enabled: false }));
+    groupsInput().focus();
     groupsInput().click();
     fixture.detectChanges();
     expect(groupsInput().checked).toBe(true);
     expect(root.querySelector('[role="alert"]')?.textContent).toContain('No pudimos guardar');
 
-    groupsInput().click();
+    const retry = root.querySelector<HTMLButtonElement>('fieldset button')!;
+    retry.focus();
+    retry.click();
     fixture.detectChanges();
     expect(setPreference).toHaveBeenCalledTimes(2);
     expect(groupsInput().checked).toBe(false);
     expect(root.querySelector('[role="alert"]')).toBeNull();
+    expect(document.activeElement).toBe(groupsInput());
   });
 
   it('can recover from an initial load failure', () => {
