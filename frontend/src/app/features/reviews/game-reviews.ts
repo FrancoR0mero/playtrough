@@ -12,6 +12,7 @@ import {
   inject,
   signal,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -70,6 +71,9 @@ export class GameReviewsComponent implements OnInit {
   private readonly injector = inject(Injector);
   private readonly title = viewChild<ElementRef<HTMLElement>>('title');
   private readonly listTitle = viewChild<ElementRef<HTMLElement>>('listTitle');
+  private readonly rows = viewChildren<ElementRef<HTMLElement>>('row');
+  private readonly more = viewChild<ElementRef<HTMLButtonElement>>('more');
+  private readonly retry = viewChild<ElementRef<HTMLButtonElement>>('retry');
   // Capture entry history once. Replacing ?sort must not turn a direct entry into a back target.
   private readonly hasPrevious = !!this.router.currentNavigation()?.previousNavigation;
   private detailRequest?: Subscription;
@@ -114,6 +118,7 @@ export class GameReviewsComponent implements OnInit {
   protected readonly notFound = signal(false);
   protected readonly listLoaded = signal(false);
   protected readonly hasMore = signal(false);
+  protected readonly pageNotice = signal('');
 
   ngOnInit(): void {
     combineLatest([this.route.paramMap, this.route.queryParamMap])
@@ -174,6 +179,7 @@ export class GameReviewsComponent implements OnInit {
     this.mine.set(null);
     this.editing.set(false);
     this.editorNotice.set('');
+    this.pageNotice.set('');
     this.items.set([]);
     this.listLoaded.set(false);
     this.hasMore.set(false);
@@ -241,8 +247,8 @@ export class GameReviewsComponent implements OnInit {
       });
   }
 
-  protected loadMore(): void {
-    if (this.hasMore()) this.loadPage(this.page + 1);
+  protected loadMore(trigger: HTMLButtonElement): void {
+    if (this.hasMore()) this.loadPage(this.page + 1, trigger);
   }
 
   protected openEditor(): void {
@@ -256,8 +262,8 @@ export class GameReviewsComponent implements OnInit {
     this.editing.set(false);
     afterNextRender(() => this.editorTrigger()?.nativeElement.focus(), { injector: this.injector });
   }
-  protected retryList(): void {
-    this.loadPage(this.failedPage);
+  protected retryList(trigger: HTMLButtonElement): void {
+    this.loadPage(this.failedPage, trigger);
   }
 
   private resetList(): void {
@@ -269,6 +275,7 @@ export class GameReviewsComponent implements OnInit {
     this.failedPage = 1;
     this.hasMore.set(false);
     this.listLoaded.set(false);
+    this.pageNotice.set('');
     this.errors.list.set(null);
     if (this.cooldowns.list.remaining()) {
       this.errors.list.set('Ya podés reintentar la carga de las reseñas.');
@@ -277,9 +284,12 @@ export class GameReviewsComponent implements OnInit {
     this.loadPage(1);
   }
 
-  private loadPage(page: number): void {
+  private loadPage(page: number, trigger?: HTMLButtonElement): void {
     const game = this.detail();
     if (!game || this.loading.list() || this.cooldowns.list.remaining() || this.notFound()) return;
+    const origin = trigger?.ownerDocument.activeElement === trigger ? trigger : undefined;
+    const previousIds = new Set(this.playerItems().map((item) => item.id));
+    const sort = this.selectedSort;
     this.failedPage = page;
     this.loading.list.set(true);
     this.errors.list.set(null);
@@ -301,9 +311,48 @@ export class GameReviewsComponent implements OnInit {
           this.hasMore.set(response.hasMore);
           this.listLoaded.set(true);
           this.resolveOwnReactions();
+          if (!trigger) return;
+          const added = this.playerItems().filter((item) => !previousIds.has(item.id));
+          this.pageNotice.set(
+            added.length === 1
+              ? 'Se cargó 1 reseña'
+              : added.length
+                ? `Se cargaron ${added.length} reseñas`
+                : 'No se agregaron reseñas a la lista',
+          );
+          this.restoreListFocus(origin, game.id, sort, () => {
+            const index = this.playerItems().findIndex((item) => item.id === added[0]?.id);
+            return this.rows()[index]?.nativeElement ?? this.more()?.nativeElement;
+          });
         },
-        error: (error: unknown) => this.handleError('list', error),
+        error: (error: unknown) => {
+          this.handleError('list', error);
+          this.restoreListFocus(origin, game.id, sort, () => this.retry()?.nativeElement);
+        },
       });
+  }
+
+  private restoreListFocus(
+    origin: HTMLButtonElement | undefined,
+    gameId: number,
+    sort: ReviewSort,
+    target: () => HTMLElement | undefined,
+  ): void {
+    if (!origin) return;
+    afterNextRender(
+      () => {
+        const { activeElement, body } = origin.ownerDocument;
+        if (this.detail()?.id !== gameId || this.selectedSort !== sort) return;
+        if (activeElement === origin || activeElement === body) {
+          const element = target();
+          (element && !element.matches(':disabled')
+            ? element
+            : this.listTitle()?.nativeElement
+          )?.focus();
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   protected retryOwnReactions(): void {

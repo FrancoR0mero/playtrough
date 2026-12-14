@@ -215,7 +215,9 @@ export class MyReviewComponent implements OnChanges {
           this.notice.set(wasEditing ? 'Reseña actualizada' : 'Reseña publicada');
         },
         error: (error: unknown) => {
-          if (generation === this.generation) this.showError(error);
+          if (generation !== this.generation) return;
+          this.showError(error);
+          if (this.error() || this.cooldown.message()) this.focus('review-error');
         },
       });
   }

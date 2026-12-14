@@ -186,7 +186,11 @@
           </div>
         </div>
         <div aria-live="polite" role="status" class="sr-only">
-          {{ loading.list() ? 'Cargando reseñas…' : listLoaded() ? 'Reseñas cargadas' : '' }}
+          {{
+            loading.list()
+              ? 'Cargando reseñas…'
+              : pageNotice() || (listLoaded() ? 'Reseñas cargadas' : '')
+          }}
         </div>
         @if (reactionNotice()) {
           <p role="alert" class="mt-4 text-sm text-amber-200">{{ reactionNotice() }}</p>
@@ -199,6 +203,7 @@
           @for (review of playerItems(); track review.id) {
             <li
               #row
+              tabindex="-1"
               class="py-6"
               [attr.data-review-id]="review.id"
               [attr.data-premium-theme]="review.author.premiumTheme ?? null"
@@ -250,9 +255,10 @@
           >
             <p>{{ cooldowns.list.message() || errors.list() }}</p>
             <button
+              #retry
               type="button"
               data-action="retry-list"
-              (click)="retryList()"
+              (click)="retryList(retry)"
               [disabled]="loading.list() || cooldowns.list.remaining() > 0"
               class="ui-button mt-4 min-h-11 border border-red-300/50 px-4 disabled:opacity-50"
             >
@@ -276,9 +282,10 @@
         }
         @if (hasMore() && !errors.list()) {
           <button
+            #more
             type="button"
             data-action="load-more"
-            (click)="loadMore()"
+            (click)="loadMore(more)"
             [disabled]="loading.list() || cooldowns.list.remaining() > 0"
             class="ui-button mt-5 min-h-11 w-full border border-slate-600 px-5 text-sm text-white disabled:opacity-50"
           >

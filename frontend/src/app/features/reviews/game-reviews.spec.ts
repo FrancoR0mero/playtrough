@@ -250,6 +250,7 @@ describe('Game reviews screen', () => {
     detail();
     flushMine();
     flushList([PUBLIC], { hasMore: true });
+    button('load-more').focus();
     click('load-more');
     expect(button('load-more').disabled).toBe(true);
     click('load-more');
@@ -265,6 +266,8 @@ describe('Game reviews screen', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('[data-review-id]')).toHaveLength(2);
     expect(button('load-more')).toBeNull();
+    expect(document.activeElement).toBe(el('[data-review-id="3"]'));
+    expect(el('div[role="status"]').textContent).toContain('Se cargó 1 reseña');
   });
 
   it('shows my review once and opens its editor with the loaded draft', () => {
@@ -298,6 +301,24 @@ describe('Game reviews screen', () => {
     expect(el('[data-empty]').textContent).toContain('No hay reseñas de otros jugadores');
     expect(el('[data-review-id="1"]')).toBeNull();
     expect(el('[data-rating-summary]').textContent).toContain('1 reseña');
+  });
+
+  it('focuses the error and keeps the inline draft after a failed save', () => {
+    ready();
+    click('write-review');
+    el<HTMLButtonElement>('[role="radio"][aria-label="4 de 5 estrellas"]').click();
+    const text = el<HTMLTextAreaElement>('textarea');
+    text.value = 'Mi borrador';
+    text.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    click('save-review');
+    http
+      .expectOne({ method: 'PUT', url: mineUrl })
+      .flush({}, { status: 503, statusText: 'Unavailable' });
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(el('[data-action="review-error"]'));
+    expect(text.value).toBe('Mi borrador');
+    expect(button('save-review').disabled).toBe(false);
   });
 
   it('finds the featured review counts on later pages without loading those rows into the list', () => {
