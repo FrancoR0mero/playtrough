@@ -98,6 +98,8 @@ export class LibraryComponent implements OnInit {
   private readonly results = viewChild.required<ElementRef<HTMLElement>>('results');
   private readonly more = viewChild<ElementRef<HTMLButtonElement>>('moreButton');
   private readonly retryControl = viewChild<ElementRef<HTMLButtonElement>>('retryButton');
+  private readonly searchField = viewChild.required<ElementRef<HTMLInputElement>>('searchField');
+  private readonly mobileStatus = viewChild.required<ElementRef<HTMLSelectElement>>('mobileStatus');
   private readonly queries = new Subject<{ filters: Filters; delay: number }>();
   private readonly pages = new Subject<PageRequest>();
   private readonly known = new Map<number, LibraryEntryDto>();
@@ -317,6 +319,22 @@ export class LibraryComponent implements OnInit {
     this.setFilters({ ...this.filters(), status }, 0);
   }
 
+  protected chooseMobileStatus(value: string): void {
+    const tab = this.tabs.find((option) => option.value === value);
+    if (tab) this.chooseTab(tab.value);
+  }
+
+  protected clearStatus(): void {
+    this.chooseTab('');
+    this.focusTab();
+  }
+
+  protected clearSearch(): void {
+    this.search.setValue('', { emitEvent: false });
+    this.setFilters({ ...this.filters(), q: '' }, 0);
+    this.searchField().nativeElement.focus();
+  }
+
   protected tabKey(event: KeyboardEvent, index: number): void {
     if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
@@ -411,12 +429,7 @@ export class LibraryComponent implements OnInit {
             const card = this.element.nativeElement.querySelector<HTMLButtonElement>(
               `[data-library-game-id="${entry.gameId}"] [data-game-card]`,
             );
-            (
-              card ??
-              this.element.nativeElement.querySelector<HTMLButtonElement>(
-                '[role="tab"][aria-selected="true"]',
-              )
-            )?.focus();
+            (card ?? this.activeFilterControl())?.focus();
           },
           { injector: this.injector },
         );
@@ -491,11 +504,7 @@ export class LibraryComponent implements OnInit {
           afterNextRender(
             () => {
               const target =
-                origin.isConnected && !this.loading()
-                  ? origin
-                  : this.element.nativeElement.querySelector<HTMLButtonElement>(
-                      '[role="tab"][aria-selected="true"]',
-                    );
+                origin.isConnected && !this.loading() ? origin : this.activeFilterControl();
               target?.focus();
             },
             { injector: this.injector },
@@ -571,12 +580,13 @@ export class LibraryComponent implements OnInit {
     return a.status === b.status && a.q === b.q && a.sort === b.sort;
   }
   private focusTab(): void {
-    afterNextRender(
-      () =>
-        this.element.nativeElement
-          .querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')
-          ?.focus(),
-      { injector: this.injector },
-    );
+    afterNextRender(() => this.activeFilterControl()?.focus(), { injector: this.injector });
+  }
+
+  private activeFilterControl(): HTMLElement | null {
+    const select = this.mobileStatus().nativeElement;
+    return select.getClientRects().length
+      ? select
+      : this.element.nativeElement.querySelector('[role="tab"][aria-selected="true"]');
   }
 }

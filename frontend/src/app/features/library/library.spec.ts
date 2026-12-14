@@ -283,6 +283,20 @@ describe('Personal library screen', () => {
     noRequest();
   });
 
+  it('clears only the state filter from a search without matches', () => {
+    start({ q: 'Portal', status: 'completed' });
+    flush([]);
+    expect(element('[data-library-results]')?.textContent).toContain('para «Portal»');
+    expect(fixture.nativeElement.textContent).toContain(
+      'Los contadores por estado corresponden a toda la biblioteca.',
+    );
+    click('clear-status-filter');
+    const pending = request();
+    expect(pending.request.params.get('q')).toBe('Portal');
+    expect(pending.request.params.has('status')).toBe(false);
+    pending.flush(EMPTY_LIBRARY);
+  });
+
   it.each([
     [{}, EMPTY_LIBRARY.counts, 'Todavía no agregaste juegos'],
     [{ status: 'completed' }, LIBRARY_COUNTS, 'No tenés juegos en este estado'],

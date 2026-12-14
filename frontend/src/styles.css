@@ -368,18 +368,6 @@ select {
   justify-content: space-between;
   gap: 12px;
 }
-.library-toolbar {
-  display: flex;
-  align-items: end;
-  gap: 20px;
-  margin-top: 24px;
-}
-.library-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 20px;
-}
 .library-tabs [aria-selected='true'] {
   color: white;
   border-color: #c4b5fd;
@@ -698,36 +686,6 @@ select {
   .library-heading > .ui-button {
     padding-inline: 12px;
     font-size: 12px;
-  }
-  .library-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
-    margin-top: 20px;
-  }
-  .library-toolbar > div:last-child {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  .library-toolbar > div:last-child label {
-    flex-shrink: 0;
-    margin: 0;
-  }
-  .library-toolbar select {
-    min-width: 0;
-    flex: 1;
-  }
-  .library-tabs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin-top: 16px;
-    gap: 6px;
-  }
-  .library-tabs button {
-    justify-content: space-between;
-    padding: 8px 10px;
-    border-radius: 9px;
   }
   .auth-layout .auth-story {
     display: none;
