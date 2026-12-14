@@ -71,6 +71,14 @@ describe('Friendship button', () => {
     expect(f.friends.remove).toHaveBeenCalledWith('bea');
     expect(f.changed).toHaveBeenCalledWith({ status: 'none' });
   });
+  it('moves keyboard focus to the replacement action when sending or cancelling', () => {
+    const f = setup();
+    f.root.querySelector('button')!.focus();
+    f.click('Agregar amigo');
+    expect(document.activeElement?.textContent?.trim()).toBe('Cancelar');
+    f.click('Cancelar');
+    expect(document.activeElement?.textContent?.trim()).toBe('Agregar amigo');
+  });
   it('blocks duplicate mutations while processing', () => {
     const f = setup();
     const result = new Subject();

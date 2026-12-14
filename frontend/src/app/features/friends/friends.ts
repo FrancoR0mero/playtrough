@@ -3,10 +3,12 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   afterNextRender,
   inject,
   signal,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -55,6 +57,8 @@ export class FriendsComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+  private readonly renderedRows = viewChildren<ElementRef<HTMLElement>>('friendRow');
+  private readonly injector = inject(Injector);
   private request?: Subscription;
   private page = 0;
   private failedPage = 1;
@@ -171,10 +175,23 @@ export class FriendsComponent {
         };
   }
 
-  protected reconciled(row: Row, relationship: RelationshipDto): void {
+  protected reconciled(row: Row, relationship: RelationshipDto, element: HTMLElement): void {
     if (relationship.status !== this.relationship(row).status) {
+      const index = this.items().findIndex((item) => item.user.username === row.user.username);
+      const { activeElement, body } = element.ownerDocument;
+      const restoreFocus = element.contains(activeElement) || activeElement === body;
       this.items.update((rows) => rows.filter((item) => item.user.username !== row.user.username));
-      this.panel()?.nativeElement.focus();
+      if (!restoreFocus) return;
+      afterNextRender(
+        () => {
+          const active = element.ownerDocument.activeElement;
+          if (active !== body && !element.contains(active)) return;
+          const rows = this.renderedRows();
+          const anchor = rows[Math.min(index, rows.length - 1)]?.nativeElement.querySelector('a');
+          (anchor ?? this.panel()?.nativeElement)?.focus();
+        },
+        { injector: this.injector },
+      );
     }
   }
 
