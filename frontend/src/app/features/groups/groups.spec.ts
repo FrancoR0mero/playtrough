@@ -233,10 +233,13 @@ describe('Groups', () => {
       expect(summary).toContain(value);
     }
     http.expectNone(url + '/42/members');
+    expect(root.textContent).toContain('El propietario del grupo revisa las solicitudes');
+    button(root, 'Solicitar acceso').focus();
     button(root, 'Solicitar acceso').click();
     http.expectOne({ method: 'PUT', url: url + '/42/membership' }).flush({ status: 'pending' });
     harness.detectChanges();
     expect(root.textContent).toContain('Solicitud pendiente');
+    expect(document.activeElement?.textContent?.trim()).toBe('Solicitud enviada.');
     http.expectNone(url + '/42/members');
 
     button(root, 'Cancelar solicitud').click();
@@ -456,6 +459,8 @@ describe('Groups', () => {
     http.expectOne(url + '/42/members').flush({ items: [ownerMember], nextCursor: null });
     http.expectOne(url + '/42/join-requests').flush({ items: [], nextCursor: null });
     expect(root.querySelector('a[href="/groups/42/edit"]')).not.toBeNull();
+    expect(button(root, 'Eliminar grupo').closest('details')?.open).toBe(false);
+    button(root, 'Eliminar grupo').closest('details')!.open = true;
     button(root, 'Eliminar grupo').click();
     harness.detectChanges();
     http.expectNone({ method: 'DELETE', url: url + '/42' });
