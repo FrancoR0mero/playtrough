@@ -48,6 +48,8 @@
         @if (result.items.length) {
           <ul class="games">
             @for (game of result.items; track game.gameId) {
+              @let feedback = feedbackStates().get(game.gameId);
+              @let ratingUnavailable = loading() || generating() || feedback === 'saving';
               <li>
                 <span class="cover" aria-hidden="true">
                   @if (game.coverUrl; as url) {
@@ -81,13 +83,13 @@
                     class="feedback"
                     role="group"
                     [attr.aria-label]="'Valoración de ' + game.name"
-                    [attr.aria-busy]="savingFeedback() === game.gameId"
+                    [attr.aria-busy]="feedback === 'saving'"
                   >
                     <button
                       type="button"
                       class="feedback-button"
                       [attr.aria-pressed]="game.isHelpful === true"
-                      [attr.aria-disabled]="loading() || generating() || savingFeedback() !== null"
+                      [attr.aria-disabled]="ratingUnavailable"
                       (click)="rate(game, true)"
                     >
                       Me sirvió
@@ -96,13 +98,30 @@
                       type="button"
                       class="feedback-button"
                       [attr.aria-pressed]="game.isHelpful === false"
-                      [attr.aria-disabled]="loading() || generating() || savingFeedback() !== null"
+                      [attr.aria-disabled]="ratingUnavailable"
                       (click)="rate(game, false)"
                     >
                       No me sirvió
                     </button>
                   </div>
-                  @if (feedbackError() === game.gameId) {
+                  <p
+                    role="status"
+                    class="feedback-status"
+                    [class.sr-only]="!feedback || feedback === 'error'"
+                  >
+                    @switch (feedback) {
+                      @case ('saving') {
+                        Guardando…
+                      }
+                      @case ('saved') {
+                        Valoración guardada.
+                      }
+                      @case ('cleared') {
+                        Valoración eliminada.
+                      }
+                    }
+                  </p>
+                  @if (feedback === 'error') {
                     <p class="feedback-error" role="alert">
                       No pudimos guardar tu valoración. Volvé a elegir una opción.
                     </p>
@@ -168,7 +187,7 @@
           #refreshState
           type="button"
           class="secondary"
-          [disabled]="loading() || generating() || checkingQuota() || savingFeedback() !== null"
+          [disabled]="loading() || generating() || checkingQuota() || savingFeedback()"
           (click)="load(refreshState)"
         >
           Actualizar estado

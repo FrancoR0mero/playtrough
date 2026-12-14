@@ -169,9 +169,13 @@ describe('Panel de recomendaciones', () => {
     helpful.click();
     const clear = http.expectOne({ method: 'PUT', url: feedbackUrl });
     expect(clear.request.body).toEqual({ isHelpful: null });
+    render();
+    expect(panel.textContent).toContain('Guardando…');
+    expect(helpful.getAttribute('aria-pressed')).toBe('true');
     clear.flush(null, { status: 204, statusText: 'No Content' });
     render();
     expect(helpful.getAttribute('aria-pressed')).toBe('false');
+    expect(panel.textContent).toContain('Valoración eliminada.');
 
     unhelpful.click();
     const vote = http.expectOne({ method: 'PUT', url: feedbackUrl });
@@ -179,6 +183,7 @@ describe('Panel de recomendaciones', () => {
     vote.flush(null, { status: 204, statusText: 'No Content' });
     render();
     expect(unhelpful.getAttribute('aria-pressed')).toBe('true');
+    expect(panel.textContent).toContain('Valoración guardada.');
 
     helpful.click();
     http.expectOne({ method: 'PUT', url: feedbackUrl }).flush(null, {
@@ -191,6 +196,31 @@ describe('Panel de recomendaciones', () => {
       'No pudimos guardar tu valoración',
     );
     http.expectNone(`${url}/quota`);
+  });
+
+  it('keeps feedback available on other suggestions while a vote is pending', async () => {
+    const panel = await open();
+    getState({
+      ...generation,
+      items: [...generation.items, { ...generation.items[0], gameId: 43, name: 'Otro juego' }],
+    });
+    const likes = [...panel.querySelectorAll<HTMLButtonElement>('.feedback-button')].filter(
+      (button) => button.textContent?.trim() === 'Me sirvió',
+    );
+    likes[0].click();
+    render();
+    expect(likes[0].getAttribute('aria-disabled')).toBe('true');
+    expect(likes[1].getAttribute('aria-disabled')).toBe('false');
+    likes[1].click();
+    const feedbackUrl = `${url}/generations/8/items`;
+    http
+      .expectOne(`${feedbackUrl}/43/feedback`)
+      .flush(null, { status: 204, statusText: 'No Content' });
+    http
+      .expectOne(`${feedbackUrl}/42/feedback`)
+      .flush(null, { status: 204, statusText: 'No Content' });
+    render();
+    expect(likes.map((button) => button.getAttribute('aria-pressed'))).toEqual(['true', 'true']);
   });
 
   it('shows stale and exhausted states and recovers quota by reading it again', async () => {

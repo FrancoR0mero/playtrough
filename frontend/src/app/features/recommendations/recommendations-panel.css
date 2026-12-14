@@ -188,9 +188,15 @@ h2 {
   cursor: progress;
 }
 
+.feedback-status,
 .feedback-error {
   margin-top: 0.4rem;
-  color: #fecaca;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.feedback-error {
+  color: var(--control-error);
 }
 
 @media (max-width: 479px) {
@@ -207,6 +213,7 @@ h2 {
 
   .reason,
   .feedback,
+  .feedback-status,
   .feedback-error {
     grid-column: 1 / -1;
   }

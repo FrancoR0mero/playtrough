@@ -43,6 +43,8 @@ const REQUEST_ERRORS: Partial<Record<string, string>> = {
   recommendations_unavailable: 'Las recomendaciones no están disponibles en este momento.',
 };
 
+type FeedbackState = 'saving' | 'saved' | 'cleared' | 'error';
+
 @Component({
   selector: 'app-recommendations-panel',
   imports: [DatePipe],
@@ -72,8 +74,10 @@ export class RecommendationsPanel implements OnInit {
   protected readonly loadError = signal(false);
   protected readonly quotaError = signal(false);
   protected readonly actionError = signal('');
-  protected readonly savingFeedback = signal<number | null>(null);
-  protected readonly feedbackError = signal<number | null>(null);
+  protected readonly feedbackStates = signal<ReadonlyMap<number, FeedbackState>>(new Map());
+  protected readonly savingFeedback = computed(() =>
+    Array.from(this.feedbackStates().values()).includes('saving'),
+  );
   protected readonly source = signal<RecommendationResponse['source'] | null>(null);
   protected readonly failedCovers = signal<ReadonlySet<string>>(new Set());
   private readonly retryOperation = signal<RecommendationOperation | null>(null);
@@ -85,7 +89,7 @@ export class RecommendationsPanel implements OnInit {
       !this.loading() &&
       !this.loadError() &&
       !this.generating() &&
-      this.savingFeedback() === null &&
+      !this.savingFeedback() &&
       !this.checkingQuota() &&
       !this.quotaError() &&
       this.quota()?.canGenerate === true,
@@ -102,18 +106,13 @@ export class RecommendationsPanel implements OnInit {
   }
 
   protected load(trigger?: HTMLButtonElement): void {
-    if (
-      this.loading() ||
-      this.generating() ||
-      this.checkingQuota() ||
-      this.savingFeedback() !== null
-    )
+    if (this.loading() || this.generating() || this.checkingQuota() || this.savingFeedback())
       return;
     const origin = this.focusOrigin(trigger);
     this.loading.set(true);
     this.loadError.set(false);
     this.actionError.set('');
-    this.feedbackError.set(null);
+    this.feedbackStates.set(new Map());
     forkJoin({ current: this.api.current(), quota: this.api.quota() })
       .pipe(
         takeUntilDestroyed(this.destroy),
@@ -156,7 +155,7 @@ export class RecommendationsPanel implements OnInit {
       .subscribe({
         next: (response) => {
           this.retryOperation.set(null);
-          this.feedbackError.set(null);
+          this.feedbackStates.set(new Map());
           this.generation.set(response.generation);
           this.source.set(response.source);
           this.revealResults(origin);
@@ -217,20 +216,21 @@ export class RecommendationsPanel implements OnInit {
 
   protected rate(game: RecommendedGame, helpful: boolean): void {
     const generation = this.generation();
-    if (!generation || this.loading() || this.generating() || this.savingFeedback() !== null)
+    if (
+      !generation ||
+      this.loading() ||
+      this.generating() ||
+      this.feedbackStates().get(game.gameId) === 'saving'
+    )
       return;
 
     const isHelpful = game.isHelpful === helpful ? null : helpful;
-    this.savingFeedback.set(game.gameId);
-    this.feedbackError.set(null);
+    this.setFeedbackState(game.gameId, 'saving');
     this.api
       .setFeedback(generation.id, game.gameId, isHelpful)
-      .pipe(
-        takeUntilDestroyed(this.destroy),
-        finalize(() => this.savingFeedback.set(null)),
-      )
+      .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
-        next: () =>
+        next: () => {
           this.generation.update((current) =>
             current?.id === generation.id
               ? {
@@ -240,9 +240,15 @@ export class RecommendationsPanel implements OnInit {
                   ),
                 }
               : current,
-          ),
-        error: () => this.feedbackError.set(game.gameId),
+          );
+          this.setFeedbackState(game.gameId, isHelpful === null ? 'cleared' : 'saved');
+        },
+        error: () => this.setFeedbackState(game.gameId, 'error'),
       });
+  }
+
+  private setFeedbackState(gameId: number, state: FeedbackState): void {
+    this.feedbackStates.update((states) => new Map(states).set(gameId, state));
   }
 
   private updateQuota(): void {
