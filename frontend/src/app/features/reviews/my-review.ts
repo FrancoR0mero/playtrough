@@ -31,6 +31,7 @@ import { normalizeReviewText, reviewTextLength } from './review-text';
 })
 export class MyReviewComponent implements OnChanges {
   @Input({ required: true }) gameId!: number;
+  @Input() initialReview: MyReviewDto | null | undefined;
   readonly editingChange = output<boolean>();
   readonly summaryInvalidated = output<void>();
   private readonly reviews = inject(ReviewService);
@@ -113,6 +114,13 @@ export class MyReviewComponent implements OnChanges {
     this.discard.set(false);
     this.expanded.set(false);
     this.editing.set(false);
+    if (this.initialReview !== undefined) {
+      this.mine.set(this.initialReview);
+      this.loaded.set(true);
+      this.open();
+      this.focus('review-editor-title');
+      return;
+    }
     this.editingChange.emit(false);
     this.load();
   }

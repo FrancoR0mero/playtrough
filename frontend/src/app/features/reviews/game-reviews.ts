@@ -1,4 +1,4 @@
-import { Location } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -8,6 +8,7 @@ import {
   Injector,
   OnInit,
   afterNextRender,
+  computed,
   inject,
   signal,
   viewChild,
@@ -23,6 +24,7 @@ import { GameDetail } from '../games/models/game';
 import { GameCatalogService } from '../games/services/game-catalog';
 import { ReactionButtonsComponent } from '../reactions/reaction-buttons';
 import { MyReviewDto, PublicReviewDto, RatingSummary, ReviewSort } from './models/review';
+import { MyReviewComponent } from './my-review';
 import { RatingSummaryComponent } from './rating-summary';
 import { ReviewContentComponent } from './review-content';
 import { reviewErrorCode } from './review-error';
@@ -51,6 +53,8 @@ const PAGE_SIZE = 20;
     UserAvatarComponent,
     PremiumBadgeComponent,
     ReactionButtonsComponent,
+    MyReviewComponent,
+    NgTemplateOutlet,
   ],
   templateUrl: './game-reviews.html',
   styleUrl: '../../shared/components/premium-badge/premium-themes.css',
@@ -79,11 +83,18 @@ export class GameReviewsComponent implements OnInit {
   private failedPage = 1;
   protected readonly detail = signal<GameDetail | null>(null);
   protected readonly mine = signal<MyReviewDto | null>(null);
+  protected readonly editing = signal(false);
+  protected readonly editorInitial = signal<MyReviewDto | null>(null);
+  protected readonly editorNotice = signal('');
+  private readonly editorTrigger = viewChild<ElementRef<HTMLButtonElement>>('editorTrigger');
   protected readonly ownReactions = signal<PublicReviewDto | null>(null);
   protected readonly loadingOwnReactions = signal(false);
   protected readonly ownReactionsError = signal(false);
   protected readonly reactionNotice = signal('');
   protected readonly items = signal<PublicReviewDto[]>([]);
+  protected readonly playerItems = computed(() =>
+    this.mine() ? this.items().filter((review) => !review.isMine) : this.items(),
+  );
   protected readonly summary = signal<RatingSummary>({ average: null, count: 0 });
   protected readonly sorts = SORTS;
   protected readonly sort = new FormControl<ReviewSort>('recent', { nonNullable: true });
@@ -132,6 +143,11 @@ export class GameReviewsComponent implements OnInit {
       if (change.gameId !== this.detail()?.id) return;
       this.mineRequest?.unsubscribe();
       this.mine.set(change.type === 'deleted' ? null : change.review);
+      if (this.editing() && change.type !== 'deleted') {
+        this.editorNotice.set(
+          change.type === 'created' ? 'Reseña publicada' : 'Reseña actualizada',
+        );
+      }
       if (this.ownReactions()?.id !== this.mine()?.id) this.ownReactions.set(null);
       this.errors.mine.set(null);
       this.summary.set(change.ratingSummary);
@@ -156,6 +172,8 @@ export class GameReviewsComponent implements OnInit {
     this.missingReviews.clear();
     this.detail.set(null);
     this.mine.set(null);
+    this.editing.set(false);
+    this.editorNotice.set('');
     this.items.set([]);
     this.listLoaded.set(false);
     this.hasMore.set(false);
@@ -225,6 +243,18 @@ export class GameReviewsComponent implements OnInit {
 
   protected loadMore(): void {
     if (this.hasMore()) this.loadPage(this.page + 1);
+  }
+
+  protected openEditor(): void {
+    this.editorNotice.set('');
+    this.editorInitial.set(this.mine());
+    this.editing.set(true);
+  }
+
+  protected editorChanged(editing: boolean): void {
+    if (editing) return;
+    this.editing.set(false);
+    afterNextRender(() => this.editorTrigger()?.nativeElement.focus(), { injector: this.injector });
   }
   protected retryList(): void {
     this.loadPage(this.failedPage);
