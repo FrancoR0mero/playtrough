@@ -281,7 +281,13 @@ describe('Game reviews screen', () => {
     expect(fixture.nativeElement.querySelectorAll('[data-review-id]')).toHaveLength(1);
     expect(el('[data-review-id="1"]')).toBeNull();
     expect(el('[data-review-id="2"] app-star-rating .score').textContent).toContain('5 / 5');
-    expect(el<HTMLButtonElement>('[data-my-review] [data-reaction="like"]').disabled).toBe(true);
+    expect(el('[data-my-review] button[data-reaction]')).toBeNull();
+    expect(el('[data-my-review] [data-review-reaction-count="like"]').textContent).toContain(
+      'Me gusta (7)',
+    );
+    expect(el('[data-my-review] [data-review-reaction-count="dislike"]').textContent).toContain(
+      'No me gusta (3)',
+    );
     expect(el('textarea')).toBeNull();
     expect(
       el('[data-my-review]').compareDocumentPosition(el('[data-review-id="2"]')) &
@@ -341,7 +347,7 @@ describe('Game reviews screen', () => {
       ratingSummary: DETAIL.ratingSummary,
     });
     fixture.detectChanges();
-    expect(el('[data-my-review] [data-reaction="like"]').getAttribute('aria-label')).toBe(
+    expect(el('[data-my-review] [data-review-reaction-count="like"]').textContent).toContain(
       'Me gusta (7)',
     );
     expect(el('[data-review-id="3"]')).toBeNull();
@@ -358,7 +364,7 @@ describe('Game reviews screen', () => {
     });
     fixture.detectChanges();
     expect(el('[data-review-id="1"]')).toBeNull();
-    expect(el('[data-my-review] [data-reaction="like"]').getAttribute('aria-label')).toBe(
+    expect(el('[data-my-review] [data-review-reaction-count="like"]').textContent).toContain(
       'Me gusta (7)',
     );
   });
@@ -369,6 +375,10 @@ describe('Game reviews screen', () => {
     flushMine();
     flushList([PUBLIC, { ...PUBLIC, id: 3 }]);
     const chosen = el<HTMLButtonElement>('[data-review-id="2"] [data-reaction="like"]');
+    expect(chosen.textContent).toContain('Me gusta');
+    expect(el('[data-review-id="2"] [data-reaction="dislike"]').textContent).toContain(
+      'No me gusta',
+    );
     const other = el<HTMLButtonElement>('[data-review-id="3"] [data-reaction="like"]');
     chosen.click();
     fixture.detectChanges();
@@ -401,7 +411,7 @@ describe('Game reviews screen', () => {
     sort('helpful');
     expect(stale.cancelled).toBe(true);
     flushList([OWN_PUBLIC, PUBLIC]);
-    expect(el('[data-my-review] [data-reaction="like"]').getAttribute('aria-label')).toBe(
+    expect(el('[data-my-review] [data-review-reaction-count="like"]').textContent).toContain(
       'Me gusta (7)',
     );
     http.expectNone((request) => request.url === listUrl);
