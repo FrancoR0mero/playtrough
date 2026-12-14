@@ -81,7 +81,9 @@ describe('Personal library screen', () => {
     return fixture.nativeElement.querySelector(selector);
   }
   function button(action: string): HTMLButtonElement {
-    return element<HTMLButtonElement>(`[data-action="${action}"]`)!;
+    const selector = `[data-action="${action}"]`;
+    return (element<HTMLButtonElement>(selector) ??
+      document.querySelector<HTMLButtonElement>(`[role="menu"] ${selector}`))!;
   }
   function click(action: string): void {
     button(action).click();
@@ -107,7 +109,7 @@ describe('Personal library screen', () => {
   }
   function choose(status: string, index = 0): void {
     openMenu(index);
-    element<HTMLButtonElement>(`[role="menu"] [data-status="${status}"]`)!.click();
+    document.querySelector<HTMLButtonElement>(`[role="menu"] [data-status="${status}"]`)!.click();
     fixture.detectChanges();
   }
 
@@ -637,6 +639,7 @@ describe('Personal library screen', () => {
     fixture.detectChanges();
     http.expectOne(`${url}/games/17`).flush(LIBRARY_GAMES[0]);
     await fixture.whenStable();
+    (document.querySelector('[data-action="choose-completed"]') as HTMLButtonElement).click();
     (document.querySelector('[data-action="save-library"]') as HTMLButtonElement).click();
     http
       .expectOne(`${url}/17/status`)
