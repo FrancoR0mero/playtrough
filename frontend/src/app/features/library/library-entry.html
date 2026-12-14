@@ -100,31 +100,56 @@
           type="button"
           data-action="toggle-date"
           (click)="toggleDate()"
+          [disabled]="!hasStatusChange()"
           [attr.aria-expanded]="showDate()"
           aria-controls="library-date-fields"
-          class="ui-button mt-4 px-2 py-2 text-sm text-violet-300 underline underline-offset-4"
+          class="ui-button mt-4 min-h-11 px-2 py-2 text-sm text-violet-300 underline underline-offset-4 disabled:opacity-60"
         >
           {{ showDate() ? 'No indicar fecha' : 'Indicar fecha' }}
         </button>
+        @if (entry() && !hasStatusChange()) {
+          <p class="text-sm text-slate-400">
+            Elegí otro estado para registrar una fecha de cambio.
+          </p>
+        }
         <div id="library-date-fields">
           @if (showDate()) {
             <label for="library-occurred-on" class="mt-2 block text-sm text-slate-200"
-              >¿Cuándo?</label
+              >Fecha del cambio de estado</label
             >
             <input
               id="library-occurred-on"
+              data-action="library-date"
               type="date"
               [formControl]="date"
+              [min]="minimumDate()"
               [max]="today"
+              [attr.aria-invalid]="dateError() ? 'true' : null"
+              [attr.aria-describedby]="
+                dateError() ? 'library-date-hint library-date-error' : 'library-date-hint'
+              "
+              (input)="dateError.set(null)"
               class="ui-input mt-2 w-full border text-white [color-scheme:dark] sm:w-auto"
             />
+            <p id="library-date-hint" class="mt-2 text-sm text-slate-400">
+              @if (entry()) {
+                Desde el {{ formatDate(minimumDate()) }} hasta hoy.
+              } @else {
+                Elegí «No indicar fecha» para registrar hoy.
+              }
+            </p>
+            @if (dateError()) {
+              <p id="library-date-error" role="alert" class="mt-2 text-sm text-red-200">
+                {{ dateError() }}
+              </p>
+            }
           }
         </div>
         <button
           type="button"
           data-action="save-library"
           (click)="save()"
-          [disabled]="blocked() || !status.value"
+          [disabled]="blocked() || !hasStatusChange()"
           class="ui-button mt-4 block min-h-11 w-full bg-accent px-4 py-2 font-semibold text-white disabled:opacity-50"
         >
           {{
