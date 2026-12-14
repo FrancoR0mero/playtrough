@@ -1,15 +1,15 @@
-<section class="page-container" aria-labelledby="group-form-title">
+<section #section class="page-container" aria-labelledby="group-form-title">
   <a
     [routerLink]="editId() ? ['/groups', editId()] : ['/groups']"
     [queryParams]="listQuery()"
     class="inline-flex min-h-11 items-center text-sm text-indigo-300 underline"
     >{{ editId() ? 'Volver al grupo' : 'Volver a grupos' }}</a
   >
-  <h1 id="group-form-title" class="page-heading mt-3 text-white">
+  <h1 id="group-form-title" tabindex="-1" class="page-heading mt-3 w-fit text-white">
     {{ editId() ? 'Editar grupo' : 'Crear grupo' }}
   </h1>
 
-  @if (groupLoading()) {
+  @if (groupLoading() && !conflict()) {
     <p role="status" class="mt-4 text-sm text-slate-300">Cargando grupo…</p>
   } @else if (groupError()) {
     <p role="alert" class="mt-4 text-sm text-red-300">{{ groupError() }}</p>
@@ -22,7 +22,7 @@
     </button>
   } @else {
     <form [formGroup]="form" (ngSubmit)="save()" class="mt-6 max-w-2xl" novalidate>
-      <fieldset [disabled]="saving()" class="grid gap-5">
+      <fieldset [disabled]="saving() || groupLoading()" class="grid gap-5">
         <div>
           <label for="group-name" class="text-sm font-medium text-slate-200">Nombre</label>
           <input
@@ -89,31 +89,42 @@
               }
             </p>
           </div>
-          <label class="flex min-w-0 flex-col gap-2 text-sm font-medium text-slate-200">
-            Privacidad
+          <div class="flex min-w-0 flex-col gap-2 text-sm">
+            <label for="group-privacy" class="font-medium text-slate-200">Privacidad</label>
             <select
+              id="group-privacy"
               formControlName="privacy"
+              aria-describedby="group-privacy-hint"
               class="min-h-11 rounded-lg border border-slate-600 bg-slate-900 px-3 text-base text-white"
             >
               <option value="public">Público</option>
               <option value="private">Privado</option>
             </select>
-            @if (editId()) {
-              <span class="text-sm font-normal text-slate-300"
-                >Los miembros actuales conservan el acceso.</span
-              >
-            }
-          </label>
+            <p id="group-privacy-hint" class="text-slate-300">
+              {{
+                form.controls.privacy.value === 'private'
+                  ? 'Las personas tienen que solicitar acceso. El propietario decide si las acepta.'
+                  : 'Cualquier jugador con sesión iniciada puede unirse directamente.'
+              }}
+              @if (editId()) {
+                Los miembros actuales conservan el acceso.
+              }
+            </p>
+          </div>
         </div>
         @if (catalog(); as classification) {
-          <fieldset class="min-w-0" aria-describedby="group-subgenres-hint">
+          @let invalidSubgenres =
+            !!genreId() &&
+            form.controls.subgenreIds.touched &&
+            !form.controls.subgenreIds.value.length &&
+            !keepsExistingGenre();
+          <fieldset
+            [attr.id]="invalidSubgenres ? 'group-subgenres-invalid' : null"
+            class="min-w-0"
+            aria-describedby="group-subgenres-hint"
+          >
             <legend class="text-sm font-medium text-slate-200">Subgéneros</legend>
-            @if (
-              genreId() &&
-              form.controls.subgenreIds.touched &&
-              !form.controls.subgenreIds.value.length &&
-              !keepsExistingGenre()
-            ) {
+            @if (invalidSubgenres) {
               <p id="group-subgenres-hint" role="alert" class="mt-1 text-sm text-red-300">
                 Elegí al menos un subgénero.
               </p>
@@ -172,21 +183,47 @@
         </p>
       }
       @if (error()) {
-        <p role="alert" class="mt-4 text-sm text-red-300">{{ error() }}</p>
-        @if (conflict()) {
+        <p id="group-save-error" tabindex="-1" role="alert" class="mt-4 w-fit text-sm text-red-300">
+          {{ error() }}
+        </p>
+      }
+      @if (conflict()) {
+        <div class="mt-3 flex flex-wrap gap-3">
           <button
             type="button"
-            (click)="reloadGroup()"
-            class="min-h-11 text-sm text-indigo-300 underline"
+            (click)="copyDraft()"
+            class="ui-button min-h-11 border border-slate-600 px-4 text-white"
           >
-            Cargar versión actual
+            Copiar borrador
           </button>
+          <button
+            type="button"
+            (click)="confirmReload()"
+            [disabled]="groupLoading()"
+            class="ui-button min-h-11 border border-slate-600 px-4 text-white"
+          >
+            {{ groupLoading() ? 'Cargando versión actual…' : 'Cargar versión actual' }}
+          </button>
+        </div>
+        <p role="status" class="mt-2 text-sm text-slate-300">{{ copyNotice() }}</p>
+        @if (draftCopy()) {
+          <label for="group-draft-copy" class="mt-3 block text-sm font-medium text-white"
+            >Borrador</label
+          >
+          <textarea
+            id="group-draft-copy"
+            readonly
+            [value]="draftCopy()"
+            rows="6"
+            class="ui-input mt-2 block w-full border"
+          ></textarea>
         }
       }
       <button
         type="submit"
-        [disabled]="saving() || catalogLoading() || catalogError() || conflict()"
-        class="ui-button mt-6 min-h-11 bg-accent px-5 text-white disabled:opacity-60"
+        [disabled]="catalogLoading() || catalogError() || conflict()"
+        [attr.aria-disabled]="saving() || catalogLoading() || catalogError() || conflict()"
+        class="ui-button mt-6 min-h-11 bg-accent px-5 text-white aria-disabled:opacity-60"
       >
         @if (editId()) {
           {{ saving() ? 'Guardando cambios…' : 'Guardar cambios' }}

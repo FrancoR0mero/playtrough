@@ -1,4 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
+import { Clipboard } from '@angular/cdk/clipboard';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { NavigationEnd, provideRouter, Router } from '@angular/router';
@@ -153,6 +154,7 @@ describe('Groups', () => {
     submit(root);
     harness.detectChanges();
     expect(root.textContent).toContain('Ingresá un nombre');
+    expect(document.activeElement?.id).toBe('group-name');
     http.expectNone(url);
 
     changeField(root, 'name', ' Club Retro ', 'input');
@@ -165,6 +167,7 @@ describe('Groups', () => {
     expect(root.querySelector('[role="alert"]')?.textContent).toContain(
       'Elegí al menos un subgénero',
     );
+    expect(document.activeElement).toBe(checkbox(root, 'jrpg'));
     checkbox(root, 'jrpg').click();
     checkbox(root, 'soulslike').click();
     checkbox(root, 'retro').click();
@@ -385,13 +388,39 @@ describe('Groups', () => {
     harness.detectChanges();
     expect(name.value).toBe('Mi borrador');
     expect(button(root, 'Guardar cambios').disabled).toBe(true);
+    expect(document.activeElement?.id).toBe('group-save-error');
+    const copy = vi.spyOn(TestBed.inject(Clipboard), 'copy').mockReturnValue(false);
+    button(root, 'Copiar borrador').click();
+    harness.detectChanges();
+    expect(copy).toHaveBeenCalledWith(expect.stringContaining('Nombre: Mi borrador'));
+    expect(root.querySelector<HTMLTextAreaElement>('#group-draft-copy')?.value).toContain('Retro');
 
     button(root, 'Cargar versión actual').click();
+    harness.detectChanges();
+    http.expectNone(url + '/42');
+    document
+      .querySelector<HTMLButtonElement>('app-group-confirmation [data-action="cancel"]')!
+      .click();
+    harness.detectChanges();
+    expect(name.value).toBe('Mi borrador');
+
+    button(root, 'Cargar versión actual').click();
+    harness.detectChanges();
+    confirmDialog().click();
+    http.expectOne(url + '/42').flush(null, { status: 503, statusText: 'Unavailable' });
+    harness.detectChanges();
+    expect(name.value).toBe('Mi borrador');
+    expect(root.textContent).toContain('Tu borrador sigue disponible');
+
+    button(root, 'Cargar versión actual').click();
+    harness.detectChanges();
+    confirmDialog().click();
     http
       .expectOne(url + '/42')
       .flush({ ...profile, name: 'Versión actual' }, { headers: { ETag: updatedVersion } });
     harness.detectChanges();
     expect(root.querySelector<HTMLInputElement>('#group-name')?.value).toBe('Versión actual');
+    expect(document.activeElement?.id).toBe('group-name');
     changeField(root, 'name', 'Grupo editado', 'input');
     submit(root);
     const ready = http.expectOne({ method: 'PUT', url: url + '/42' });
