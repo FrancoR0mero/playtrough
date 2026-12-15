@@ -5,9 +5,12 @@
       class="inline-flex min-h-11 items-center text-sm text-indigo-300 underline"
       >Volver a la cola</a
     >
-    <h1 id="policy-title" class="page-heading text-white">Política de moderación por IA</h1>
+    <h1 id="policy-title" tabindex="-1" class="page-heading text-white">
+      Política de moderación por IA
+    </h1>
+    <div class="mt-3"><app-moderation-admin-nav /></div>
   </header>
-  <div class="mt-5 max-w-4xl" [attr.aria-busy]="busy()">
+  <div class="mt-5 max-w-4xl">
     @if (notice(); as message) {
       <p
         [attr.role]="message.error ? 'alert' : 'status'"
@@ -33,7 +36,9 @@
     @if (settings(); as data) {
       <dl class="mb-6 flex flex-wrap gap-x-8 gap-y-2 text-sm">
         <div>
-          <dt class="text-slate-400">Versión vigente</dt>
+          <dt class="text-slate-400">
+            {{ conflict() ? 'Versión del borrador' : 'Versión vigente' }}
+          </dt>
           <dd class="font-semibold text-white">v{{ data.current.id }}</dd>
         </div>
         <div>
@@ -66,22 +71,102 @@
         </p>
       }
       @if (conflict()) {
-        <button
-          type="button"
-          class="ui-button mb-5 min-h-11 border border-slate-600 px-4"
-          [disabled]="busy()"
-          (click)="load()"
+        <section
+          class="mb-5 rounded-lg border border-slate-700 p-4"
+          aria-labelledby="policy-comparison"
         >
-          Cargar versión vigente
-        </button>
+          <h2 id="policy-comparison" tabindex="-1" class="text-lg font-semibold text-white">
+            Comparar versiones
+          </h2>
+          @if (latest(); as current) {
+            <p class="mt-1 text-sm text-slate-300">
+              Versión vigente v{{ current.current.id }}. La comparación muestra qué cambiaría si
+              publicás tu borrador.
+            </p>
+            <ng-container
+              [ngTemplateOutlet]="diff"
+              [ngTemplateOutletContext]="{ $implicit: comparison() }"
+            />
+            <div class="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                class="ui-button min-h-11 bg-accent px-4 text-white"
+                (click)="useLatest(true)"
+              >
+                Conservar mi borrador
+              </button>
+              <button
+                type="button"
+                class="ui-button min-h-11 border border-slate-600 px-4"
+                (click)="useLatest(false)"
+              >
+                Descartar borrador y cargar vigente
+              </button>
+            </div>
+          } @else {
+            <button
+              id="compare-policy"
+              type="button"
+              class="ui-button mt-3 min-h-11 border border-slate-600 px-4"
+              [disabled]="busy()"
+              (click)="load(true)"
+            >
+              {{ busy() ? 'Cargando versión vigente…' : 'Comparar con la versión vigente' }}
+            </button>
+          }
+        </section>
       }
-      <form [formGroup]="form" (ngSubmit)="save()">
-        <fieldset [disabled]="busy() || conflict()" class="space-y-6">
+      @if (preview(); as changes) {
+        <section
+          class="mb-5 rounded-lg border border-indigo-400/50 p-4"
+          aria-labelledby="policy-preview"
+          [attr.aria-busy]="busy()"
+        >
+          <h2 id="policy-preview" tabindex="-1" class="text-lg font-semibold text-white">
+            Cambios antes de publicar
+          </h2>
+          <p class="mt-1 text-sm text-slate-300">
+            Se creará una nueva versión a partir de v{{ data.current.id }}.
+          </p>
+          @if (form.controls.automaticHideEnabled.value && !data.current.automaticHideEnabled) {
+            <p class="mt-2 text-sm text-amber-200">
+              Al habilitar el análisis, la nueva política podrá ocultar contenido automáticamente
+              cuando alcance los umbrales definidos.
+            </p>
+          }
+          <ng-container
+            [ngTemplateOutlet]="diff"
+            [ngTemplateOutletContext]="{ $implicit: changes }"
+          />
+          <div class="mt-4 flex flex-wrap gap-2">
+            <button
+              type="button"
+              [disabled]="busy()"
+              class="ui-button min-h-11 border border-slate-600 px-4"
+              (click)="closePreview()"
+            >
+              Seguir editando
+            </button>
+            <button
+              type="button"
+              [disabled]="busy()"
+              class="ui-button min-h-11 bg-accent px-4 text-white"
+              (click)="save()"
+            >
+              {{ busy() ? 'Publicando…' : 'Publicar nueva versión' }}
+            </button>
+          </div>
+        </section>
+      }
+      <form [formGroup]="form" (ngSubmit)="review()">
+        <fieldset [disabled]="busy() || conflict() || !!preview()" class="min-w-0 space-y-6">
           <section
             aria-labelledby="policy-behavior"
             class="rounded-lg border border-slate-700 bg-slate-900/40 p-4 sm:p-5"
           >
-            <h2 id="policy-behavior" class="text-lg font-semibold text-white">Comportamiento</h2>
+            <h2 id="policy-behavior" tabindex="-1" class="text-lg font-semibold text-white">
+              Comportamiento
+            </h2>
             <label class="mt-3 flex min-h-11 items-center gap-3">
               <input
                 type="checkbox"
@@ -106,9 +191,14 @@
                 type="checkbox"
                 class="size-4 shrink-0 accent-accent"
                 formControlName="automaticHideEnabled"
+                [attr.aria-invalid]="hideError() ? 'true' : null"
+                [attr.aria-describedby]="hideError() ? 'policy-hide-error' : null"
               />
               Permitir la ocultación automática al alcanzar su umbral
             </label>
+            @if (hideError()) {
+              <p id="policy-hide-error" class="ml-7 text-sm text-red-200">{{ hideError() }}</p>
+            }
           </section>
           <section aria-labelledby="policy-thresholds">
             <h2 id="policy-thresholds" class="text-lg font-semibold text-white">
@@ -128,32 +218,56 @@
                     >Categoría
                     <input
                       formControlName="category"
+                      [id]="'category-' + i"
+                      [attr.aria-invalid]="errors()[i]?.category ? 'true' : null"
+                      [attr.aria-describedby]="errors()[i]?.category ? 'category-error-' + i : null"
                       maxlength="64"
                       placeholder="harassment"
                       class="ui-input mt-1 min-h-11 w-full border border-slate-600 px-3"
                     />
+                    @if (errors()[i]?.category; as error) {
+                      <span [id]="'category-error-' + i" class="mt-1 block text-sm text-red-200">{{
+                        error
+                      }}</span>
+                    }
                   </label>
                   <label class="block text-sm"
                     >Revisión
                     <input
                       formControlName="reviewAt"
+                      [id]="'reviewAt-' + i"
+                      [attr.aria-invalid]="errors()[i]?.reviewAt ? 'true' : null"
+                      [attr.aria-describedby]="errors()[i]?.reviewAt ? 'reviewAt-error-' + i : null"
                       type="number"
                       min="0"
                       max="1"
                       step="any"
                       class="ui-input mt-1 min-h-11 w-full border border-slate-600 px-3"
                     />
+                    @if (errors()[i]?.reviewAt; as error) {
+                      <span [id]="'reviewAt-error-' + i" class="mt-1 block text-sm text-red-200">{{
+                        error
+                      }}</span>
+                    }
                   </label>
                   <label class="block text-sm"
                     >Ocultamiento
                     <input
                       formControlName="hideAt"
+                      [id]="'hideAt-' + i"
+                      [attr.aria-invalid]="errors()[i]?.hideAt ? 'true' : null"
+                      [attr.aria-describedby]="errors()[i]?.hideAt ? 'hideAt-error-' + i : null"
                       type="number"
                       min="0"
                       max="1"
                       step="any"
                       class="ui-input mt-1 min-h-11 w-full border border-slate-600 px-3"
                     />
+                    @if (errors()[i]?.hideAt; as error) {
+                      <span [id]="'hideAt-error-' + i" class="mt-1 block text-sm text-red-200">{{
+                        error
+                      }}</span>
+                    }
                   </label>
                   <button
                     type="button"
@@ -177,10 +291,11 @@
           </section>
           <div class="border-t border-slate-800 pt-5">
             <button
+              id="review-policy"
               type="submit"
               class="ui-button min-h-11 bg-accent px-4 text-white disabled:opacity-50"
             >
-              Publicar nueva versión
+              Revisar cambios
             </button>
           </div>
         </fieldset>
@@ -188,3 +303,22 @@
     }
   </div>
 </section>
+
+<ng-template #diff let-changes>
+  <dl class="mt-3 divide-y divide-slate-800 text-sm">
+    @for (change of changes; track $index) {
+      <div class="grid gap-1 py-2 sm:grid-cols-3">
+        <dt class="wrap-anywhere font-medium text-white">{{ change.label }}</dt>
+        <dd class="text-slate-300"><span class="font-medium">Vigente</span> {{ change.before }}</dd>
+        <dd class="text-indigo-100">
+          <span class="font-medium">Borrador</span> {{ change.after }}
+        </dd>
+      </div>
+    } @empty {
+      <div>
+        <dt>Comparación</dt>
+        <dd>El borrador coincide con la versión vigente.</dd>
+      </div>
+    }
+  </dl>
+</ng-template>

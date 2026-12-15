@@ -1,9 +1,9 @@
 <section class="page-container py-8" aria-labelledby="case-title">
   <a
-    routerLink="/moderation"
-    [queryParams]="queueLocation"
+    [routerLink]="auditDecision ? '/admin/moderation/decisions' : '/moderation'"
+    [queryParams]="returnLocation"
     class="inline-flex min-h-11 items-center rounded text-sm text-indigo-300 underline focus-visible:outline-2 focus-visible:outline-accent"
-    >Volver a la cola</a
+    >{{ auditDecision ? 'Volver a auditoría' : 'Volver a la cola' }}</a
   >
   <h1 id="case-title" class="page-heading mb-5 text-white">Detalle del caso</h1>
   @if (notice(); as message) {

@@ -6,11 +6,12 @@ import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ModerationAnalysisJob, ModerationApi } from './moderation-api';
 import { ANALYSIS_STATES, CONTENT_TYPES, RECOMMENDATIONS, label } from './moderation-labels';
+import { ModerationAdminNav } from './moderation-admin-nav';
 import { ModerationPager } from './moderation-pager';
 
 @Component({
   selector: 'app-moderation-analyses',
-  imports: [DatePipe, KeyValuePipe, RouterLink, ModerationPager],
+  imports: [DatePipe, KeyValuePipe, RouterLink, ModerationPager, ModerationAdminNav],
   templateUrl: './moderation-analyses.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -23,7 +24,7 @@ export class ModerationAnalysesPage {
   protected readonly label = label;
   protected readonly query = signal({ page: 1, status: '' });
   protected readonly requeuing = signal<string | null>(null);
-  protected readonly notice = signal<{ error: boolean; text: string } | null>(null);
+  protected readonly notice = signal<{ jobId: string; error: boolean; text: string } | null>(null);
   protected readonly result = rxResource({
     params: this.query,
     stream: ({ params }) => this.api.listAnalyses(params.page, params.status),
@@ -51,7 +52,7 @@ export class ModerationAnalysesPage {
       )
       .subscribe({
         next: () => {
-          this.notice.set({ error: false, text: 'El análisis volvió a la cola.' });
+          this.notice.set({ jobId: job.id, error: false, text: 'El análisis volvió a la cola.' });
           const { page, status } = this.query();
           if (status === 'failed' && page > 1 && this.result.value()?.items.length === 1)
             this.query.set({ page: page - 1, status });
@@ -61,6 +62,7 @@ export class ModerationAnalysesPage {
           const refresh =
             failure instanceof HttpErrorResponse && [404, 409].includes(failure.status);
           this.notice.set({
+            jobId: job.id,
             error: true,
             text:
               refresh && failure.error?.title
@@ -70,6 +72,10 @@ export class ModerationAnalysesPage {
           if (refresh) this.result.reload();
         },
       });
+  }
+
+  protected hasRow(id: string): boolean {
+    return this.result.hasValue() && this.result.value().items.some((item) => item.id === id);
   }
 
   protected failureLabel(failure: string) {

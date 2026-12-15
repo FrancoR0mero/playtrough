@@ -121,12 +121,15 @@ describe('Páginas de moderación', () => {
     const review = view.querySelector<HTMLInputElement>('[formControlName="reviewAt"]')!;
     review.value = '0.9';
     review.dispatchEvent(new Event('input', { bubbles: true }));
-    button(view, 'Publicar nueva versión').click();
+    button(view, 'Revisar cambios').click();
     render(fixture);
-    expect(view.querySelector('[role="alert"]')?.textContent).toContain('mayor o igual');
+    expect(view.textContent).toContain('mayor o igual');
     http.expectNone((request) => request.method === 'PUT');
     review.value = '0.6';
     review.dispatchEvent(new Event('input', { bubbles: true }));
+    button(view, 'Revisar cambios').click();
+    render(fixture);
+    http.expectNone((request) => request.method === 'PUT');
     button(view, 'Publicar nueva versión').click();
     const save = http.expectOne({ method: 'PUT', url });
     expect(save.request.body.expectedVersionId).toBe(1);
@@ -134,12 +137,16 @@ describe('Páginas de moderación', () => {
     save.flush({}, { status: 409, statusText: 'Conflict' });
     render(fixture);
     expect(view.querySelector('fieldset')?.disabled).toBe(true);
-    button(view, 'Cargar versión vigente').click();
+    button(view, 'Comparar con la versión vigente').click();
     http
       .expectOne({ method: 'GET', url })
       .flush({ ...data, current: { ...data.current, id: 2, analysisEnabled: false } });
     render(fixture);
     expect(view.textContent).toContain('v2');
+    expect(review.value).toBe('0.6');
+    button(view, 'Conservar mi borrador').click();
+    render(fixture);
+    expect(review.value).toBe('0.6');
     expect(view.textContent).toContain('En pausa');
     expect(view.querySelector('fieldset')?.disabled).toBe(false);
   });
@@ -385,6 +392,6 @@ describe('Páginas de moderación', () => {
     render(fixture);
     expect(view.textContent).toContain('Razón interna');
     expect(view.querySelector('a[href="/moderation/cases/11"]')).toBeNull();
-    expect(view.querySelector('a[href="/moderation/cases/12"]')).not.toBeNull();
+    expect(view.querySelector('a[href^="/moderation/cases/12?"]')).not.toBeNull();
   });
 });

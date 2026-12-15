@@ -20,7 +20,12 @@ import {
   REPORT_REASONS,
   label,
 } from './moderation-labels';
-import { queueParams, readQueueFilters } from './moderation-location';
+import {
+  auditParams,
+  queueParams,
+  readAuditFilters,
+  readQueueFilters,
+} from './moderation-location';
 import { ModerationPager } from './moderation-pager';
 
 @Component({
@@ -41,9 +46,11 @@ export class ModerationCasePage {
   );
   private confirmation: DialogRef<string, ConfirmDecision> | undefined;
 
-  protected readonly queueLocation = queueParams(
-    readQueueFilters(this.route.snapshot.queryParamMap),
-  );
+  private readonly routeQuery = this.route.snapshot.queryParamMap;
+  protected readonly auditDecision = this.auth.hasRole('Admin') ? this.routeQuery?.get('fromAudit') : null;
+  protected readonly returnLocation = this.auditDecision
+    ? { ...auditParams(readAuditFilters(this.routeQuery)), decision: this.auditDecision }
+    : queueParams(readQueueFilters(this.routeQuery));
   protected readonly page = signal(1);
   protected readonly busy = signal(false);
   protected readonly confirming = signal(false);
