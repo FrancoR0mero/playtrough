@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { BarController, BarElement, CategoryScale, Legend, LinearScale, Tooltip } from 'chart.js';
 import type { ChartData, ChartOptions } from 'chart.js';
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
-import { createPeriodReport, reportDateLabel } from './period-report';
+import { createPeriodReport, reportDateLabel, reportRangeLabel } from './period-report';
 import { ReportBreadcrumb } from './report-breadcrumb';
+import { ReportLoadState } from './report-load-state';
+import { ReportPeriodFilter } from './report-period-filter';
 import { ReportDownload } from './report-download';
 
 interface GameTrend {
@@ -28,7 +29,14 @@ const change = new Intl.NumberFormat('es-AR', { signDisplay: 'exceptZero' });
 
 @Component({
   selector: 'app-game-trends-report',
-  imports: [ReportBreadcrumb, BaseChartDirective, ReactiveFormsModule, RouterLink, ReportDownload],
+  imports: [
+    ReportLoadState,
+    ReportPeriodFilter,
+    ReportBreadcrumb,
+    BaseChartDirective,
+    RouterLink,
+    ReportDownload,
+  ],
   providers: [
     provideCharts({
       registerables: [BarController, BarElement, CategoryScale, Legend, LinearScale, Tooltip],
@@ -42,12 +50,14 @@ export class GameTrendsReportPage {
   protected readonly period = createPeriodReport<GameTrendsReport>(
     '/reports/games/trending',
     'No pudimos cargar los juegos en tendencia.',
+    30,
   );
+  protected readonly rangeLabel = reportRangeLabel;
   protected readonly dateLabel = reportDateLabel;
   protected readonly countLabel = (value: number) => count.format(value);
   protected readonly changeLabel = (value: number) => change.format(value);
   protected readonly chartData = computed<ChartData<'bar'>>(() => {
-    const games = this.period.report.hasValue() ? this.period.report.value().games : [];
+    const games = this.period.result()?.games ?? [];
     return {
       labels: games.map((row) => row.game),
       datasets: [

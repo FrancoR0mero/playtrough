@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { BarController, BarElement, CategoryScale, Legend, LinearScale, Tooltip } from 'chart.js';
 import type { ChartData, ChartOptions } from 'chart.js';
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
 import { ActivityComparison } from './activity-comparison';
-import { createPeriodReport, reportDateLabel } from './period-report';
+import { createPeriodReport, reportDateLabel, reportRangeLabel } from './period-report';
 import { ReportBreadcrumb } from './report-breadcrumb';
+import { ReportLoadState } from './report-load-state';
+import { ReportPeriodFilter } from './report-period-filter';
 import { ReportDownload } from './report-download';
 
 interface ActivityMonth {
@@ -33,9 +34,11 @@ const months = new Intl.DateTimeFormat('es-AR', {
 @Component({
   selector: 'app-activity-report',
   imports: [
+    ReportLoadState,
+    ReportPeriodFilter,
     ReportBreadcrumb,
     BaseChartDirective,
-    ReactiveFormsModule,
+
     RouterLink,
     ReportDownload,
     ActivityComparison,
@@ -54,10 +57,11 @@ export class ActivityReportPage {
     '/reports/me/activity',
     'No pudimos cargar tu actividad.',
   );
+  protected readonly rangeLabel = reportRangeLabel;
   protected readonly dayLabel = reportDateLabel;
   protected readonly monthLabel = (day: string) => months.format(new Date(`${day}T00:00:00Z`));
   protected readonly chartData = computed<ChartData<'bar'>>(() => {
-    const rows = this.period.report.hasValue() ? this.period.report.value().months : [];
+    const rows = this.period.result()?.months ?? [];
     return {
       labels: rows.map((row) => this.monthLabel(row.month)),
       datasets: [

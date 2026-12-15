@@ -21,14 +21,36 @@ type DownloadFilters = Partial<
   selector: 'app-report-download',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="actions">
-      <button type="button" class="ui-button" [disabled]="busy()" (click)="download('csv')">
-        Descargar CSV
-      </button>
-      <button type="button" class="ui-button" [disabled]="busy()" (click)="download('pdf')">
-        Descargar PDF
-      </button>
-    </div>
+    <details>
+      <summary>Exportar</summary>
+      @if (scope()) {
+        <p>Alcance · {{ scope() }}</p>
+      }
+      @if (note()) {
+        <p>{{ note() }}</p>
+      }
+      @if (paused()) {
+        <p>La exportación estará disponible al cargar el filtro aplicado.</p>
+      }
+      <div class="actions">
+        <button
+          type="button"
+          class="ui-button"
+          [disabled]="busy() || paused()"
+          (click)="download('csv')"
+        >
+          Descargar CSV
+        </button>
+        <button
+          type="button"
+          class="ui-button"
+          [disabled]="busy() || paused()"
+          (click)="download('pdf')"
+        >
+          Descargar PDF
+        </button>
+      </div>
+    </details>
     @if (busy()) {
       <p role="status">Preparando la descarga…</p>
     } @else if (error()) {
@@ -42,10 +64,25 @@ type DownloadFilters = Partial<
       display: block;
       margin-block: 0.95rem 0;
     }
+    details {
+      max-width: 48ch;
+      padding-inline: 0.75rem;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+    }
+    summary {
+      min-height: 44px;
+      padding-block: 0.7rem;
+      color: var(--text);
+      font-size: 0.875rem;
+      cursor: pointer;
+    }
     .actions {
       display: flex;
       flex-wrap: wrap;
       gap: 0.55rem;
+      margin-block: 0.65rem;
     }
     button {
       min-height: 44px;
@@ -74,15 +111,21 @@ export class ReportDownload {
   readonly path = input.required<string>();
   readonly filters = input<DownloadFilters>({});
   readonly fileName = input<string>();
+  readonly scope = input('');
+  readonly note = input('');
+  readonly paused = input(false);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly downloaded = signal(false);
 
   protected download(format: ReportFormat): void {
-    if (this.busy()) return;
+    if (this.busy() || this.paused()) return;
     const path = this.path();
+    const filters = this.filters();
+    const suffix = filters.from && filters.to ? `-${filters.from}_${filters.to}` : '';
+    const fileName = `playtrough-${this.fileName() ?? path.split('/').at(-1)}${suffix}.${format}`;
     let params = new HttpParams().set('format', format);
-    for (const [name, value] of Object.entries(this.filters())) {
+    for (const [name, value] of Object.entries(filters)) {
       if (value !== undefined && value !== '') params = params.set(name, value);
     }
     this.error.set('');
@@ -99,7 +142,7 @@ export class ReportDownload {
           const url = URL.createObjectURL(file);
           const link = this.document.createElement('a');
           link.href = url;
-          link.download = `playtrough-${this.fileName() ?? path.split('/').at(-1)}.${format}`;
+          link.download = fileName;
           link.hidden = true;
           this.document.body.append(link);
           link.click();

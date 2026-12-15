@@ -1,0 +1,57 @@
+@let controls = period();
+<form
+  class="filters activity-filters"
+  [formGroup]="controls.filters"
+  (ngSubmit)="controls.apply()"
+  [attr.aria-label]="label()"
+  novalidate
+>
+  @if (hint()) {
+    <p class="period-presets note">{{ hint() }}</p>
+  }
+  <div class="period-presets" role="group" aria-label="Períodos rápidos">
+    @for (days of controls.presets; track days) {
+      <button
+        class="ui-button secondary"
+        type="button"
+        [attr.aria-pressed]="controls.activePreset() === days"
+        (click)="controls.selectPreset(days)"
+      >
+        Últimos {{ days }} días
+      </button>
+    }
+  </div>
+  <label>
+    Desde
+    <input
+      class="ui-input"
+      type="date"
+      formControlName="from"
+      [min]="controls.earliest"
+      [max]="controls.todayUtc()"
+      [attr.aria-invalid]="controls.rangeError() ? 'true' : null"
+      [attr.aria-describedby]="controls.rangeError() ? 'report-range-error' : null"
+    />
+  </label>
+  <label>
+    Hasta
+    <input
+      class="ui-input"
+      type="date"
+      formControlName="to"
+      [min]="controls.earliest"
+      [max]="controls.todayUtc()"
+      [attr.aria-invalid]="controls.rangeError() ? 'true' : null"
+      [attr.aria-describedby]="controls.rangeError() ? 'report-range-error' : null"
+    />
+  </label>
+  <div class="filter-actions">
+    <button class="ui-button primary" type="submit">Aplicar período</button>
+    <button class="ui-button secondary" type="button" (click)="controls.clear()">
+      {{ resetLabel() }}
+    </button>
+  </div>
+</form>
+@if (controls.rangeError()) {
+  <p id="report-range-error" role="alert" class="message error">{{ controls.rangeError() }}</p>
+}

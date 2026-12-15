@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { BarController, BarElement, CategoryScale, LinearScale, Tooltip } from 'chart.js';
 import type { ChartData, ChartOptions } from 'chart.js';
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
-import { createPeriodReport, reportDateLabel } from './period-report';
+import { createPeriodReport, reportDateLabel, reportRangeLabel } from './period-report';
 import { ReportBreadcrumb } from './report-breadcrumb';
+import { ReportLoadState } from './report-load-state';
+import { ReportPeriodFilter } from './report-period-filter';
 import { ReportDownload } from './report-download';
 
 interface SubscriptionMetricsReport {
@@ -30,7 +31,14 @@ const amount = new Intl.NumberFormat('es-AR', {
 
 @Component({
   selector: 'app-subscription-metrics-report',
-  imports: [ReportBreadcrumb, BaseChartDirective, ReactiveFormsModule, RouterLink, ReportDownload],
+  imports: [
+    ReportLoadState,
+    ReportPeriodFilter,
+    ReportBreadcrumb,
+    BaseChartDirective,
+    RouterLink,
+    ReportDownload,
+  ],
   providers: [
     provideCharts({
       registerables: [BarController, BarElement, CategoryScale, LinearScale, Tooltip],
@@ -45,12 +53,13 @@ export class SubscriptionMetricsReportPage {
     '/admin/reports/subscriptions',
     'No pudimos cargar las métricas de suscripciones.',
   );
+  protected readonly rangeLabel = reportRangeLabel;
   protected readonly dayLabel = reportDateLabel;
   protected readonly timeLabel = (instant: string) => cutoffTime.format(new Date(instant));
   protected readonly amountLabel = (value: number) => amount.format(value);
   protected readonly metrics = computed(() => {
-    if (!this.period.report.hasValue()) return [];
-    const report = this.period.report.value();
+    const report = this.period.result();
+    if (!report) return [];
     return [
       { label: 'Activas al corte', count: report.activeSubscriptions, color: '#a78bfa' },
       { label: 'Altas iniciales', count: report.activations, color: '#6ed9b0' },

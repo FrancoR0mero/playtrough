@@ -1,12 +1,13 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BarController, BarElement, CategoryScale, Legend, LinearScale, Tooltip } from 'chart.js';
 import type { ChartData, ChartOptions } from 'chart.js';
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
-import { createPeriodReport, reportDateLabel } from './period-report';
+import { createPeriodReport, reportDateLabel, reportRangeLabel } from './period-report';
 import { ReportBreadcrumb } from './report-breadcrumb';
+import { ReportLoadState } from './report-load-state';
+import { ReportPeriodFilter } from './report-period-filter';
 import { ReportDownload } from './report-download';
 
 interface ReportRange {
@@ -78,10 +79,12 @@ const percentFormat = new Intl.NumberFormat('es-AR', {
 @Component({
   selector: 'app-outcome-report',
   imports: [
+    ReportLoadState,
+    ReportPeriodFilter,
     ReportBreadcrumb,
     BaseChartDirective,
     NgTemplateOutlet,
-    ReactiveFormsModule,
+
     RouterLink,
     ReportDownload,
   ],
@@ -100,6 +103,7 @@ export class OutcomeReportPage {
   protected readonly period = createPeriodReport<
     LibraryProgress | PremiumFunnel | RecommendationUsefulness
   >(this.config.path, 'No pudimos cargar el reporte.');
+  protected readonly rangeLabel = reportRangeLabel;
   protected readonly dayLabel = reportDateLabel;
   protected readonly monthLabel = (day: string) => monthFormat.format(new Date(`${day}T00:00:00Z`));
   protected readonly cutoffLabel = (time: string) => cutoffFormat.format(new Date(time));
@@ -137,7 +141,7 @@ export class OutcomeReportPage {
     plugins: { legend: { display: false } },
   };
   protected readonly chartData = computed<ChartData<'bar'>>(() => {
-    const result = this.period.report.hasValue() ? this.period.report.value() : undefined;
+    const result = this.period.result();
     if (result && 'addedGames' in result) {
       return {
         labels: result.addedByStatus.map((row) => addedStatus[row.status].label),
@@ -177,7 +181,7 @@ export class OutcomeReportPage {
   });
 
   protected readonly funnel = computed(() => {
-    const result = this.period.report.hasValue() ? this.period.report.value() : undefined;
+    const result = this.period.result();
     if (!result || !('checkoutsStarted' in result)) return [];
     return [
       { label: 'Checkouts iniciados', count: result.checkoutsStarted },

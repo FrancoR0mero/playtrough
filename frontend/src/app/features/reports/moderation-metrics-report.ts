@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { BarController, BarElement, CategoryScale, LinearScale, Tooltip } from 'chart.js';
 import type { ChartData, ChartOptions } from 'chart.js';
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
 import { CASE_STATES, label } from '../moderation/moderation-labels';
-import { createPeriodReport, reportDateLabel } from './period-report';
+import { createPeriodReport, reportDateLabel, reportRangeLabel } from './period-report';
 import { ReportBreadcrumb } from './report-breadcrumb';
+import { ReportLoadState } from './report-load-state';
+import { ReportPeriodFilter } from './report-period-filter';
 import { ReportDownload } from './report-download';
 
 interface ModerationMetricsReport {
@@ -39,7 +40,14 @@ const percent = new Intl.NumberFormat('es-AR', { style: 'percent', maximumFracti
 
 @Component({
   selector: 'app-moderation-metrics-report',
-  imports: [ReportBreadcrumb, BaseChartDirective, ReactiveFormsModule, RouterLink, ReportDownload],
+  imports: [
+    ReportLoadState,
+    ReportPeriodFilter,
+    ReportBreadcrumb,
+    BaseChartDirective,
+    RouterLink,
+    ReportDownload,
+  ],
   providers: [
     provideCharts({
       registerables: [BarController, BarElement, CategoryScale, LinearScale, Tooltip],
@@ -54,12 +62,13 @@ export class ModerationMetricsReportPage {
     '/admin/reports/moderation',
     'No pudimos cargar las métricas de moderación.',
   );
+  protected readonly rangeLabel = reportRangeLabel;
   protected readonly dayLabel = reportDateLabel;
   protected readonly statusLabel = (status: string) => label(CASE_STATES, status);
   protected readonly hourLabel = (value: number) => hours.format(value);
   protected readonly percentage = (count: number, total: number) => percent.format(count / total);
   protected readonly chartData = computed<ChartData<'bar'>>(() => {
-    const rows = this.period.report.hasValue() ? this.period.report.value().byStatus : [];
+    const rows = this.period.result()?.byStatus ?? [];
     return {
       labels: rows.map((row) => this.statusLabel(row.status)),
       datasets: [

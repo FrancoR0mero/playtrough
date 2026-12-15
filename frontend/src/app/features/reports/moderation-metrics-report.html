@@ -6,51 +6,24 @@
     </nav>
     <h1 id="moderation-metrics-title" class="page-heading text-white">Métricas de moderación</h1>
   </header>
-  <form class="filters activity-filters" [formGroup]="period.filters" (ngSubmit)="period.apply()">
-    <div class="period-presets" role="group" aria-label="Períodos rápidos">
-      @for (days of period.presets; track days) {
-        <button class="ui-button secondary" type="button" (click)="period.selectPreset(days)">
-          Últimos {{ days }} días
-        </button>
-      }
-    </div>
-    <label
-      >Desde
-      <input
-        class="ui-input"
-        type="date"
-        formControlName="from"
-        [attr.aria-invalid]="period.rangeError() ? 'true' : null"
-    /></label>
-    <label
-      >Hasta
-      <input
-        class="ui-input"
-        type="date"
-        formControlName="to"
-        [attr.aria-invalid]="period.rangeError() ? 'true' : null"
-    /></label>
-    <div class="filter-actions">
-      <button class="ui-button primary" type="submit">Aplicar período</button>
-      <button class="ui-button secondary" type="button" (click)="period.clear()">Limpiar</button>
-    </div>
-  </form>
-  @if (period.rangeError()) {
-    <p role="alert" class="message error">
-      La fecha final debe ser igual o posterior a la inicial.
-    </p>
-  }
-  <div [attr.aria-busy]="period.report.isLoading()">
-    @if (period.report.isLoading()) {
-      <p role="status" class="message">Cargando métricas de moderación…</p>
-    } @else if (period.report.error()) {
-      <p role="alert" class="message error">{{ period.requestError() }}</p>
-      <button type="button" class="ui-button secondary message" (click)="period.report.reload()">
-        Reintentar
-      </button>
-    } @else if (period.report.hasValue()) {
-      @let result = period.report.value();
-      <app-report-download [path]="period.path" [filters]="{ from: result.from, to: result.to }" />
+  <app-report-period-filter [period]="period" />
+  @let visibleResult = period.result();
+  <app-report-load-state
+    [loading]="period.loading()"
+    message="Cargando métricas de moderación…"
+    [error]="period.requestError()"
+    [previousScope]="visibleResult ? rangeLabel(visibleResult) : ''"
+    (retry)="period.reload()"
+  />
+
+  <div [attr.aria-busy]="period.loading()">
+    @if (visibleResult; as result) {
+      <app-report-download
+        [path]="period.path"
+        [paused]="period.loading() || !!period.requestError()"
+        [scope]="rangeLabel(result)"
+        [filters]="{ from: result.from, to: result.to }"
+      />
       <section class="report-sheet" aria-labelledby="moderation-status-title">
         <div class="report-body">
           <h2 id="moderation-status-title">Casos por estado actual</h2>

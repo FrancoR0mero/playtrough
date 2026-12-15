@@ -16,65 +16,28 @@
     </p>
   </header>
 
-  <form
-    class="filters activity-filters"
-    [formGroup]="period.filters"
-    (ngSubmit)="period.apply()"
-    aria-label="Fecha de publicación de las reseñas"
-  >
-    <p class="period-presets note">
-      Filtrá por fecha de publicación. Los conteos muestran las interacciones actuales.
-    </p>
-    <div class="period-presets" role="group" aria-label="Períodos rápidos">
-      @for (days of period.presets; track days) {
-        <button class="ui-button secondary" type="button" (click)="period.selectPreset(days)">
-          Últimos {{ days }} días
-        </button>
-      }
-    </div>
-    <label
-      >Desde
-      <input
-        class="ui-input"
-        type="date"
-        formControlName="from"
-        [attr.aria-invalid]="period.rangeError() || null"
-      />
-    </label>
-    <label
-      >Hasta
-      <input
-        class="ui-input"
-        type="date"
-        formControlName="to"
-        [attr.aria-invalid]="period.rangeError() || null"
-      />
-    </label>
-    <div class="filter-actions">
-      <button type="submit" class="ui-button primary">Aplicar período</button>
-      <button type="button" class="ui-button secondary" (click)="period.clear()">
-        Todo el historial
-      </button>
-    </div>
-  </form>
-  @if (period.rangeError()) {
-    <p role="alert" class="message error">
-      La fecha final debe ser igual o posterior a la inicial.
-    </p>
-  }
+  <app-report-period-filter
+    [period]="period"
+    label="Fecha de publicación de las reseñas"
+    hint="Filtrá por fecha de publicación. Los conteos muestran las interacciones actuales."
+    resetLabel="Todo el historial"
+  />
+  @let visibleResult = period.result();
+  <app-report-load-state
+    [loading]="period.loading()"
+    message="Cargando interacciones…"
+    [error]="period.requestError()"
+    [previousScope]="visibleResult ? rangeLabel(visibleResult) : ''"
+    (retry)="period.reload()"
+  />
 
-  <div [attr.aria-busy]="period.report.isLoading()">
-    @if (period.report.isLoading()) {
-      <p class="message" role="status">Cargando interacciones…</p>
-    } @else if (period.report.error()) {
-      <p class="message error" role="alert">{{ period.requestError() }}</p>
-      <button class="ui-button secondary message" type="button" (click)="period.report.reload()">
-        Reintentar
-      </button>
-    } @else if (period.report.hasValue()) {
-      @let result = period.report.value();
+  <div [attr.aria-busy]="period.loading()">
+    @if (visibleResult; as result) {
       <app-report-download
         [path]="period.path"
+        [paused]="period.loading() || !!period.requestError()"
+        [scope]="rangeLabel(result)"
+        note="El archivo incluye los rankings por likes, dislikes y comentarios."
         [fileName]="global ? 'reviews-global' : 'reviews-personal'"
         [filters]="{ from: result.from ?? undefined, to: result.to ?? undefined }"
       />

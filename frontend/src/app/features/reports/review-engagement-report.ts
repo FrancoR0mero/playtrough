@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { GameImageComponent } from '../games/game-image';
-import { createPeriodReport, reportDateLabel } from './period-report';
+import { createPeriodReport, reportDateLabel, reportRangeLabel } from './period-report';
 import { ReportBreadcrumb } from './report-breadcrumb';
+import { ReportLoadState } from './report-load-state';
+import { ReportPeriodFilter } from './report-period-filter';
 import { ReportDownload } from './report-download';
 
 interface ReviewEngagementRow {
@@ -38,7 +39,14 @@ const percent = new Intl.NumberFormat('es-AR', { style: 'percent', maximumFracti
 
 @Component({
   selector: 'app-review-engagement-report',
-  imports: [ReportBreadcrumb, ReactiveFormsModule, RouterLink, ReportDownload, GameImageComponent],
+  imports: [
+    ReportLoadState,
+    ReportPeriodFilter,
+    ReportBreadcrumb,
+    RouterLink,
+    ReportDownload,
+    GameImageComponent,
+  ],
   templateUrl: './review-engagement-report.html',
   styleUrls: ['./library-report.css', './period-report.css', './review-engagement-report.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,18 +59,19 @@ export class ReviewEngagementReportPage {
   protected readonly period = createPeriodReport<ReviewEngagementReport>(
     this.global ? '/reports/reviews' : '/reports/me/reviews',
     'No pudimos cargar la interacción de las reseñas.',
+    90,
+    true,
   );
   protected readonly rankings = rankings;
   protected readonly selected = signal<(typeof rankings)[number]>(rankings[0]);
-  protected readonly rows = computed(() =>
-    this.period.report.hasValue() ? this.period.report.value()[this.selected().key] : [],
-  );
+  protected readonly rows = computed(() => this.period.result()?.[this.selected().key] ?? []);
   protected readonly summaryLabels = [
     { key: 'reviews', label: 'Reseñas' },
     { key: 'likes', label: 'Likes recibidos' },
     { key: 'dislikes', label: 'Dislikes recibidos' },
     { key: 'comments', label: 'Comentarios' },
   ] as const;
+  protected readonly rangeLabel = reportRangeLabel;
   protected readonly dayLabel = reportDateLabel;
   protected readonly publishedLabel = (date: string) => reportDateLabel(date.slice(0, 10));
   protected readonly countLabel = (number: number) => count.format(number);

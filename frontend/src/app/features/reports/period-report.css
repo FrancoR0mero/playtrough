@@ -13,6 +13,17 @@
   flex-wrap: wrap;
   gap: 0.55rem;
 }
+
+.period-presets button[aria-pressed='true'] {
+  border-color: #bba7f4;
+  background: #a78bfa22;
+  color: #e6daff;
+  font-weight: 650;
+}
+
+.filters input[type='date'] {
+  color-scheme: dark;
+}
 .period {
   color: var(--muted);
   font-size: 0.875rem;
