@@ -40,6 +40,7 @@ public sealed class UsersController(IProfileService profiles, IUserSearchService
     public async Task<IActionResult> Mine(CancellationToken ct)
         => UserId() is { } id ? Ok(await profiles.GetMineAsync(id, ct)) : Challenge();
 
+    /// <summary>Cerrar la cuenta autenticada y solicitar la cancelación de su suscripción.</summary>
     [HttpPost("me/close"), EnableRateLimiting(RateLimitPolicies.ProfileWrite), AllowWhileSuspended, AllowWithoutTerms]
     public async Task<IActionResult> Close(CloseAccountRequest request, [FromServices] AccountClosure closure, CancellationToken ct)
     {

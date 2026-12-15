@@ -105,6 +105,7 @@ public sealed class PersonalReportsController(LibraryReports library, ActivityRe
         [FromQuery, RegularExpression(ReportExport.FormatPattern)] string format, CancellationToken ct)
         => ReportExport.FromAsync(Activity(query, ct), format, ReportDocument.Activity, this, clock.GetUtcNow(), ct);
 
+    /// <summary>Consultar el progreso de la biblioteca propia en el período.</summary>
     [HttpGet("library/progress")]
     public async Task<ActionResult<LibraryProgressReportDto>> LibraryProgress([FromQuery] ActivityReportQuery query, CancellationToken ct)
     {
@@ -117,15 +118,18 @@ public sealed class PersonalReportsController(LibraryReports library, ActivityRe
         return await outcomes.LibraryProgressAsync(int.Parse(subject, CultureInfo.InvariantCulture), range.From, range.To, ct);
     }
 
+    /// <summary>Descargar el progreso de la biblioteca propia en CSV o PDF.</summary>
     [HttpGet("library/progress/export")]
     public Task<IActionResult> ExportLibraryProgress([FromQuery] ActivityReportQuery query,
         [FromQuery, RegularExpression(ReportExport.FormatPattern)] string format, CancellationToken ct)
         => ReportExport.FromAsync(LibraryProgress(query, ct), format, ReportDocument.LibraryProgress, this, clock.GetUtcNow(), ct);
 
+    /// <summary>Consultar las interacciones de las reseñas propias.</summary>
     [HttpGet("reviews")]
     public Task<ActionResult<ReviewEngagementReportDto>> Reviews([FromQuery] ActivityReportQuery query, CancellationToken ct)
         => ReadReviewReportAsync(query, global: false, ct);
 
+    /// <summary>Consultar el ranking de interacción de reseñas visibles al usuario.</summary>
     [HttpGet("/api/reports/reviews")]
     public Task<ActionResult<ReviewEngagementReportDto>> ReviewRanking([FromQuery] ActivityReportQuery query, CancellationToken ct)
         => ReadReviewReportAsync(query, global: true, ct);
@@ -143,12 +147,14 @@ public sealed class PersonalReportsController(LibraryReports library, ActivityRe
             query.From is null && query.To is null ? null : range, ct);
     }
 
+    /// <summary>Descargar el informe de reseñas propias en CSV o PDF.</summary>
     [HttpGet("reviews/export")]
     public Task<IActionResult> ExportReviews([FromQuery] ActivityReportQuery query,
         [FromQuery, RegularExpression(ReportExport.FormatPattern)] string format, CancellationToken ct)
         => ReportExport.FromAsync(Reviews(query, ct), format, report => ReportDocument.ReviewEngagement(report, global: false),
             this, clock.GetUtcNow(), ct);
 
+    /// <summary>Descargar el ranking de interacción de reseñas en CSV o PDF.</summary>
     [HttpGet("/api/reports/reviews/export")]
     public Task<IActionResult> ExportReviewRanking([FromQuery] ActivityReportQuery query,
         [FromQuery, RegularExpression(ReportExport.FormatPattern)] string format, CancellationToken ct)

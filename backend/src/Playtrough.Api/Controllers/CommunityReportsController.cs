@@ -35,6 +35,7 @@ public sealed class CommunityReportsController(GameTrendReports trends, TimeProv
         return await trends.ReadAsync(int.Parse(subject, CultureInfo.InvariantCulture), previousFrom, range.From, range.To, ct);
     }
 
+    /// <summary>Descargar la comparación de juegos en tendencia en CSV o PDF.</summary>
     [HttpGet("trending/export")]
     public Task<IActionResult> ExportTrending([FromQuery] ActivityReportQuery query,
         [FromQuery, RegularExpression(ReportExport.FormatPattern)] string format, CancellationToken ct)

@@ -76,6 +76,7 @@ public sealed class AdminReportsController(UserActivityReports users, Moderation
         [FromQuery, RegularExpression(ReportExport.FormatPattern)] string format, CancellationToken ct)
         => ReportExport.FromAsync(Subscriptions(query, ct), format, ReportDocument.Subscriptions, this, clock.GetUtcNow(), ct);
 
+    /// <summary>Consultar el embudo de suscripciones Premium del período.</summary>
     [HttpGet("premium-funnel")]
     public async Task<ActionResult<PremiumFunnelReportDto>> PremiumFunnel([FromQuery] ActivityReportQuery query, CancellationToken ct)
     {
@@ -83,11 +84,13 @@ public sealed class AdminReportsController(UserActivityReports users, Moderation
         return await outcomes.PremiumFunnelAsync(range.From, range.To, ct);
     }
 
+    /// <summary>Descargar el embudo de suscripciones Premium en CSV o PDF.</summary>
     [HttpGet("premium-funnel/export")]
     public Task<IActionResult> ExportPremiumFunnel([FromQuery] ActivityReportQuery query,
         [FromQuery, RegularExpression(ReportExport.FormatPattern)] string format, CancellationToken ct)
         => ReportExport.FromAsync(PremiumFunnel(query, ct), format, ReportDocument.PremiumFunnel, this, clock.GetUtcNow(), ct);
 
+    /// <summary>Consultar el uso y las valoraciones de las recomendaciones del período.</summary>
     [HttpGet("recommendations")]
     public async Task<ActionResult<RecommendationUsefulnessReportDto>> RecommendationUsefulness(
         [FromQuery] ActivityReportQuery query, CancellationToken ct)
@@ -96,6 +99,7 @@ public sealed class AdminReportsController(UserActivityReports users, Moderation
         return await outcomes.RecommendationUsefulnessAsync(range.From, range.To, ct);
     }
 
+    /// <summary>Descargar el informe de recomendaciones en CSV o PDF.</summary>
     [HttpGet("recommendations/export")]
     public Task<IActionResult> ExportRecommendationUsefulness([FromQuery] ActivityReportQuery query,
         [FromQuery, RegularExpression(ReportExport.FormatPattern)] string format, CancellationToken ct)

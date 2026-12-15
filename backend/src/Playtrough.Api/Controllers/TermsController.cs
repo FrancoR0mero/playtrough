@@ -8,12 +8,14 @@ using Playtrough.Api.Services.Implementations;
 
 namespace Playtrough.Api.Controllers;
 
-[ApiController, Route("api/terms"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+[ApiController, Route("api/terms"), Tags("Auth"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class TermsController(TermsService terms) : ControllerBase
 {
+    /// <summary>Consultar los términos y la política de privacidad disponibles para el registro.</summary>
     [HttpGet, AllowAnonymous]
     public TermsDocument Read() => terms.Document();
 
+    /// <summary>Aceptar la versión publicada de los términos con la cuenta autenticada.</summary>
     [HttpPost("accept"), Authorize, AllowWithoutTerms]
     public async Task<IActionResult> Accept(AcceptTermsRequest request, CancellationToken ct)
     {

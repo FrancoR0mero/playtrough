@@ -190,8 +190,11 @@ public class SwaggerDocumentationTests
             Assert.False(path.Name.StartsWith("/__tests", StringComparison.OrdinalIgnoreCase));
             foreach (var operation in path.Value.EnumerateObject())
             {
-                Assert.False(string.IsNullOrWhiteSpace(operation.Value.GetProperty("summary").GetString()));
+                Assert.True(operation.Value.TryGetProperty("summary", out var summary) &&
+                    !string.IsNullOrWhiteSpace(summary.GetString()), $"Missing summary for {operation.Name} {path.Name}");
                 var expectedTag = path.Name.StartsWith("/api/admin", StringComparison.OrdinalIgnoreCase) ? "Admin" :
+                    (path.Name.StartsWith("/api/reports", StringComparison.OrdinalIgnoreCase) ||
+                     path.Name.StartsWith("/api/moderation/cases", StringComparison.OrdinalIgnoreCase)) ? "Reports" :
                     path.Name.EndsWith("/reaction", StringComparison.OrdinalIgnoreCase) ? "Reactions" :
                     path.Name.Contains("/timeline", StringComparison.OrdinalIgnoreCase) && path.Name.Contains("/comments", StringComparison.OrdinalIgnoreCase) ? "Comments" :
                     path.Name.Contains("/timeline", StringComparison.OrdinalIgnoreCase) ? "Timeline" :
@@ -208,8 +211,6 @@ public class SwaggerDocumentationTests
                      path.Name.Equals("/api/webhooks/mercadopago", StringComparison.OrdinalIgnoreCase) ||
                      path.Name.Equals("/api/subscriptions", StringComparison.OrdinalIgnoreCase) ||
                      path.Name.StartsWith("/api/subscriptions/", StringComparison.OrdinalIgnoreCase)) ? "Subscriptions" :
-                    (path.Name.StartsWith("/api/reports", StringComparison.OrdinalIgnoreCase) ||
-                     path.Name.StartsWith("/api/moderation/cases", StringComparison.OrdinalIgnoreCase)) ? "Reports" :
                     path.Name.StartsWith("/api/library", StringComparison.OrdinalIgnoreCase) ? "Library" : "Auth";
                 Assert.Equal(expectedTag,
                     Assert.Single(operation.Value.GetProperty("tags").EnumerateArray()).GetString());
