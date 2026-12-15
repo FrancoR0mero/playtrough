@@ -119,7 +119,7 @@
         </section>
       } @else if ('checkoutsStarted' in result) {
         <section class="report-sheet report-body" aria-labelledby="funnel-title">
-          <h2 id="funnel-title">Del checkout a la renovación</h2>
+          <h2 id="funnel-title">Del inicio del pago al primer cobro</h2>
           <p class="note">
             Contratos que iniciaron checkout en el período. Los cobros se observan hasta el
             {{ cutoffLabel(result.asOf) }} UTC.
@@ -130,7 +130,10 @@
                 <li>
                   <div>
                     <span>{{ step.label }}</span
-                    ><strong>{{ step.count }}</strong>
+                    ><strong
+                      >{{ step.count }}
+                      <small>{{ percentage(step.count, result.checkoutsStarted) }}</small></strong
+                    >
                   </div>
                   <div class="funnel-track" aria-hidden="true">
                     <span [style.width.%]="(100 * step.count) / result.checkoutsStarted"></span>
@@ -138,34 +141,49 @@
                 </li>
               }
             </ol>
-            <dl class="outcome-totals">
-              <div>
-                <dt>Primer cobro sobre iniciados</dt>
-                <dd>{{ percentage(result.firstPayments, result.checkoutsStarted) }}</dd>
-              </div>
-              <div>
-                <dt>Renovaron entre los elegibles</dt>
-                <dd>{{ percentage(result.renewed, result.eligibleForRenewal) }}</dd>
-              </div>
-            </dl>
             <p class="note">
-              Un contrato es elegible cuando finaliza su primer período pagado o ya se registra un
-              intento de cobro de un ciclo posterior.
+              {{ result.firstPayments }} de {{ result.checkoutsStarted }} contratos con inicio de
+              pago llegaron al primer cobro.
             </p>
           } @else {
             <p role="status" class="message">No se iniciaron checkouts en este período.</p>
           }
         </section>
         <section class="report-sheet report-body" aria-labelledby="renewal-title">
-          <h2 id="renewal-title">Rechazos y recuperaciones</h2>
+          <h2 id="renewal-title">Renovación de los contratos elegibles</h2>
+          @if (result.eligibleForRenewal) {
+            <dl class="outcome-totals">
+              <div>
+                <dt>Renovaron</dt>
+                <dd>{{ percentage(result.renewed, result.eligibleForRenewal) }}</dd>
+                <dd class="note">
+                  {{ result.renewed }} de {{ result.eligibleForRenewal }} contratos elegibles
+                </dd>
+              </div>
+            </dl>
+          } @else {
+            <p class="message" role="status">Ningún contrato llegó a ser elegible para renovar.</p>
+          }
+          <p class="note">
+            Un contrato es elegible cuando finaliza su primer período pagado o se registra un
+            intento de cobro de un ciclo posterior.
+          </p>
+        </section>
+        <section class="report-sheet report-body" aria-labelledby="recovery-title">
+          <h2 id="recovery-title">Recuperación después de un rechazo</h2>
           <dl class="outcome-totals">
             <div>
               <dt>Períodos con rechazo registrado</dt>
               <dd>{{ result.rejectedRenewalPeriods }}</dd>
             </div>
             <div>
-              <dt>Períodos con aprobación posterior al rechazo</dt>
-              <dd>{{ result.recoveredRenewalPeriods }}</dd>
+              <dt>Ciclos recuperados entre los rechazados</dt>
+              <dd>
+                {{ percentage(result.recoveredRenewalPeriods, result.rejectedRenewalPeriods) }}
+              </dd>
+              <dd class="note">
+                {{ result.recoveredRenewalPeriods }} de {{ result.rejectedRenewalPeriods }} ciclos
+              </dd>
             </div>
           </dl>
           <p class="note">
@@ -188,10 +206,14 @@
             <div>
               <dt>Útiles entre las valoradas</dt>
               <dd>{{ percentage(result.helpful, result.helpful + result.unhelpful) }}</dd>
+              <dd class="note">
+                {{ result.helpful }} de {{ result.helpful + result.unhelpful }} valoradas
+              </dd>
             </div>
             <div>
               <dt>Sugerencias valoradas</dt>
               <dd>{{ percentage(result.helpful + result.unhelpful, result.suggested) }}</dd>
+              <dd class="note">{{ result.unrated }} sin valoración</dd>
             </div>
           </dl>
           <p class="note">

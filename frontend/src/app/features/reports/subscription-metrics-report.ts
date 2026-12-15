@@ -20,6 +20,7 @@ interface SubscriptionMetricsReport {
 }
 
 const cutoffTime = new Intl.DateTimeFormat('es-AR', {
+  dateStyle: 'medium',
   timeStyle: 'short',
   timeZone: 'UTC',
   hourCycle: 'h23',
@@ -56,14 +57,36 @@ export class SubscriptionMetricsReportPage {
   protected readonly rangeLabel = reportRangeLabel;
   protected readonly dayLabel = reportDateLabel;
   protected readonly timeLabel = (instant: string) => cutoffTime.format(new Date(instant));
-  protected readonly amountLabel = (value: number) => amount.format(value);
+  protected readonly amountLabel = (value: number, currency: string) =>
+    /^[A-Z]{3}$/.test(currency)
+      ? new Intl.NumberFormat('es-AR', {
+          style: 'currency',
+          currency,
+          currencyDisplay: 'narrowSymbol',
+        }).format(value)
+      : amount.format(value);
   protected readonly metrics = computed(() => {
     const report = this.period.result();
     if (!report) return [];
     return [
-      { label: 'Activas al corte', count: report.activeSubscriptions, color: '#a78bfa' },
-      { label: 'Altas iniciales', count: report.activations, color: '#6ed9b0' },
-      { label: 'Bajas de acceso', count: report.accessLosses, color: '#edbf79' },
+      {
+        label: 'Activas al corte',
+        summary: 'Activas al corte',
+        count: report.activeSubscriptions,
+        color: '#a78bfa',
+      },
+      {
+        label: 'Altas iniciales',
+        summary: 'Altas en el período',
+        count: report.activations,
+        color: '#6ed9b0',
+      },
+      {
+        label: 'Bajas de acceso',
+        summary: 'Bajas en el período',
+        count: report.accessLosses,
+        color: '#edbf79',
+      },
     ];
   });
   protected readonly chartData = computed<ChartData<'bar'>>(() => ({

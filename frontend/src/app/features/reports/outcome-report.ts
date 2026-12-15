@@ -109,7 +109,7 @@ export class OutcomeReportPage {
   protected readonly cutoffLabel = (time: string) => cutoffFormat.format(new Date(time));
   protected readonly addedStatus = addedStatus;
   protected readonly percentage = (count: number, total: number) =>
-    total ? percentFormat.format(count / total) : '—';
+    total ? percentFormat.format(count / total) : 'Sin base de cálculo';
   protected readonly chartOptions: ChartOptions<'bar'> = {
     responsive: true,
     maintainAspectRatio: false,
@@ -187,8 +187,6 @@ export class OutcomeReportPage {
       { label: 'Checkouts iniciados', count: result.checkoutsStarted },
       { label: 'Confirmados por el proveedor', count: result.checkoutsReady },
       { label: 'Primer cobro aprobado', count: result.firstPayments },
-      { label: 'Elegibles para renovar', count: result.eligibleForRenewal },
-      { label: 'Renovación aprobada', count: result.renewed },
     ];
   });
 }

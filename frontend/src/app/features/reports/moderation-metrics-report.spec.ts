@@ -34,7 +34,13 @@ describe('Métricas de moderación', () => {
     reviewedAutomaticHides: 2,
     reversedAutomaticHides: 1,
     automaticHideBreakdown: [
-      { model: 'modelo-ejemplo', policyVersionId: 2, category: 'harassment', reviewed: 2, reversed: 1 },
+      {
+        model: 'modelo-ejemplo',
+        policyVersionId: 2,
+        category: 'harassment',
+        reviewed: 2,
+        reversed: 1,
+      },
       { model: null, policyVersionId: null, category: null, reviewed: 0, reversed: 0 },
     ],
   };
@@ -69,12 +75,9 @@ describe('Métricas de moderación', () => {
     render();
     expect(root.querySelector('canvas')?.getAttribute('aria-hidden')).toBe('true');
     expect(root.querySelector('time')?.getAttribute('datetime')).toBe('2026-02-01');
-    expect([...root.querySelectorAll('details tbody td')].map((cell) => cell.textContent?.trim())).toEqual([
-      '2',
-      '1',
-      '3',
-      '1',
-    ]);
+    expect(
+      [...root.querySelectorAll('details tbody td')].map((cell) => cell.textContent?.trim()),
+    ).toEqual(['2', '1', '3', '1']);
     expect(root.querySelector('tfoot td')?.textContent).toContain('7');
     expect(root.textContent).toContain('3,25 h');
     expect(root.textContent).toContain('4 de 7 casos cerrados al menos una vez');
@@ -91,7 +94,7 @@ describe('Métricas de moderación', () => {
       [...row.children].map((cell) => cell.textContent?.trim()),
     );
     expect(rows).toEqual([
-      ['modelo-ejemplo', '2', 'harassment', '2', '1', '50%'],
+      ['harassment', 'modelo-ejemplo', '2', '2', '1', '50%'],
       ['Sin registro', 'Sin registro', 'Sin registro', '0', '0', 'Sin datos'],
     ]);
     expect(breakdown.textContent).toContain('Esa muestra');
@@ -138,6 +141,8 @@ describe('Métricas de moderación', () => {
     expect(root.querySelector('canvas')).toBeNull();
     expect(root.textContent).toContain('Sin casos cerrados');
     expect(root.textContent).toContain('Sin ocultamientos automáticos revisados');
-    expect(root.textContent).toContain('Sin ocultamientos automáticos en los casos de este período.');
+    expect(root.textContent).toContain(
+      'Sin ocultamientos automáticos en los casos de este período.',
+    );
   });
 });

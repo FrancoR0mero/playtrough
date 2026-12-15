@@ -69,12 +69,12 @@ describe('Métricas de suscripciones', () => {
       '2',
     ]);
     expect(
-      [...root.querySelectorAll('tbody tr')].map((row) =>
-        [...row.querySelectorAll('th,td')].map((cell) => cell.textContent?.trim()),
+      [...root.querySelectorAll('.currency-table tbody tr')].map((row) =>
+        [...row.querySelectorAll('th,td')].map((cell) => cell.textContent?.replace(/\s/g, '')),
       ),
     ).toEqual([
-      ['ARS', '17.000,00', '250,25', '16.749,75'],
-      ['USD', '0,00', '2,00', '-2,00'],
+      ['ARS', '$17.000,00', '$250,25', '$16.749,75'],
+      ['USD', '$0,00', '$2,00', '-$2,00'],
     ]);
   });
 

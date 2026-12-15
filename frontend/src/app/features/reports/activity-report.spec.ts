@@ -115,7 +115,7 @@ describe('Actividad mensual y rachas', () => {
     ]);
   });
 
-  it('keeps the last report visible and pauses export while a new period loads or fails', () => {
+  it('keeps the last report visible and pauses export while a new period loads or fails', async () => {
     http.expectOne(url).flush(sample);
     render();
     const preset = [...root.querySelectorAll('button')].find((button) =>
@@ -123,23 +123,33 @@ describe('Actividad mensual y rachas', () => {
     )!;
     preset.click();
     render();
-    const request = http.expectOne((candidate) => candidate.url === url && candidate.params.has('from'));
+    const request = http.expectOne(
+      (candidate) => candidate.url === url && candidate.params.has('from'),
+    );
     expect(preset.getAttribute('aria-pressed')).toBe('true');
     expect(root.querySelector('tbody tr')).not.toBeNull();
     expect(root.querySelector('[role="status"]')?.textContent).toContain('Seguís viendo');
-    expect(root.querySelector<HTMLButtonElement>('app-report-download button')?.disabled).toBe(true);
+    expect(root.querySelector<HTMLButtonElement>('app-report-download button')?.disabled).toBe(
+      true,
+    );
 
     request.flush(null, { status: 500, statusText: 'Error' });
+    await fixture.whenStable();
     render();
     expect(root.querySelector('[role="alert"]')?.textContent).toContain('Seguís viendo');
     expect(root.querySelector('tbody tr')).not.toBeNull();
-    expect(root.querySelector<HTMLButtonElement>('app-report-download button')?.disabled).toBe(true);
+    expect(root.querySelector<HTMLButtonElement>('app-report-download button')?.disabled).toBe(
+      true,
+    );
     [...root.querySelectorAll('button')]
       .find((button) => button.textContent?.trim() === 'Reintentar')!
       .click();
     render();
     http.expectOne(request.request.urlWithParams).flush(sample);
+    await fixture.whenStable();
     render();
-    expect(root.querySelector<HTMLButtonElement>('app-report-download button')?.disabled).toBe(false);
+    expect(root.querySelector<HTMLButtonElement>('app-report-download button')?.disabled).toBe(
+      false,
+    );
   });
 });

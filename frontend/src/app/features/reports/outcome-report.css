@@ -16,6 +16,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+.outcome-totals dd.note,
+.funnel small {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
 .funnel {
   display: grid;
   gap: 0.8rem;
@@ -31,6 +38,7 @@
 
 .funnel strong {
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .funnel-track {

@@ -32,7 +32,7 @@
               <dd>{{ result.registrations }}</dd>
             </div>
             <div>
-              <dt>Usuarios activos únicos</dt>
+              <dt>Usuarios activos únicos en el período</dt>
               <dd>{{ result.activeUsers }}</dd>
             </div>
           </dl>
@@ -45,8 +45,8 @@
           </p>
           <p class="note">
             Se cuenta como activo a quien registró un alta o cambio de estado en la biblioteca, o
-            publicó una reseña. Cada cuenta se cuenta una sola vez por mes y una sola vez en el
-            total del período. Fechas UTC.
+            publicó una reseña. Una cuenta puede aparecer en varios meses y cuenta una sola vez en
+            el total del período. Fechas UTC.
           </p>
           @if (result.registrations || result.activeUsers) {
             <div class="chart activity-chart">

@@ -2,7 +2,7 @@
   <header class="report-header">
     <app-report-breadcrumb />
     <nav class="report-links" aria-label="Navegación de reportes">
-      <a routerLink="/moderation" class="back-link">Volver a la cola de moderación</a>
+      <a routerLink="/moderation" class="back-link">Ir a la cola de moderación</a>
     </nav>
     <h1 id="moderation-metrics-title" class="page-heading text-white">Métricas de moderación</h1>
   </header>
@@ -33,6 +33,11 @@
             <time [attr.datetime]="result.to">{{ dayLabel(result.to) }}</time> (UTC).
           </p>
           @if (result.totalCases) {
+            <p class="note">
+              {{ result.totalCases }}
+              {{ result.totalCases === 1 ? 'caso creado' : 'casos creados' }} en el período,
+              agrupados por su estado actual.
+            </p>
             <div class="chart moderation-chart">
               <canvas
                 baseChart
@@ -132,11 +137,14 @@
               aria-labelledby="moderation-reversals-title"
             >
               <table>
+                <caption class="sr-only">
+                  Revisión y reversión de ocultamientos por categoría, modelo y política
+                </caption>
                 <thead>
                   <tr>
+                    <th scope="col">Categoría</th>
                     <th scope="col">Modelo efectivo</th>
                     <th scope="col">Versión de política</th>
-                    <th scope="col">Categoría</th>
                     <th scope="col">Revisados</th>
                     <th scope="col">Revertidos</th>
                     <th scope="col">Tasa de reversión</th>
@@ -145,9 +153,9 @@
                 <tbody>
                   @for (row of result.automaticHideBreakdown; track $index) {
                     <tr>
-                      <th scope="row">{{ row.model ?? 'Sin registro' }}</th>
+                      <th scope="row">{{ row.category ?? 'Sin registro' }}</th>
+                      <td>{{ row.model ?? 'Sin registro' }}</td>
                       <td>{{ row.policyVersionId ?? 'Sin registro' }}</td>
-                      <td>{{ row.category ?? 'Sin registro' }}</td>
                       <td>{{ row.reviewed }}</td>
                       <td>{{ row.reversed }}</td>
                       <td>
