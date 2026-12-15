@@ -4,7 +4,7 @@
 
 `GET /api/plans` es público. Devuelve los planes vigentes con código, versión, precio decimal, moneda, período y beneficios. Free tiene precio cero y período nulo. Premium v2 cuesta **8.500 ARS por mes**. La versión inicial de Premium conserva su precio nulo en el historial. La migración publica v2 en instalaciones con el catálogo inicial y respeta cualquier versión posterior que ya se haya configurado.
 
-La versión inicial configura 3 recomendaciones diarias para Free y 15 para Premium. El catálogo marca este beneficio como disponible cuando el backend tiene activadas las recomendaciones y la cuota del plan es positiva.
+Free incluye cinco generaciones diarias de recomendaciones y Premium permite generaciones sin límite diario. El catálogo publica este beneficio para todas las versiones de ambos planes cuando el backend tiene activadas las recomendaciones.
 
 `SubscriptionPlans` identifica cada versión por código y número. Sus beneficios pertenecen a esa versión mediante `PlanBenefits`. Para cambiar precio o cuota, se inserta la próxima versión junto con sus beneficios en una sola transacción de MySQL. La versión anterior conserva sus condiciones. Como máximo se publica una versión vigente por código. Si la versión más reciente está desactivada, ese plan desaparece del catálogo hasta publicar una versión activa posterior.
 
@@ -106,8 +106,6 @@ Para verificar otro cambio de precio en una base de prueba donde Premium v2 es l
 START TRANSACTION;
 INSERT INTO SubscriptionPlans (`Code`, `Version`, `Price`, `Currency`, `Interval`, `IsActive`)
 VALUES ('Premium', 3, 9000.00, 'ARS', 'Month', TRUE);
-INSERT INTO PlanBenefits (`PlanId`, `Key`, `Value`)
-SELECT `Id`, 'recommendationsPerDay', 15 FROM SubscriptionPlans WHERE `Code` = 'Premium' AND `Version` = 3;
 INSERT INTO PlanBenefits (`PlanId`, `Key`, `Value`)
 SELECT `Id`, 'activityComparison', 1 FROM SubscriptionPlans WHERE `Code` = 'Premium' AND `Version` = 3;
 COMMIT;
