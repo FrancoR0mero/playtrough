@@ -14,10 +14,12 @@
       {{ message.text }}
     </p>
   }
+  @if (detail.isLoading() || busy()) {
+    <p role="status" class="mb-3 text-sm text-slate-300">
+      {{ busy() ? 'Guardando cambios…' : 'Cargando caso…' }}
+    </p>
+  }
   <div [attr.aria-busy]="detail.isLoading() || busy()">
-    @if (detail.isLoading()) {
-      <p role="status" class="text-slate-300">Cargando caso…</p>
-    }
     @if (detail.error(); as error) {
       <p role="alert" class="text-red-200">{{ loadError(error) }}</p>
       <button
@@ -29,6 +31,66 @@
       </button>
     }
     @if (detail.hasValue() && detail.value(); as item) {
+      <header class="mb-5 rounded-xl border border-slate-800 bg-[var(--surface)] p-4">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 class="wrap-anywhere text-lg font-semibold text-white">
+            {{ label(types, item.case.contentType) }}
+            <span class="font-normal text-slate-300">· Caso #{{ item.case.id }}</span>
+          </h2>
+          <span class="text-sm font-medium text-indigo-200">{{
+            label(states, item.case.status)
+          }}</span>
+        </div>
+        <dl class="mt-3 grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
+          <div>
+            <dt class="text-slate-400">Asignación</dt>
+            <dd>
+              {{
+                ownsAssignment(item)
+                  ? 'Tu cuenta'
+                  : item.case.assignedModeratorId === null
+                    ? 'Sin asignar'
+                    : 'Cuenta #' + item.case.assignedModeratorId
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-slate-400">Prioridad</dt>
+            <dd>{{ label(priorities, item.case.priority) }}</dd>
+          </div>
+          <div>
+            <dt class="text-slate-400">Origen</dt>
+            <dd>{{ label(sources, item.case.source) }}</dd>
+          </div>
+          <div>
+            <dt class="text-slate-400">Fecha del caso</dt>
+            <dd>
+              <time [attr.datetime]="item.case.createdAt">{{
+                item.case.createdAt | date: 'dd/MM/yyyy HH:mm'
+              }}</time>
+            </dd>
+          </div>
+        </dl>
+        <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+          @if (item.hasAutomaticHide && item.canRestore) {
+            <p class="text-sm text-amber-200">
+              Esta versión está oculta por una decisión automática.
+            </p>
+          } @else if (item.hasAutomaticHide) {
+            <p class="text-sm text-amber-200">El caso registra un ocultamiento automático.</p>
+          }
+          @if (item.appeal?.status === 'pending') {
+            <p class="text-sm text-amber-200">Apelación pendiente</p>
+          }
+          <a
+            href="#case-decision"
+            (click)="$event.preventDefault(); decisionTitle.focus()"
+            class="inline-flex min-h-11 items-center text-sm text-indigo-200 underline underline-offset-4 lg:hidden"
+          >
+            Ir a la decisión
+          </a>
+        </div>
+      </header>
       <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,22rem)]">
         <div class="min-w-0 space-y-6">
           @if (item.appeal; as appeal) {
@@ -40,31 +102,29 @@
                 Solicitud de revisión
               </h2>
               <p class="mt-2 text-sm text-slate-300">{{ label(appealStates, appeal.status) }}</p>
-              <p class="mt-3 whitespace-pre-wrap break-words text-slate-100">{{ appeal.reason }}</p>
-              @if (canReviewAppeal(item)) {
-                <div class="mt-4 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    class="ui-button min-h-11 border border-slate-600 px-4 disabled:opacity-50"
-                    [disabled]="busy() || confirming() || detail.isLoading()"
-                    (click)="openConfirmation(item, 'restore', 'accept')"
-                  >
-                    Aceptar y restaurar
-                  </button>
-                  <button
-                    type="button"
-                    class="ui-button min-h-11 border border-slate-600 px-4 disabled:opacity-50"
-                    [disabled]="busy() || confirming() || detail.isLoading()"
-                    (click)="openConfirmation(item, 'hide', 'reject')"
-                  >
-                    Rechazar solicitud
-                  </button>
+              <p class="mt-3 max-w-[72ch] whitespace-pre-wrap wrap-anywhere text-slate-100">
+                {{ appeal.reason }}
+              </p>
+              <dl class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+                <div>
+                  <dt class="text-slate-400">Recibida</dt>
+                  <dd>
+                    <time [attr.datetime]="appeal.createdAt">{{
+                      appeal.createdAt | date: 'dd/MM/yyyy HH:mm'
+                    }}</time>
+                  </dd>
                 </div>
-              } @else if (appeal.status === 'pending') {
-                <p class="mt-3 text-sm text-slate-400">
-                  La persona asignada al caso puede resolver esta solicitud.
-                </p>
-              }
+                @if (appeal.resolvedAt; as resolved) {
+                  <div>
+                    <dt class="text-slate-400">Resuelta</dt>
+                    <dd>
+                      <time [attr.datetime]="resolved">{{
+                        resolved | date: 'dd/MM/yyyy HH:mm'
+                      }}</time>
+                    </dd>
+                  </div>
+                }
+              </dl>
             </section>
           }
           <article
@@ -80,7 +140,9 @@
                 <p class="mt-3 text-slate-200">Puntuación {{ evidence.rating }} / 5</p>
               }
               @if (evidence.text; as text) {
-                <p class="mt-3 whitespace-pre-wrap break-words text-slate-100">{{ text }}</p>
+                <p class="mt-3 max-w-[72ch] whitespace-pre-wrap wrap-anywhere text-slate-100">
+                  {{ text }}
+                </p>
               }
               @if (evidence.avatarReference) {
                 <p class="mt-3 text-sm text-slate-400">
@@ -114,6 +176,9 @@
               <h2 id="case-analysis-title" class="text-lg font-semibold text-white">
                 Análisis de IA
               </h2>
+              <p class="mt-1 text-sm text-slate-300">
+                Señales para orientar la revisión. La decisión se registra por separado.
+              </p>
               <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-2">
                 <div>
                   <dt class="text-slate-400">Estado</dt>
@@ -125,7 +190,7 @@
                 </div>
                 @if (analysis.recommendation) {
                   <div>
-                    <dt class="text-slate-400">Recomendación</dt>
+                    <dt class="text-slate-400">Recomendación del modelo</dt>
                     <dd>{{ label(recommendations, analysis.recommendation) }}</dd>
                   </div>
                 }
@@ -176,51 +241,95 @@
           </section>
         </div>
 
-        <aside class="self-start rounded-lg border border-slate-700 p-5">
-          <h2 class="text-lg font-semibold text-white">Caso #{{ item.case.id }}</h2>
-          @if (item.hasAutomaticHide) {
-            <p
-              class="mt-3 rounded border border-amber-300/30 bg-amber-950/20 p-3 text-sm text-amber-100"
-            >
-              Contenido oculto automáticamente.
-            </p>
-          }
-          <dl class="mt-4 space-y-3 text-sm">
-            <div>
-              <dt class="text-slate-400">Estado</dt>
-              <dd>{{ label(states, item.case.status) }}</dd>
-            </div>
-            <div>
-              <dt class="text-slate-400">Origen del caso</dt>
-              <dd>{{ label(sources, item.case.source) }}</dd>
-            </div>
-            <div>
-              <dt class="text-slate-400">Contenido</dt>
-              <dd>{{ label(types, item.case.contentType) }} #{{ item.case.contentId }}</dd>
-            </div>
-            <div>
-              <dt class="text-slate-400">Prioridad</dt>
-              <dd>{{ label(priorities, item.case.priority) }}</dd>
-            </div>
-            <div>
-              <dt class="text-slate-400">Cuenta autora</dt>
-              <dd>#{{ item.contentOwnerId }}</dd>
-            </div>
-            <div>
-              <dt class="text-slate-400">Versión</dt>
-              <dd class="break-all font-mono text-xs">{{ item.case.contentVersion }}</dd>
-            </div>
-            @if (item.case.assignedModeratorId !== null) {
-              <div>
-                <dt class="text-slate-400">Asignación</dt>
-                <dd>
-                  {{
-                    ownsAssignment(item) ? 'Tu cuenta' : 'Cuenta #' + item.case.assignedModeratorId
-                  }}
-                </dd>
+        <aside
+          class="self-start rounded-xl border border-slate-700 bg-[var(--surface)] p-4 lg:sticky lg:top-5"
+        >
+          <h2
+            #decisionTitle
+            id="case-decision"
+            tabindex="-1"
+            class="scroll-m-5 text-lg font-semibold text-white"
+          >
+            Decisión
+          </h2>
+          @if (item.appeal; as appeal) {
+            @if (canReviewAppeal(item)) {
+              <div class="mt-4 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  class="ui-button min-h-11 border border-slate-600 px-4 disabled:opacity-50"
+                  [disabled]="busy() || confirming() || detail.isLoading()"
+                  (click)="openConfirmation(item, 'restore', 'accept')"
+                >
+                  Aceptar y restaurar
+                </button>
+                <button
+                  type="button"
+                  class="ui-button min-h-11 border border-slate-600 px-4 disabled:opacity-50"
+                  [disabled]="busy() || confirming() || detail.isLoading()"
+                  (click)="openConfirmation(item, 'hide', 'reject')"
+                >
+                  Rechazar solicitud
+                </button>
               </div>
+            } @else if (appeal.status === 'pending') {
+              <p class="mt-3 text-sm text-slate-400">
+                Solo la persona asignada al caso puede resolver esta solicitud.
+              </p>
             }
-          </dl>
+          }
+          @if (draftFor(item); as draft) {
+            @if (!busy()) {
+              <details class="mt-3 rounded-md border border-slate-700 px-3">
+                <summary class="min-h-11 cursor-pointer py-2 text-sm text-indigo-200">
+                  Motivo conservado
+                </summary>
+                <p class="pb-3 text-sm whitespace-pre-wrap wrap-anywhere">{{ draft.reason }}</p>
+              </details>
+            }
+          }
+          @if (
+            item.case.status === 'inReview' &&
+            !ownsAssignment(item) &&
+            item.appeal?.status !== 'pending'
+          ) {
+            <p class="mt-2 text-sm text-slate-300">Este caso está asignado a otra cuenta.</p>
+          }
+          @if (
+            (item.case.status === 'resolved' || item.case.status === 'dismissed') &&
+            item.appeal?.status !== 'pending'
+          ) {
+            <p class="mt-2 text-sm text-slate-300">Este caso está cerrado.</p>
+          }
+          @if (
+            !busy() &&
+            (item.case.status === 'resolved' || item.case.status === 'dismissed') &&
+            auth.hasRole('Admin')
+          ) {
+            <a
+              routerLink="/admin/moderation/decisions"
+              [queryParams]="{ caseId: item.case.id }"
+              class="inline-flex min-h-11 items-center text-sm text-indigo-200 underline underline-offset-4"
+              >Ver decisiones registradas</a
+            >
+          }
+          <details class="mt-3 text-sm text-slate-300">
+            <summary class="min-h-11 cursor-pointer py-2">Identificadores del caso</summary>
+            <dl class="space-y-1">
+              <div>
+                <dt class="inline text-slate-400">Contenido</dt>
+                <dd class="inline">#{{ item.case.contentId }}</dd>
+              </div>
+              <div>
+                <dt class="inline text-slate-400">Cuenta autora</dt>
+                <dd class="inline">#{{ item.contentOwnerId }}</dd>
+              </div>
+              <div>
+                <dt class="text-slate-400">Versión revisada</dt>
+                <dd class="wrap-anywhere">{{ item.case.contentVersion }}</dd>
+              </div>
+            </dl>
+          </details>
           <div class="mt-5 flex flex-wrap gap-2">
             @if (item.case.status === 'open' && item.appeal?.status !== 'pending') {
               <button
@@ -229,7 +338,7 @@
                 [disabled]="busy() || detail.isLoading()"
                 (click)="claim(item)"
               >
-                Reclamar caso
+                Asignarme el caso
               </button>
             }
             @if (

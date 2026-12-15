@@ -12,6 +12,9 @@ const consequences: Record<Decision, string> = {
 
 export interface ConfirmDecisionData {
   action: Decision;
+  caseId: string;
+  contentType: string;
+  initialReason: string;
   confirmExistingHide: boolean;
   appeal?: 'accept' | 'reject';
 }
@@ -24,6 +27,7 @@ export interface ConfirmDecisionData {
 export class ConfirmDecision {
   protected readonly dialog = inject<DialogRef<string>>(DialogRef);
   private readonly data = inject<ConfirmDecisionData>(DIALOG_DATA);
+  protected readonly target = this.data.contentType + ' del caso #' + this.data.caseId;
   protected readonly title =
     this.data.appeal === 'accept'
       ? 'Aceptar y restaurar'
@@ -40,7 +44,7 @@ export class ConfirmDecision {
         : this.data.confirmExistingHide
           ? 'La versión seguirá oculta y tu confirmación quedará registrada.'
           : consequences[this.data.action];
-  protected readonly reason = signal('');
+  protected readonly reason = signal(this.data.initialReason);
   protected readonly length = computed(() => Array.from(this.reason().trim()).length);
 
   protected confirm() {

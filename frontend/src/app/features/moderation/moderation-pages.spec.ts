@@ -208,7 +208,7 @@ describe('Páginas de moderación', () => {
     let dialog = document.querySelector<HTMLElement>('app-confirm-decision')!;
     expect(dialog).not.toBeNull();
     expect(document.activeElement).toBe(dialog.querySelector('textarea'));
-    expect(button(dialog, 'Confirmar decisión').disabled).toBe(true);
+    expect(button(dialog, 'Ocultar').disabled).toBe(true);
     const escape = new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true });
     dialog.querySelector('textarea')!.dispatchEvent(escape);
     render(fixture);
@@ -222,7 +222,7 @@ describe('Páginas de moderación', () => {
     reason.value = 'Motivo de prueba';
     reason.dispatchEvent(new Event('input', { bubbles: true }));
     render(fixture);
-    button(dialog, 'Confirmar decisión').click();
+    button(dialog, 'Ocultar').click();
     render(fixture);
     expect(button(view, 'Ocultar').disabled).toBe(true);
     const decision = http.expectOne({ method: 'POST', url: `${root}/${item.case.id}/resolve` });
@@ -240,6 +240,7 @@ describe('Páginas de moderación', () => {
     await fixture.whenStable();
     render(fixture);
     expect(view.querySelector('[role="alert"]')?.textContent).toContain('El caso cambió');
+    expect(view.textContent).toContain('Motivo de prueba');
     expect(button(view, 'Ocultar')).toBeUndefined();
   });
 
@@ -334,7 +335,7 @@ describe('Páginas de moderación', () => {
     input.value = 'El contexto permite restaurarla';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     render(fixture);
-    button(dialog, 'Confirmar decisión').click();
+    button(dialog, 'Aceptar y restaurar').click();
     const review = http.expectOne({ method: 'POST', url: `${url}/appeal/review` });
     expect(review.request.body).toEqual({
       accept: true,

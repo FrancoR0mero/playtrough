@@ -32,7 +32,7 @@ import { ModerationPager } from './moderation-pager';
 export class ModerationCasePage {
   private readonly api = inject(ModerationApi);
   private readonly route = inject(ActivatedRoute);
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
   private readonly dialog = inject(Dialog);
   private readonly destroyRef = inject(DestroyRef);
   private readonly caseId = toSignal(
@@ -48,6 +48,12 @@ export class ModerationCasePage {
   protected readonly busy = signal(false);
   protected readonly confirming = signal(false);
   protected readonly notice = signal<{ error: boolean; text: string } | null>(null);
+  private readonly draft = signal<{
+    caseId: string;
+    action: Decision;
+    appeal?: 'accept' | 'reject';
+    reason: string;
+  } | null>(null);
   protected readonly states = CASE_STATES;
   protected readonly priorities = PRIORITIES;
   protected readonly types = CONTENT_TYPES;
@@ -60,6 +66,10 @@ export class ModerationCasePage {
   private readonly automaticHideActions: Decision[] = ['hide'];
   protected readonly actionLabels = ACTIONS;
   protected readonly label = label;
+  protected draftFor(item: ModerationCaseDetail) {
+    const draft = this.draft();
+    return draft?.caseId === item.case.id ? draft : null;
+  }
   protected readonly detail = rxResource({
     params: () => ({ id: this.caseId(), page: this.page() }),
     stream: ({ params }) => this.api.detail(params.id, params.page),
@@ -105,12 +115,22 @@ export class ModerationCasePage {
     )
       return;
     this.confirming.set(true);
+    const draft = this.draftFor(item);
     this.confirmation = this.dialog.open<string, ConfirmDecisionData, ConfirmDecision>(
       ConfirmDecision,
       {
-        data: { action, confirmExistingHide: action === 'hide' && !!item.hasAutomaticHide, appeal },
+        data: {
+          action,
+          caseId: item.case.id,
+          contentType: label(CONTENT_TYPES, item.case.contentType),
+          confirmExistingHide: action === 'hide' && !!item.hasAutomaticHide,
+          appeal,
+          initialReason:
+            draft && draft.action === action && draft.appeal === appeal ? draft.reason : '',
+        },
         ariaLabelledBy: 'decision-title',
         ariaDescribedBy: 'decision-effect',
+        ariaModal: true,
         autoFocus: '#decision-reason',
         width: 'min(30rem, calc(100vw - 2rem))',
       },
@@ -120,15 +140,18 @@ export class ModerationCasePage {
       this.confirming.set(false);
       if (reason && this.caseId() === item.case.id) {
         const { id, concurrencyToken } = item.case;
+        this.draft.set({ caseId: id, action, appeal, reason });
         if (appeal)
           this.send(
             this.api.reviewAppeal(id, concurrencyToken, appeal === 'accept', reason),
             'Guardamos el resultado de la solicitud.',
+            id,
           );
         else
           this.send(
             this.api.resolve(id, concurrencyToken, action, reason),
             'Guardamos la decisión.',
+            id,
           );
       }
     });
@@ -140,7 +163,8 @@ export class ModerationCasePage {
       : 'No pudimos cargar el caso.';
   }
 
-  private send(request: Observable<unknown>, success: string) {
+  private send(request: Observable<unknown>, success: string, decisionCaseId?: string) {
+    const caseId = this.caseId();
     this.busy.set(true);
     this.notice.set(null);
     request
@@ -150,10 +174,13 @@ export class ModerationCasePage {
       )
       .subscribe({
         next: () => {
+          if (this.draft()?.caseId === decisionCaseId) this.draft.set(null);
+          if (this.caseId() !== caseId) return;
           this.notice.set({ error: false, text: success });
           this.detail.reload();
         },
         error: (error: unknown) => {
+          if (this.caseId() !== caseId) return;
           if (error instanceof HttpErrorResponse && error.status === 409) {
             const code = error.error?.code ?? error.error?.extensions?.code;
             const text =
@@ -162,7 +189,12 @@ export class ModerationCasePage {
                 : code === 'moderation_content_unavailable'
                   ? 'El contenido reportado ya no está disponible.'
                   : 'El caso cambió mientras lo revisabas.';
-            this.notice.set({ error: true, text });
+            this.notice.set({
+              error: true,
+              text: decisionCaseId
+                ? text + ' Conservamos el motivo. Revisá el caso actualizado.'
+                : text,
+            });
             this.detail.reload();
             return;
           }

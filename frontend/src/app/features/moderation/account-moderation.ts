@@ -29,6 +29,7 @@ export class AccountModerationPage {
   protected readonly label = label;
   protected readonly page = signal(1);
   protected readonly editing = signal<string | null>(null);
+  protected readonly unavailableDraft = signal<{ id: string; reason: string } | null>(null);
   protected readonly reason = signal('');
   protected readonly length = computed(() => Array.from(this.reason().trim()).length);
   protected readonly saving = signal(false);
@@ -75,6 +76,7 @@ export class AccountModerationPage {
               : 'No pudimos enviar tu solicitud. Intentá de nuevo.',
           });
           if (unavailable) {
+            this.unavailableDraft.set({ id: decisionId, reason: this.reason() });
             this.edit(null);
             this.result.reload();
           }

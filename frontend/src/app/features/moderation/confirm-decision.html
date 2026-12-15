@@ -1,6 +1,9 @@
 <form class="dialog-card p-5 sm:p-7" (submit)="$event.preventDefault(); confirm()">
   <h2 id="decision-title" class="text-xl font-semibold text-white">{{ title }}</h2>
-  <p id="decision-effect" class="mt-2 text-sm text-slate-300">{{ consequence }}</p>
+  <div id="decision-effect" class="mt-2 space-y-1 text-sm text-slate-300">
+    <p class="wrap-anywhere font-medium text-white">{{ target }}</p>
+    <p>{{ consequence }}</p>
+  </div>
   <label for="decision-reason" class="mt-5 block text-sm font-medium text-white"
     >Motivo de la decisión</label
   >
@@ -10,11 +13,18 @@
     rows="4"
     maxlength="1000"
     required
+    [value]="reason()"
+    [attr.aria-invalid]="length() > 500 ? 'true' : null"
     aria-describedby="decision-length"
     class="ui-input mt-2 w-full rounded border border-slate-600 p-3 text-white"
     (input)="reason.set(input.value)"
   ></textarea>
-  <p id="decision-length" class="mt-1 text-sm text-slate-400">{{ length() }} / 500 caracteres</p>
+  <p id="decision-length" class="mt-1 text-sm text-slate-400" [class.text-red-200]="length() > 500">
+    {{ length() }} de 500 caracteres
+    @if (length() > 500) {
+      · Acortá el motivo para continuar.
+    }
+  </p>
   <div class="mt-5 flex flex-wrap justify-end gap-3">
     <button
       type="button"
@@ -28,7 +38,7 @@
       class="ui-button min-h-11 bg-accent px-4 text-white disabled:opacity-50"
       [disabled]="!length() || length() > 500"
     >
-      Confirmar decisión
+      {{ title }}
     </button>
   </div>
 </form>

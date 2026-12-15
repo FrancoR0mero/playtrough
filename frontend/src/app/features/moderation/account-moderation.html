@@ -13,7 +13,7 @@
       Consultá los ocultamientos de tu contenido y el estado de tus solicitudes de revisión.
     </p>
   </header>
-  <div class="mt-6 max-w-3xl" [attr.aria-busy]="result.isLoading() || saving()">
+  <div class="mt-6 max-w-3xl">
     @if (message(); as notice) {
       <p
         class="mb-4 rounded border border-slate-700 p-3"
@@ -24,6 +24,17 @@
     }
     @if (result.isLoading()) {
       <p role="status" class="text-slate-300">Cargando historial…</p>
+    }
+    @if (saving()) {
+      <p role="status" class="mb-3 text-sm text-slate-300">Enviando solicitud…</p>
+    }
+    @if (unavailableDraft(); as draft) {
+      <details class="mb-4 rounded-md border border-slate-700 px-3">
+        <summary class="min-h-11 cursor-pointer py-2 text-sm text-indigo-200">
+          Texto conservado de la solicitud #{{ draft.id }}
+        </summary>
+        <p class="pb-3 whitespace-pre-wrap wrap-anywhere">{{ draft.reason }}</p>
+      </details>
     }
     @if (result.error()) {
       <p role="alert" class="text-red-200">No pudimos cargar el historial de moderación.</p>
@@ -36,7 +47,7 @@
       </button>
     }
     @if (result.hasValue() && result.value(); as data) {
-      <ul class="divide-y divide-slate-800">
+      <ul class="divide-y divide-slate-800" [attr.aria-busy]="saving()">
         @for (item of data.items; track item.decisionId) {
           <li class="py-5">
             <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -45,9 +56,13 @@
                 item.createdAt | date: 'dd/MM/yyyy HH:mm'
               }}</time>
             </div>
-            <p class="mt-2 text-slate-200">{{ item.reason }}</p>
+            <p class="mt-2 max-w-[72ch] whitespace-pre-wrap wrap-anywhere text-slate-200">
+              {{ item.reason }}
+            </p>
             @if (item.restored) {
               <p class="mt-2 font-medium text-emerald-200">Contenido restaurado</p>
+            } @else {
+              <p class="mt-2 text-sm text-amber-200">Contenido oculto</p>
             }
             @if (item.appeal; as appeal) {
               <div class="mt-4 border-l-2 border-indigo-400/50 pl-4">
@@ -55,6 +70,9 @@
                 <p class="mt-1 whitespace-pre-wrap break-words text-sm text-slate-300">
                   {{ appeal.reason }}
                 </p>
+                <time class="mt-1 block text-sm text-slate-400" [attr.datetime]="appeal.createdAt">
+                  Enviada el {{ appeal.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+                </time>
                 @if (appeal.resolvedAt; as date) {
                   <time class="mt-1 block text-sm text-slate-400" [attr.datetime]="date"
                     >Resuelta el {{ date | date: 'dd/MM/yyyy HH:mm' }}</time
@@ -76,12 +94,16 @@
                       maxlength="1000"
                       [value]="reason()"
                       [disabled]="saving()"
+                      [attr.aria-invalid]="length() > 500 ? 'true' : null"
                       [attr.aria-describedby]="'appeal-length-' + item.decisionId"
                       (input)="reason.set(field.value)"
                     ></textarea>
                   </label>
                   <p class="mt-1 text-sm text-slate-400" [id]="'appeal-length-' + item.decisionId">
                     {{ length() }} de 500 caracteres
+                    @if (length() > 500) {
+                      · Acortá el motivo para continuar.
+                    }
                   </p>
                   <div class="mt-3 flex flex-wrap gap-2">
                     <button
