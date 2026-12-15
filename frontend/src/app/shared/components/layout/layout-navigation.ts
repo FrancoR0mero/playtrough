@@ -17,8 +17,7 @@ export const NAVIGATION_ITEMS: readonly NavigationItem[] = [
   { label: 'Grupos', path: '/groups', minRole: 'User', enabled: true },
   { label: 'Mi perfil', path: '/profile', minRole: 'User', enabled: true },
   { label: 'Roles', path: '/admin/roles', minRole: 'Admin', enabled: true },
-  // Enable only when a protected content moderation route and screen exist.
-  { label: 'Moderación', path: '/moderation', minRole: 'Moderator', enabled: false },
+  { label: 'Moderación', path: '/moderation', minRole: 'Moderator', enabled: true },
 ];
 
 export const MOBILE_MORE_ITEMS = NAVIGATION_ITEMS.filter((item) =>

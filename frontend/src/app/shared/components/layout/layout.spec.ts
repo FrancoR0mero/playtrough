@@ -148,11 +148,11 @@ describe('Layout navigation and logout', () => {
       expect(nav.querySelector('a[href="/auth/login"]')).toBeNull();
       expect(nav.querySelector('a[href="/auth/register"]')).toBeNull();
       expect(nav.querySelector('a[href="/admin/roles"]') !== null).toBe(role === 'Admin');
-      expect(nav.querySelector('a[href="/moderation"]')).toBeNull();
+      expect(nav.querySelector('a[href="/moderation"]') !== null).toBe(role !== 'User');
     },
   );
 
-  it('enables Roles for Admin and leaves Moderación disabled', () => {
+  it('enables Roles for Admin and Moderación from Moderator', () => {
     expect(NAVIGATION_ITEMS.find((item) => item.label === 'Roles')).toMatchObject({
       path: '/admin/roles',
       minRole: 'Admin',
@@ -160,7 +160,7 @@ describe('Layout navigation and logout', () => {
     });
     expect(NAVIGATION_ITEMS.find((item) => item.label === 'Moderación')).toMatchObject({
       minRole: 'Moderator',
-      enabled: false,
+      enabled: true,
     });
   });
 

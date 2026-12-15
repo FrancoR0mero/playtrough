@@ -83,7 +83,7 @@ describe('Páginas de moderación', () => {
     http.expectOne(`${root}?page=1`).flush({ items: [], page: 1, pageSize: 20, hasMore: false });
     await fixture.whenStable();
     render(fixture);
-    expect(view.textContent).toContain('No hay casos con estos filtros');
+    expect(view.textContent).toContain('No hay casos pendientes en la cola');
     view.querySelectorAll('select')[1].value = 'high';
     view.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
     render(fixture);

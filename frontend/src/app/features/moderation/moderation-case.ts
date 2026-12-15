@@ -20,6 +20,7 @@ import {
   REPORT_REASONS,
   label,
 } from './moderation-labels';
+import { queueParams, readQueueFilters } from './moderation-location';
 import { ModerationPager } from './moderation-pager';
 
 @Component({
@@ -40,6 +41,9 @@ export class ModerationCasePage {
   );
   private confirmation: DialogRef<string, ConfirmDecision> | undefined;
 
+  protected readonly queueLocation = queueParams(
+    readQueueFilters(this.route.snapshot.queryParamMap),
+  );
   protected readonly page = signal(1);
   protected readonly busy = signal(false);
   protected readonly confirming = signal(false);
