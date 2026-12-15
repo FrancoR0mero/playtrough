@@ -42,9 +42,12 @@ const rankings = [
 const count = new Intl.NumberFormat('es-AR');
 const percent = new Intl.NumberFormat('es-AR', { style: 'percent', maximumFractionDigits: 1 });
 
+import { ReportTableScroll } from './report-table-scroll';
+
 @Component({
   selector: 'app-review-engagement-report',
   imports: [
+    ReportTableScroll,
     ReportLoadState,
     ReportPeriodFilter,
     ReportBreadcrumb,
@@ -64,8 +67,7 @@ export class ReviewEngagementReportPage {
   protected readonly period = createPeriodReport<ReviewEngagementReport>(
     this.global ? '/reports/reviews' : '/reports/me/reviews',
     'No pudimos cargar la interacción de las reseñas.',
-    90,
-    true,
+    { allHistory: true },
   );
   protected readonly rankings = rankings;
   protected readonly selected = signal<(typeof rankings)[number]>(rankings[0]);

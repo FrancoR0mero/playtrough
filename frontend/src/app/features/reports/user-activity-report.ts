@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BarController, BarElement, CategoryScale, Legend, LinearScale, Tooltip } from 'chart.js';
 import type { ChartData, ChartOptions } from 'chart.js';
+import { hatchedBar } from './report-chart-fill';
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
 import { createPeriodReport, reportDateLabel, reportRangeLabel } from './period-report';
 import { ReportBreadcrumb } from './report-breadcrumb';
@@ -70,7 +71,7 @@ export class UserActivityReportPage {
         {
           label: 'Usuarios activos',
           data: rows.map((row) => row.activeUsers),
-          backgroundColor: '#6ed9b0',
+          backgroundColor: hatchedBar('#6ed9b0'),
           borderRadius: 4,
         },
       ],

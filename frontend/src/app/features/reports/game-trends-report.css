@@ -30,6 +30,14 @@
   text-underline-offset: 0.2em;
 }
 
+.game-trends :is(th, td):not(:first-child) {
+  white-space: nowrap;
+}
+
+.game-trends tbody th {
+  min-width: 8rem;
+}
+
 @media (max-width: 460px) {
   .game-trends :is(td, th) {
     font-size: 0.75rem;

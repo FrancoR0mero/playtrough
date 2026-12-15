@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 import { BarController, BarElement, CategoryScale, Legend, LinearScale, Tooltip } from 'chart.js';
 import type { ChartData, ChartOptions } from 'chart.js';
+import { hatchedBar } from './report-chart-fill';
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
 import { GameDetailComponent } from '../games/game-detail';
 import { GameSummary } from '../games/models/game';
@@ -30,9 +31,12 @@ interface GameTrendsReport {
 const count = new Intl.NumberFormat('es-AR');
 const change = new Intl.NumberFormat('es-AR', { signDisplay: 'exceptZero' });
 
+import { ReportTableScroll } from './report-table-scroll';
+
 @Component({
   selector: 'app-game-trends-report',
   imports: [
+    ReportTableScroll,
     ReportLoadState,
     ReportPeriodFilter,
     ReportBreadcrumb,
@@ -55,7 +59,7 @@ export class GameTrendsReportPage {
   protected readonly period = createPeriodReport<GameTrendsReport>(
     '/reports/games/trending',
     'No pudimos cargar los juegos en tendencia.',
-    30,
+    { defaultDays: 30, comparePrevious: true },
   );
   protected readonly rangeLabel = reportRangeLabel;
   protected readonly dateLabel = reportDateLabel;
@@ -99,7 +103,7 @@ export class GameTrendsReportPage {
         {
           label: 'Anterior',
           data: games.map((row) => row.previousAdds),
-          backgroundColor: '#83abb8',
+          backgroundColor: hatchedBar('#83abb8'),
           borderRadius: 4,
         },
       ],

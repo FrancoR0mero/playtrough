@@ -82,8 +82,7 @@ function presetRange(days: (typeof presets)[number], today: string): DateRange {
 export function createPeriodReport<T extends ReportRange>(
   path: string,
   failureMessage: string,
-  defaultDays = 90,
-  allHistory = false,
+  { defaultDays = 90, allHistory = false, comparePrevious = false } = {},
 ) {
   const http = inject(HttpClient);
   const query = signal<DateRange>(
@@ -98,13 +97,25 @@ export function createPeriodReport<T extends ReportRange>(
   });
   const rangeError = signal('');
   const result = signal<T | undefined>(undefined);
+  const validate = (range: DateRange) => {
+    const today = todayUtc();
+    const error = dateError(range, today);
+    if (error || !comparePrevious) return error;
+    const end = Date.parse(range.to || today);
+    const start = range.from
+      ? Date.parse(range.from)
+      : Math.max(Date.parse(earliest), end - (defaultDays - 1) * dayMs);
+    return start - (end - start + dayMs) < Date.parse(earliest)
+      ? 'Elegí fechas más recientes. El período anterior debe comenzar en 1970 o más adelante.'
+      : '';
+  };
   let urlRange: DateRange | undefined;
   const writeUrl = reportUrlState((params) => {
     const range = { from: params.get('from') ?? '', to: params.get('to') ?? '' };
     if (range.from === urlRange?.from && range.to === urlRange?.to) return;
     urlRange = range;
     filters.setValue(range);
-    const error = dateError(range, todayUtc());
+    const error = validate(range);
     rangeError.set(error);
     query.set(error ? { from: '', to: '' } : range);
   });
@@ -139,7 +150,7 @@ export function createPeriodReport<T extends ReportRange>(
   });
   const apply = () => {
     const range = filters.getRawValue();
-    const error = dateError(range, todayUtc());
+    const error = validate(range);
     rangeError.set(error);
     if (error) return;
     const changed = range.from !== query().from || range.to !== query().to;

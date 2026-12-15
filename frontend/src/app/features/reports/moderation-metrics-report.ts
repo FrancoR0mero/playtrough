@@ -38,9 +38,12 @@ const stateColors: Record<string, string> = {
 const hours = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 });
 const percent = new Intl.NumberFormat('es-AR', { style: 'percent', maximumFractionDigits: 1 });
 
+import { ReportTableScroll } from './report-table-scroll';
+
 @Component({
   selector: 'app-moderation-metrics-report',
   imports: [
+    ReportTableScroll,
     ReportLoadState,
     ReportPeriodFilter,
     ReportBreadcrumb,

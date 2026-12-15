@@ -94,8 +94,8 @@ describe('Métricas de moderación', () => {
       [...row.children].map((cell) => cell.textContent?.trim()),
     );
     expect(rows).toEqual([
-      ['harassment', 'modelo-ejemplo', '2', '2', '1', '50%'],
-      ['Sin registro', 'Sin registro', 'Sin registro', '0', '0', 'Sin datos'],
+      ['harassment', '2', '1', '50%', 'modelo-ejemplo', '2'],
+      ['Sin registro', '0', '0', 'Sin datos', 'Sin registro', 'Sin registro'],
     ]);
     expect(breakdown.textContent).toContain('Esa muestra');
   });

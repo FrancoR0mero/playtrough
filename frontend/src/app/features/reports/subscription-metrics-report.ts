@@ -30,9 +30,12 @@ const amount = new Intl.NumberFormat('es-AR', {
   maximumFractionDigits: 2,
 });
 
+import { ReportTableScroll } from './report-table-scroll';
+
 @Component({
   selector: 'app-subscription-metrics-report',
   imports: [
+    ReportTableScroll,
     ReportLoadState,
     ReportPeriodFilter,
     ReportBreadcrumb,

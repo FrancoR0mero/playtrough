@@ -149,6 +149,21 @@
   border-top: 1px solid var(--line);
 }
 
+.report-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-color: #77718e var(--surface);
+}
+
+.report-table-scroll:focus-visible {
+  outline: 2px solid #cfbeff;
+  outline-offset: -2px;
+}
+
+.table-scroll-hint {
+  margin-top: 0.4rem;
+}
+
 .data-table summary {
   min-height: 44px;
   padding-block: 0.8rem;

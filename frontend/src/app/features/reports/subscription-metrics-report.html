@@ -95,9 +95,10 @@
           @if (result.byCurrency.length) {
             <div
               class="data-table currency-table"
+              appReportTableScroll
+              #scroll="reportTableScroll"
               role="region"
               aria-label="Importes por moneda"
-              tabindex="0"
             >
               <table>
                 <caption class="sr-only">
@@ -123,6 +124,9 @@
                 </tbody>
               </table>
             </div>
+            @if (scroll.hasOverflow()) {
+              <p class="note table-scroll-hint">Desplazá la tabla para ver las demás columnas.</p>
+            }
           } @else {
             <p role="status" class="message">No hubo cobros ni devoluciones en este período.</p>
           }

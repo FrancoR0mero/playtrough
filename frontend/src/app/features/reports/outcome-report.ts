@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BarController, BarElement, CategoryScale, Legend, LinearScale, Tooltip } from 'chart.js';
 import type { ChartData, ChartOptions } from 'chart.js';
+import { hatchedBar } from './report-chart-fill';
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
 import { createPeriodReport, reportDateLabel, reportRangeLabel } from './period-report';
 import { ReportBreadcrumb } from './report-breadcrumb';
@@ -76,9 +77,12 @@ const percentFormat = new Intl.NumberFormat('es-AR', {
   maximumFractionDigits: 1,
 });
 
+import { ReportTableScroll } from './report-table-scroll';
+
 @Component({
   selector: 'app-outcome-report',
   imports: [
+    ReportTableScroll,
     ReportLoadState,
     ReportPeriodFilter,
     ReportBreadcrumb,
@@ -167,12 +171,12 @@ export class OutcomeReportPage {
           {
             label: 'No útiles',
             data: result.months.map((row) => row.unhelpful),
-            backgroundColor: '#d1a5f4',
+            backgroundColor: hatchedBar('#d1a5f4'),
           },
           {
             label: 'Sin valoración',
             data: result.months.map((row) => row.unrated),
-            backgroundColor: '#717791',
+            backgroundColor: hatchedBar('#9299b1', 'horizontal'),
           },
         ],
       };

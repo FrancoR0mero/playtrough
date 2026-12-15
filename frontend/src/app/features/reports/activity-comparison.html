@@ -1,5 +1,5 @@
 <section class="report-sheet" aria-labelledby="activity-comparison-title">
-  <div class="report-body" [attr.aria-busy]="result.isLoading()">
+  <div class="report-body">
     <h2 id="activity-comparison-title">Comparación de períodos</h2>
     @if (!requested()) {
       <p class="note">
@@ -50,7 +50,8 @@
       @if (data.current.activeDays || data.previous.activeDays) {
         <p class="note">
           Variación en días activos ·
-          {{ difference(data.current.activeDays, data.previous.activeDays) }} días.
+          {{ difference(data.current.activeDays, data.previous.activeDays) }} días. Las barras
+          rayadas corresponden al período anterior.
         </p>
         <div class="chart comparison-chart">
           <canvas
@@ -66,7 +67,13 @@
           No se registró actividad en ninguno de los dos períodos.
         </p>
       }
-      <div class="data-table comparison-table">
+      <div
+        class="data-table comparison-table"
+        appReportTableScroll
+        #scroll="reportTableScroll"
+        role="region"
+        aria-label="Comparación de actividad"
+      >
         <table>
           <caption class="sr-only">
             Diferencias entre el período seleccionado y el anterior
@@ -91,6 +98,9 @@
           </tbody>
         </table>
       </div>
+      @if (scroll.hasOverflow()) {
+        <p class="note table-scroll-hint">Desplazá la tabla para ver las demás columnas.</p>
+      }
     }
   </div>
 </section>

@@ -45,7 +45,13 @@
             {{ countLabel(result.games[0].currentAdds) }}
             {{ result.games[0].currentAdds === 1 ? 'persona' : 'personas' }}.
           </p>
-          <div class="data-table">
+          <div
+            class="data-table"
+            appReportTableScroll
+            #scroll="reportTableScroll"
+            role="region"
+            aria-label="Ranking de juegos más agregados"
+          >
             <table>
               <caption class="sr-only">
                 Personas que agregaron cada juego por período
@@ -88,9 +94,13 @@
               </tbody>
             </table>
           </div>
+          @if (scroll.hasOverflow()) {
+            <p class="note table-scroll-hint">Desplazá la tabla para ver las demás columnas.</p>
+          }
           <details #trendChart class="data-table" (toggle)="chartOpen.set(trendChart.open)">
             <summary>Ver gráfico comparativo</summary>
             @if (chartOpen()) {
+              <p class="note">Las barras rayadas corresponden al período anterior.</p>
               <div class="chart" [style.height.px]="80 + result.games.length * 40">
                 <canvas
                   baseChart

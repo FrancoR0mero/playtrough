@@ -12,6 +12,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { BarController, BarElement, CategoryScale, Legend, LinearScale, Tooltip } from 'chart.js';
 import type { ChartData, ChartOptions } from 'chart.js';
+import { hatchedBar } from './report-chart-fill';
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
 import { environment } from '../../../environments/environment';
 import { reportDateLabel } from './period-report';
@@ -42,9 +43,11 @@ const metrics = [
 ] as const;
 const variation = new Intl.NumberFormat('es-AR', { signDisplay: 'exceptZero' });
 
+import { ReportTableScroll } from './report-table-scroll';
+
 @Component({
   selector: 'app-activity-comparison',
-  imports: [BaseChartDirective, RouterLink],
+  imports: [ReportTableScroll, BaseChartDirective, RouterLink],
   providers: [
     provideCharts({
       registerables: [BarController, BarElement, CategoryScale, Legend, LinearScale, Tooltip],
@@ -129,7 +132,7 @@ export class ActivityComparison {
         {
           label: 'Anterior',
           data: counts.map(({ key }) => previous[key]),
-          backgroundColor: '#83abb8',
+          backgroundColor: hatchedBar('#83abb8'),
           borderRadius: 4,
         },
       ],

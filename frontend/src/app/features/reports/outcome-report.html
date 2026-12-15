@@ -221,13 +221,23 @@
             generó.
           </p>
           @if (result.suggested) {
+            <p class="note">
+              La trama diagonal indica sugerencias no útiles y la horizontal indica sugerencias sin
+              valoración.
+            </p>
             <ng-container [ngTemplateOutlet]="monthlyChart" />
           } @else {
             <p role="status" class="message">No se sugirieron juegos en este período.</p>
           }
           <details class="data-table">
             <summary>Ver datos en tabla</summary>
-            <div class="table-scroll" role="region" aria-label="Valoraciones por mes" tabindex="0">
+            <div
+              class="table-scroll"
+              appReportTableScroll
+              #scroll="reportTableScroll"
+              role="region"
+              aria-label="Valoraciones por mes"
+            >
               <table>
                 <caption class="sr-only">
                   Generaciones y valoraciones por mes
@@ -263,6 +273,9 @@
                 </tfoot>
               </table>
             </div>
+            @if (scroll.hasOverflow()) {
+              <p class="note table-scroll-hint">Desplazá la tabla para ver las demás columnas.</p>
+            }
           </details>
         </section>
       }

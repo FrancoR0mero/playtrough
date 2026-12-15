@@ -40,12 +40,21 @@
   min-width: 42rem;
 }
 
-.reversal-table :is(thead th, tbody td):nth-child(-n + 3) {
+.reversal-table :is(thead th, tbody td):nth-child(n + 5) {
   text-align: start;
 }
 
-.reversal-table :is(th, td):nth-child(n + 4) {
+.reversal-table tbody th {
+  width: 8.5rem;
+}
+
+.reversal-table :is(th, td):nth-child(n + 2):nth-child(-n + 4) {
+  width: 4.6rem;
   text-align: right;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.reversal-table :is(th, td):nth-child(5) {
+  padding-inline-start: 1rem;
 }

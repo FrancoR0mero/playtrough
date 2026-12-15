@@ -93,10 +93,11 @@
               @let metric = selected().metric;
               <div
                 class="data-table review-table"
-                [class.community-review-table]="global"
+                appReportTableScroll
+                #scroll="reportTableScroll"
                 role="region"
                 aria-label="Ranking de reseñas"
-                tabindex="0"
+                [class.community-review-table]="global"
               >
                 <table>
                   <caption class="sr-only">
@@ -187,6 +188,9 @@
                   </tbody>
                 </table>
               </div>
+              @if (scroll.hasOverflow()) {
+                <p class="note table-scroll-hint">Desplazá la tabla para ver las demás columnas.</p>
+              }
             } @else {
               <p class="message" role="status">
                 Las reseñas del período todavía no tienen interacciones de este tipo.
