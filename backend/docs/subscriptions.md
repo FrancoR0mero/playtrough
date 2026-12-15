@@ -28,7 +28,7 @@ El retorno va a `/subscription`. La página consulta el estado de la cuenta al b
 
 ### Configuración y prueba del checkout
 
-El checkout empieza deshabilitado. En Development se puede habilitar `SubscriptionCheckout__Enabled=true`, configurar `SubscriptionCheckout__ReturnUrl=http://localhost:4200/subscription` y cargar un token de prueba con prefijo `TEST-` mediante `SubscriptionCheckout__AccessToken` o User Secrets. La integración envía `X-scope: stage` y solo admite el modo de prueba en esta fase. Usá una cuenta Playtrough con el correo confirmado de un comprador de prueba. [Cuentas de prueba](https://www.mercadopago.com.ar/developers/es/docs/subscriptions/additional-content/your-integrations/test/accounts).
+El checkout empieza deshabilitado. Desde la raíz del repositorio, ejecutá `& .\backend\scripts\Enable-MercadoPagoSandbox.ps1`. Ingresá el Access Token de prueba con entrada oculta. Para un token `APP_USR-`, tanto el script como el backend comprueban que Mercado Pago identifique al titular como `test_user` en `GET /users/me`. Los tokens `TEST-` siguen funcionando. El script guarda el token, la URL de retorno local y la habilitación del checkout en User Secrets. En Development, la integración envía `X-scope: stage` con tokens `TEST-`. Con tokens `APP_USR-` usa la cuenta vendedora de prueba verificada y omite ese encabezado. Usá una cuenta Playtrough con el correo confirmado de un comprador de prueba. [Cuentas de prueba](https://www.mercadopago.com.ar/developers/es/docs/subscriptions/additional-content/your-integrations/test/accounts).
 
 1. Abrí `/plans` con sesión. Elegí **Contratar en modo de prueba** y luego **Ir a Mercado Pago**.
 2. Volvé a `/subscription` y verificá **Pendiente de confirmación** con plan efectivo **Free**.
@@ -46,7 +46,7 @@ Una tarea periódica revisa las suscripciones habilitadas aunque falte el webhoo
 
 ### Prueba de confirmación
 
-1. En el entorno de prueba de Mercado Pago, configurá un endpoint HTTPS que reenvíe al webhook local. Activá los tópicos indicados y cargá el secreto como `SubscriptionCheckout__WebhookSecret` o User Secrets. El acceso de la pasarela conserva el modo de prueba del alta.
+1. En el entorno de prueba de Mercado Pago, configurá un endpoint HTTPS que reenvíe a `http://localhost:5000/api/webhooks/mercadopago` y activá los tópicos indicados. Ejecutá `& .\backend\scripts\Enable-MercadoPagoSandbox.ps1 -WebhookOnly` para guardar la clave de firma en User Secrets.
 2. Iniciá backend y Angular, abrí `/plans` y prepará el checkout. Antes del pago, consultá `/subscription` y verificá **Pendiente de confirmación** y plan **Free**.
 3. Con un cobro de prueba confirmado, verificá el aviso de activación y que **Mi suscripción** muestre **Premium** y la fecha del período. Los tests con transporte simulado cubren firma inválida, repetición, cobros ajenos, facturas recibidas fuera de orden, aprobación anticipada y recuperación cuando falta un webhook.
 
