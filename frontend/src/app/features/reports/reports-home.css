@@ -1,8 +1,36 @@
 .report-directory {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   gap: clamp(1.5rem, 4vw, 3rem);
   max-width: 73rem;
+}
+
+.report-section-links {
+  display: none;
+}
+
+@media (max-width: 70rem) {
+  .report-section-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+    margin-bottom: 1.35rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .report-section-links a {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    color: #cfbeff;
+    font-size: 0.875rem;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+
+.report-directory :is(h2, a) {
+  scroll-margin-block: 5rem;
 }
 
 .report-directory h2 {

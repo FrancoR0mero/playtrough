@@ -6,6 +6,7 @@ import { BarController, BarElement, CategoryScale, Legend, LinearScale, Tooltip 
 import type { ChartData, ChartOptions } from 'chart.js';
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
 import { createPeriodReport, reportDateLabel } from './period-report';
+import { ReportBreadcrumb } from './report-breadcrumb';
 import { ReportDownload } from './report-download';
 
 interface ReportRange {
@@ -76,7 +77,14 @@ const percentFormat = new Intl.NumberFormat('es-AR', {
 
 @Component({
   selector: 'app-outcome-report',
-  imports: [BaseChartDirective, NgTemplateOutlet, ReactiveFormsModule, RouterLink, ReportDownload],
+  imports: [
+    ReportBreadcrumb,
+    BaseChartDirective,
+    NgTemplateOutlet,
+    ReactiveFormsModule,
+    RouterLink,
+    ReportDownload,
+  ],
   providers: [
     provideCharts({
       registerables: [BarController, BarElement, CategoryScale, Legend, LinearScale, Tooltip],

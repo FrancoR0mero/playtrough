@@ -6,6 +6,7 @@ import type { ChartData, ChartOptions } from 'chart.js';
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
 import { ActivityComparison } from './activity-comparison';
 import { createPeriodReport, reportDateLabel } from './period-report';
+import { ReportBreadcrumb } from './report-breadcrumb';
 import { ReportDownload } from './report-download';
 
 interface ActivityMonth {
@@ -32,6 +33,7 @@ const months = new Intl.DateTimeFormat('es-AR', {
 @Component({
   selector: 'app-activity-report',
   imports: [
+    ReportBreadcrumb,
     BaseChartDirective,
     ReactiveFormsModule,
     RouterLink,

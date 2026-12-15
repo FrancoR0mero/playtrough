@@ -7,6 +7,7 @@ import type { ChartData, ChartOptions } from 'chart.js';
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
 import { LIBRARY_STATUSES, LibraryStatus } from '../library/models/library';
 import { LibraryReportApi, LibraryReportFilters } from './library-report-api';
+import { ReportBreadcrumb } from './report-breadcrumb';
 import { ReportDownload } from './report-download';
 
 const breakdowns = [
@@ -38,7 +39,7 @@ const score = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
 
 @Component({
   selector: 'app-library-report',
-  imports: [BaseChartDirective, ReactiveFormsModule, RouterLink, ReportDownload],
+  imports: [ReportBreadcrumb, BaseChartDirective, ReactiveFormsModule, RouterLink, ReportDownload],
   providers: [
     provideCharts({
       registerables: [BarController, BarElement, CategoryScale, LinearScale, Tooltip],

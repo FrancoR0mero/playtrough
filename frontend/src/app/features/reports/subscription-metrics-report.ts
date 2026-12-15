@@ -5,6 +5,7 @@ import { BarController, BarElement, CategoryScale, LinearScale, Tooltip } from '
 import type { ChartData, ChartOptions } from 'chart.js';
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
 import { createPeriodReport, reportDateLabel } from './period-report';
+import { ReportBreadcrumb } from './report-breadcrumb';
 import { ReportDownload } from './report-download';
 
 interface SubscriptionMetricsReport {
@@ -29,7 +30,7 @@ const amount = new Intl.NumberFormat('es-AR', {
 
 @Component({
   selector: 'app-subscription-metrics-report',
-  imports: [BaseChartDirective, ReactiveFormsModule, RouterLink, ReportDownload],
+  imports: [ReportBreadcrumb, BaseChartDirective, ReactiveFormsModule, RouterLink, ReportDownload],
   providers: [
     provideCharts({
       registerables: [BarController, BarElement, CategoryScale, LinearScale, Tooltip],

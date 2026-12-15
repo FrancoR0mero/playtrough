@@ -6,6 +6,7 @@ import type { ChartData, ChartOptions } from 'chart.js';
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
 import { CASE_STATES, label } from '../moderation/moderation-labels';
 import { createPeriodReport, reportDateLabel } from './period-report';
+import { ReportBreadcrumb } from './report-breadcrumb';
 import { ReportDownload } from './report-download';
 
 interface ModerationMetricsReport {
@@ -38,7 +39,7 @@ const percent = new Intl.NumberFormat('es-AR', { style: 'percent', maximumFracti
 
 @Component({
   selector: 'app-moderation-metrics-report',
-  imports: [BaseChartDirective, ReactiveFormsModule, RouterLink, ReportDownload],
+  imports: [ReportBreadcrumb, BaseChartDirective, ReactiveFormsModule, RouterLink, ReportDownload],
   providers: [
     provideCharts({
       registerables: [BarController, BarElement, CategoryScale, LinearScale, Tooltip],

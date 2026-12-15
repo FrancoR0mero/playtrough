@@ -5,6 +5,7 @@ import { BarController, BarElement, CategoryScale, Legend, LinearScale, Tooltip 
 import type { ChartData, ChartOptions } from 'chart.js';
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
 import { createPeriodReport, reportDateLabel } from './period-report';
+import { ReportBreadcrumb } from './report-breadcrumb';
 import { ReportDownload } from './report-download';
 
 interface GameTrend {
@@ -27,7 +28,7 @@ const change = new Intl.NumberFormat('es-AR', { signDisplay: 'exceptZero' });
 
 @Component({
   selector: 'app-game-trends-report',
-  imports: [BaseChartDirective, ReactiveFormsModule, RouterLink, ReportDownload],
+  imports: [ReportBreadcrumb, BaseChartDirective, ReactiveFormsModule, RouterLink, ReportDownload],
   providers: [
     provideCharts({
       registerables: [BarController, BarElement, CategoryScale, Legend, LinearScale, Tooltip],

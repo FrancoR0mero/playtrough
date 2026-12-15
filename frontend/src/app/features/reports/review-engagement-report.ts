@@ -3,6 +3,7 @@ import { ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { GameImageComponent } from '../games/game-image';
 import { createPeriodReport, reportDateLabel } from './period-report';
+import { ReportBreadcrumb } from './report-breadcrumb';
 import { ReportDownload } from './report-download';
 
 interface ReviewEngagementRow {
@@ -37,7 +38,7 @@ const percent = new Intl.NumberFormat('es-AR', { style: 'percent', maximumFracti
 
 @Component({
   selector: 'app-review-engagement-report',
-  imports: [ReactiveFormsModule, RouterLink, ReportDownload, GameImageComponent],
+  imports: [ReportBreadcrumb, ReactiveFormsModule, RouterLink, ReportDownload, GameImageComponent],
   templateUrl: './review-engagement-report.html',
   styleUrls: ['./library-report.css', './period-report.css', './review-engagement-report.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
