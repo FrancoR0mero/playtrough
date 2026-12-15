@@ -31,17 +31,27 @@
       </div>
     } @else if (result.hasValue()) {
       @let data = result.value();
-      <p class="period">
-        Seleccionado
-        <time [attr.datetime]="data.current.from">{{ dateLabel(data.current.from) }}</time> al
-        <time [attr.datetime]="data.current.to">{{ dateLabel(data.current.to) }}</time>
-      </p>
-      <p class="period">
-        Anterior
-        <time [attr.datetime]="data.previous.from">{{ dateLabel(data.previous.from) }}</time> al
-        <time [attr.datetime]="data.previous.to">{{ dateLabel(data.previous.to) }}</time>
-      </p>
+      <dl class="comparison-periods">
+        <div>
+          <dt>Período seleccionado</dt>
+          <dd>
+            <time [attr.datetime]="data.current.from">{{ dateLabel(data.current.from) }}</time> al
+            <time [attr.datetime]="data.current.to">{{ dateLabel(data.current.to) }}</time>
+          </dd>
+        </div>
+        <div>
+          <dt>Período anterior</dt>
+          <dd>
+            <time [attr.datetime]="data.previous.from">{{ dateLabel(data.previous.from) }}</time> al
+            <time [attr.datetime]="data.previous.to">{{ dateLabel(data.previous.to) }}</time>
+          </dd>
+        </div>
+      </dl>
       @if (data.current.activeDays || data.previous.activeDays) {
+        <p class="note">
+          Variación en días activos ·
+          {{ difference(data.current.activeDays, data.previous.activeDays) }} días.
+        </p>
         <div class="chart comparison-chart">
           <canvas
             baseChart

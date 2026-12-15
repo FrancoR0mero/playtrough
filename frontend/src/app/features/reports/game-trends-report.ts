@@ -1,8 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import { Dialog } from '@angular/cdk/dialog';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BarController, BarElement, CategoryScale, Legend, LinearScale, Tooltip } from 'chart.js';
 import type { ChartData, ChartOptions } from 'chart.js';
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
+import { GameDetailComponent } from '../games/game-detail';
+import { GameSummary } from '../games/models/game';
 import { createPeriodReport, reportDateLabel, reportRangeLabel } from './period-report';
 import { ReportBreadcrumb } from './report-breadcrumb';
 import { ReportLoadState } from './report-load-state';
@@ -47,6 +50,8 @@ const change = new Intl.NumberFormat('es-AR', { signDisplay: 'exceptZero' });
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GameTrendsReportPage {
+  private readonly dialogs = inject(Dialog);
+  protected readonly chartOpen = signal(false);
   protected readonly period = createPeriodReport<GameTrendsReport>(
     '/reports/games/trending',
     'No pudimos cargar los juegos en tendencia.',
@@ -56,6 +61,30 @@ export class GameTrendsReportPage {
   protected readonly dateLabel = reportDateLabel;
   protected readonly countLabel = (value: number) => count.format(value);
   protected readonly changeLabel = (value: number) => change.format(value);
+  protected openGame(row: GameTrend, origin: HTMLButtonElement): void {
+    const id = 'trending-game-detail';
+    if (this.dialogs.getDialogById(id)) return;
+    const game: GameSummary = {
+      gameId: row.gameId,
+      externalId: 0,
+      name: row.game,
+      slug: '',
+      coverUrl: null,
+      releaseYear: null,
+      platforms: [],
+    };
+    this.dialogs.open(GameDetailComponent, {
+      id,
+      data: game,
+      ariaModal: true,
+      ariaLabelledBy: 'game-detail-title',
+      autoFocus: '[data-action="close"]',
+      restoreFocus: origin,
+      width: '100vw',
+      maxWidth: '64rem',
+    });
+  }
+
   protected readonly chartData = computed<ChartData<'bar'>>(() => {
     const games = this.period.result()?.games ?? [];
     return {

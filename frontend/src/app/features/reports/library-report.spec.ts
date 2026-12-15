@@ -124,7 +124,7 @@ describe('Estadísticas de la biblioteca', () => {
     await fixture.whenStable();
     render();
     expect(root.querySelector('[role="status"]')?.textContent).toContain('No hay juegos');
-    click('Limpiar');
+    click('Restablecer filtros');
     http.expectOne(endpoint).flush(sample);
     await fixture.whenStable();
     render();

@@ -3,8 +3,29 @@
   margin-top: 0.5rem;
 }
 
-.game-trends table a {
+.trend-summary {
+  margin-top: 0.75rem;
+}
+
+.trend-position {
+  margin-right: 0.35rem;
+  color: var(--muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.65rem;
+}
+
+.trend-actions :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: #e0d3ff;
+  font-weight: 500;
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }

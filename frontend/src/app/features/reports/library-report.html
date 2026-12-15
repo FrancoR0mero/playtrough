@@ -22,7 +22,7 @@
       </select>
     </label>
     <label>
-      Lanzamiento desde
+      Año de lanzamiento desde
       <input
         class="ui-input"
         formControlName="fromYear"
@@ -37,7 +37,7 @@
       />
     </label>
     <label>
-      Lanzamiento hasta
+      Año de lanzamiento hasta
       <input
         class="ui-input"
         formControlName="toYear"
@@ -53,26 +53,43 @@
     </label>
     <div class="filter-actions">
       <button class="ui-button primary" type="submit">Aplicar filtros</button>
-      <button class="ui-button secondary" type="button" (click)="clearFilters()">Limpiar</button>
+      <button class="ui-button secondary" type="button" (click)="clearFilters()">
+        Restablecer filtros
+      </button>
     </div>
   </form>
   @if (filterError()) {
     <p id="year-filter-error" role="alert" class="message error">{{ filterError() }}</p>
   }
 
+  <app-report-load-state
+    [loading]="report.isLoading()"
+    message="Cargando estadísticas…"
+    [error]="error()"
+    [previousScope]="filterScope()"
+    (retry)="report.reload()"
+  />
   <div [attr.aria-busy]="report.isLoading()">
-    @if (report.isLoading()) {
-      <p role="status" class="message">Cargando estadísticas…</p>
-    } @else if (report.error()) {
-      <p role="alert" class="message error">No pudimos cargar tus estadísticas.</p>
-      <button class="ui-button secondary message" type="button" (click)="report.reload()">
-        Reintentar
-      </button>
-    } @else if (report.hasValue()) {
-      <app-report-download path="/reports/me/library" [filters]="appliedFilters()" />
-      @let totals = report.value();
+    @if (visible(); as result) {
+      @let totals = result.data;
+      <p class="note message">{{ filterScope() }}</p>
+      <app-report-download
+        path="/reports/me/library"
+        [filters]="result.filters"
+        [scope]="filterScope()"
+        [paused]="report.isLoading() || !!error()"
+        note="El archivo incluye todos los desgloses."
+      />
       @if (!totals.totalGames) {
-        <p role="status" class="message">No hay juegos que coincidan con los filtros.</p>
+        @if (hasFilters()) {
+          <p role="status" class="message">No hay juegos que coincidan con los filtros.</p>
+          <button class="ui-button secondary message" type="button" (click)="clearFilters()">
+            Quitar filtros
+          </button>
+        } @else {
+          <p role="status" class="message">Todavía no hay juegos en tu biblioteca.</p>
+          <a routerLink="/games" class="back-link">Explorar juegos</a>
+        }
       } @else {
         <section class="report-sheet" aria-labelledby="breakdown-title">
           <div class="report-meta">
@@ -85,7 +102,7 @@
                 <button
                   type="button"
                   [attr.aria-pressed]="active().key === choice.key"
-                  (click)="active.set(choice)"
+                  (click)="selectBreakdown(choice)"
                 >
                   {{ choice.label }}
                 </button>
@@ -96,6 +113,12 @@
             <h2 id="breakdown-title">{{ active().title }}</h2>
             @if (active().key === 'genre') {
               <p class="note">Cada juego puede contar en varios géneros.</p>
+            }
+            @if (missingCategory(); as missing) {
+              <p class="note">
+                {{ missing.label }} · {{ formatCount(missing.count) }}
+                {{ missing.count === 1 ? 'juego' : 'juegos' }}
+              </p>
             }
             <div class="chart" [style.height.px]="chartHeight()">
               <canvas

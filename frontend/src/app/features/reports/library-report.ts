@@ -1,13 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { tap } from 'rxjs';
 import { RouterLink } from '@angular/router';
 import { BarController, BarElement, CategoryScale, LinearScale, Tooltip } from 'chart.js';
 import type { ChartData, ChartOptions } from 'chart.js';
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
 import { LIBRARY_STATUSES, LibraryStatus } from '../library/models/library';
-import { LibraryReportApi, LibraryReportFilters } from './library-report-api';
+import { LibraryReport, LibraryReportApi, LibraryReportFilters } from './library-report-api';
 import { ReportBreadcrumb } from './report-breadcrumb';
+import { reportUrlState } from './period-report';
+import { ReportLoadState } from './report-load-state';
 import { ReportDownload } from './report-download';
 
 const breakdowns = [
@@ -39,7 +42,14 @@ const score = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
 
 @Component({
   selector: 'app-library-report',
-  imports: [ReportBreadcrumb, BaseChartDirective, ReactiveFormsModule, RouterLink, ReportDownload],
+  imports: [
+    ReportLoadState,
+    ReportBreadcrumb,
+    BaseChartDirective,
+    ReactiveFormsModule,
+    RouterLink,
+    ReportDownload,
+  ],
   providers: [
     provideCharts({
       registerables: [BarController, BarElement, CategoryScale, LinearScale, Tooltip],
@@ -51,11 +61,19 @@ const score = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
 })
 export class LibraryReportPage {
   private readonly api = inject(LibraryReportApi);
-  private readonly query = signal<LibraryReportFilters>({});
-  protected readonly appliedFilters = this.query.asReadonly();
+  private readonly query = signal<LibraryReportFilters>(
+    {},
+    {
+      equal: (a, b) => a.status === b.status && a.fromYear === b.fromYear && a.toYear === b.toYear,
+    },
+  );
+  protected readonly visible = signal<
+    { data: LibraryReport; filters: LibraryReportFilters } | undefined
+  >(undefined);
   protected readonly report = rxResource({
     params: () => this.query(),
-    stream: ({ params }) => this.api.get(params),
+    stream: ({ params }) =>
+      this.api.get(params).pipe(tap((data) => this.visible.set({ data, filters: params }))),
   });
   protected readonly breakdowns = breakdowns;
   protected readonly active = signal<Breakdown>(breakdowns[0]);
@@ -63,6 +81,26 @@ export class LibraryReportPage {
   protected readonly filterError = signal('');
   protected readonly formatCount = (count: number) => integer.format(count);
   protected readonly chartLimit = chartLimit;
+  protected readonly error = computed(() =>
+    this.report.error() ? 'No pudimos cargar tus estadísticas.' : '',
+  );
+  protected readonly filterScope = computed(() => {
+    const filters = this.visible()?.filters;
+    if (!filters) return '';
+    const status = this.statuses.find((item) => item.value === filters.status)?.label;
+    const years = [
+      filters.fromYear && 'desde ' + filters.fromYear,
+      filters.toYear && 'hasta ' + filters.toYear,
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return (
+      [status, years && 'lanzamientos ' + years].filter(Boolean).join(' · ') || 'Toda tu biblioteca'
+    );
+  });
+  protected readonly hasFilters = computed(() =>
+    Object.values(this.visible()?.filters ?? {}).some(Boolean),
+  );
 
   protected readonly filters = new FormGroup({
     status: new FormControl<LibraryStatus | ''>('', { nonNullable: true }),
@@ -76,9 +114,35 @@ export class LibraryReportPage {
     ]),
   });
 
+  private readonly setUrl = reportUrlState((params) => {
+    const breakdown = this.breakdowns.find((choice) => choice.key === params.get('breakdown'));
+    this.active.set(breakdown ?? breakdowns[0]);
+    const status = this.statuses.find((item) => item.value === params.get('status'))?.value;
+    const year = (value: string | null) =>
+      value && /^[1-9]\d{3}$/.test(value) ? Number(value) : null;
+    const fromYear = year(params.get('fromYear'));
+    const toYear = year(params.get('toYear'));
+    const next = { status, fromYear: fromYear ?? undefined, toYear: toYear ?? undefined };
+    const current = this.query();
+    if (
+      next.status === current.status &&
+      next.fromYear === current.fromYear &&
+      next.toYear === current.toYear
+    )
+      return;
+    this.filters.setValue({ status: status ?? '', fromYear, toYear });
+    if (fromYear !== null && toYear !== null && fromYear > toYear) {
+      this.filterError.set('El año final debe ser igual o posterior al inicial.');
+      this.query.set({});
+    } else {
+      this.filterError.set('');
+      this.query.set(next);
+    }
+  });
+
   protected readonly rows = computed<Row[]>(() => {
-    if (!this.report.hasValue()) return [];
-    const data = this.report.value();
+    const data = this.visible()?.data;
+    if (!data) return [];
     const absence = (label: string, count: number): Row[] =>
       count > 0 ? [{ key: 'missing', label, count, color: '#a4a6b8' }] : [];
     switch (this.active().key) {
@@ -118,6 +182,10 @@ export class LibraryReportPage {
         ];
     }
   });
+
+  protected readonly missingCategory = computed(() =>
+    this.rows().find((row) => row.key === 'missing'),
+  );
 
   protected readonly chartData = computed<ChartData<'bar'>>(() => {
     const rows = this.rows().slice(0, chartLimit);
@@ -167,10 +235,26 @@ export class LibraryReportPage {
       fromYear: fromYear ?? undefined,
       toYear: toYear ?? undefined,
     });
+    this.saveUrl();
   }
 
   protected clearFilters(): void {
     this.filters.reset();
     this.applyFilters();
+  }
+
+  protected selectBreakdown(breakdown: Breakdown): void {
+    this.active.set(breakdown);
+    this.saveUrl();
+  }
+
+  private saveUrl(): void {
+    const { status, fromYear, toYear } = this.query();
+    this.setUrl({
+      status: status ?? null,
+      fromYear: fromYear ?? null,
+      toYear: toYear ?? null,
+      breakdown: this.active().key === breakdowns[0].key ? null : this.active().key,
+    });
   }
 }

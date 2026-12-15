@@ -62,6 +62,19 @@ const variation = new Intl.NumberFormat('es-AR', { signDisplay: 'exceptZero' });
     .comparison-chart {
       height: 13.5rem;
     }
+    .comparison-periods {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+      gap: 0.6rem 1rem;
+      margin-block: 0.75rem;
+    }
+    .comparison-periods dt {
+      color: var(--muted);
+      font-size: 0.875rem;
+    }
+    .comparison-periods dd {
+      font-weight: 600;
+    }
     .comparison-table :is(td, th) {
       overflow-wrap: normal;
     }

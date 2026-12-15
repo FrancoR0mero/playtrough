@@ -53,6 +53,14 @@
   min-width: 0;
 }
 
+.review-position {
+  margin-right: 0.3rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
 .review-cover {
   width: 2.5rem;
   aspect-ratio: 2 / 3;

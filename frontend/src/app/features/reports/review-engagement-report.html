@@ -82,7 +82,7 @@
                   class="ui-button"
                   type="button"
                   [attr.aria-pressed]="selected().key === ranking.key"
-                  (click)="selected.set(ranking)"
+                  (click)="selectRanking(ranking)"
                 >
                   {{ ranking.label }}
                 </button>
@@ -125,7 +125,7 @@
                     </tr>
                   </thead>
                   <tbody>
-                    @for (row of entries; track row.reviewId) {
+                    @for (row of entries; track row.reviewId; let position = $index) {
                       <tr>
                         <th scope="row">
                           <div class="review-identity">
@@ -135,8 +135,15 @@
                               </span>
                             }
                             <div class="review-identity-text">
+                              <span class="review-position">#{{ position + 1 }}</span>
                               @if (row.entryId !== null) {
-                                <a [routerLink]="['/entries', row.entryId]">{{ row.game }}</a>
+                                <a
+                                  [routerLink]="['/entries', row.entryId]"
+                                  [attr.aria-label]="
+                                    'Abrir publicación de la reseña de ' + row.game
+                                  "
+                                  >{{ row.game }}</a
+                                >
                               } @else {
                                 <a [routerLink]="['/games/local', row.gameId, 'reviews']">{{
                                   row.game
@@ -155,7 +162,11 @@
                               @if (!global) {
                                 <span class="rank-track" aria-hidden="true">
                                   <span
-                                    [style.width.%]="(100 * row[metric]) / entries[0][metric]"
+                                    [style.width.%]="
+                                      entries[0][metric]
+                                        ? (100 * row[metric]) / entries[0][metric]
+                                        : 0
+                                    "
                                   ></span>
                                 </span>
                               }

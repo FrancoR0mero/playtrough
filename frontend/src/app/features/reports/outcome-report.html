@@ -27,7 +27,7 @@
       </p>
       @if ('addedGames' in result) {
         <section class="report-sheet report-body" aria-labelledby="added-games-title">
-          <h2 id="added-games-title">¿Qué pasó con los juegos que agregué?</h2>
+          <h2 id="added-games-title">Juegos agregados durante el período</h2>
           <dl class="outcome-totals">
             <div>
               <dt>Agregados en el período que siguen en tu biblioteca</dt>
@@ -79,7 +79,7 @@
           }
         </section>
         <section class="report-sheet report-body" aria-labelledby="backlog-title">
-          <h2 id="backlog-title">Por jugar</h2>
+          <h2 id="backlog-title">Pendientes más antiguos</h2>
           <p class="note">
             {{ result.backlogCount }}
             {{ result.backlogCount === 1 ? 'juego pendiente' : 'juegos pendientes' }} al
@@ -110,7 +110,12 @@
                 </tbody>
               </table>
             </div>
+          } @else {
+            <p class="message" role="status">No tenés juegos pendientes al corte.</p>
           }
+          <a routerLink="/library" [queryParams]="{ status: 'backlog' }" class="back-link">
+            Ver Por jugar en mi biblioteca
+          </a>
         </section>
       } @else if ('checkoutsStarted' in result) {
         <section class="report-sheet report-body" aria-labelledby="funnel-title">

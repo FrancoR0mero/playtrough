@@ -1,7 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { GameImageComponent } from '../games/game-image';
-import { createPeriodReport, reportDateLabel, reportRangeLabel } from './period-report';
+import {
+  createPeriodReport,
+  reportDateLabel,
+  reportRangeLabel,
+  reportUrlState,
+} from './period-report';
 import { ReportBreadcrumb } from './report-breadcrumb';
 import { ReportLoadState } from './report-load-state';
 import { ReportPeriodFilter } from './report-period-filter';
@@ -64,6 +69,11 @@ export class ReviewEngagementReportPage {
   );
   protected readonly rankings = rankings;
   protected readonly selected = signal<(typeof rankings)[number]>(rankings[0]);
+  private readonly setUrl = reportUrlState((params) => {
+    this.selected.set(
+      rankings.find((choice) => choice.metric === params.get('rank')) ?? rankings[0],
+    );
+  });
   protected readonly rows = computed(() => this.period.result()?.[this.selected().key] ?? []);
   protected readonly summaryLabels = [
     { key: 'reviews', label: 'Reseñas' },
@@ -77,4 +87,9 @@ export class ReviewEngagementReportPage {
   protected readonly countLabel = (number: number) => count.format(number);
   protected readonly positiveShare = (likes: number, dislikes: number) =>
     percent.format(likes / (likes + dislikes));
+
+  protected selectRanking(ranking: (typeof rankings)[number]): void {
+    this.selected.set(ranking);
+    this.setUrl({ rank: ranking === rankings[0] ? null : ranking.metric });
+  }
 }
