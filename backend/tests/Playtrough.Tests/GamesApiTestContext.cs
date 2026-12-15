@@ -26,9 +26,11 @@ internal sealed class GamesApiTestContext : IDisposable
     public RecordingGameCatalog Provider { get; } = new();
 
     public GamesApiTestContext(bool enableLimits = false, int? catalogLimit = 2, bool concurrent = false,
-        string environment = "Testing", TimeProvider? clock = null, Action<IServiceCollection>? configure = null)
+        string environment = "Testing", TimeProvider? clock = null, Action<IServiceCollection>? configure = null,
+        bool runOutboxWorker = true)
     {
-        _baseFactory = new LoginApiFactory(useIndependentConnections: concurrent, environment: environment);
+        _baseFactory = new LoginApiFactory(useIndependentConnections: concurrent, environment: environment,
+            runOutboxWorker: runOutboxWorker);
         Factory = _baseFactory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IGameDataProvider>();

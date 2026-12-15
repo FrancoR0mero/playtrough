@@ -129,7 +129,7 @@ public sealed class ModerationResolutionTests
     [InlineData(false)]
     public async Task OwnerCanAppealAnExistingHideOnceAndModeratorNotifiesTheOutcome(bool accept)
     {
-        using var context = new GamesApiTestContext(concurrent: true);
+        using var context = new GamesApiTestContext(concurrent: true, runOutboxWorker: false);
         using var author = await context.AuthenticatedClientAsync("Moderator");
         using var reporter = await context.AuthenticatedClientAsync();
         using var moderator = await context.AuthenticatedClientAsync("Moderator");

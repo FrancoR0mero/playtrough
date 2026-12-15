@@ -18,7 +18,7 @@ public sealed class EssentialNotificationTests
     [Fact]
     public async Task SimulatedProducersSendAllEssentialNoticesOnlyToTheAffectedAccount()
     {
-        using var context = new GamesApiTestContext();
+        using var context = new GamesApiTestContext(concurrent: true, runOutboxWorker: false);
         using var holder = await context.AuthenticatedClientAsync();
         using var other = await context.AuthenticatedClientAsync();
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(25));

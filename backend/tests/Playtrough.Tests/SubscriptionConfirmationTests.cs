@@ -651,7 +651,7 @@ public sealed class SubscriptionConfirmationTests
         => new() { UtcNow = new DateTimeOffset(DateTimeOffset.UtcNow.UtcTicks / 10 * 10, TimeSpan.Zero) };
 
     private static GamesApiTestContext Context(ConfirmationGateway gateway, TimeProvider clock, Action<IServiceCollection>? configure = null) =>
-        new(concurrent: true, clock: clock, configure: services =>
+        new(concurrent: true, clock: clock, runOutboxWorker: false, configure: services =>
         {
             services.PostConfigure<SubscriptionCheckoutOptions>(options =>
             {

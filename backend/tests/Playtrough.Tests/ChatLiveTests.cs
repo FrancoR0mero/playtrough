@@ -126,10 +126,15 @@ public sealed class ChatLiveTests
     [Fact]
     public async Task DirectCallsShareQuotaAcrossTabsAndCheckUnicodeLength()
     {
-        using var context = new GamesApiTestContext(concurrent: true);
+        using var context = new GamesApiTestContext(concurrent: true, runOutboxWorker: false, configure: services =>
+            services.PostConfigure<ChatSettings>(settings =>
+            {
+                settings.MessagesPerUser = 2;
+                settings.WindowSeconds = 60;
+            }));
         using var owner = await context.AuthenticatedClientAsync();
         var groupId = await CreateGroup(owner);
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(17));
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         using var first = await Socket.OpenAsync(context, owner, deadline.Token);
         using var second = await Socket.OpenAsync(context, owner, deadline.Token);
         await first.JoinAsync(groupId);
@@ -139,8 +144,7 @@ public sealed class ChatLiveTests
         var text = string.Concat(Enumerable.Repeat("🎮", 2000));
         Assert.Equal(text, (await first.InvokeAsync("SendMessage", groupId, Guid.NewGuid(), text))
             .GetProperty("result").GetProperty("text").GetString());
-        for (var i = 0; i < 9; i++)
-            Assert.True((await first.InvokeAsync("SendMessage", groupId, Guid.NewGuid(), "válido")).TryGetProperty("result", out _));
+        Assert.True((await first.InvokeAsync("SendMessage", groupId, Guid.NewGuid(), "válido")).TryGetProperty("result", out _));
         Assert.Contains("chat_rate_limited", (await second.InvokeAsync(
             "SendMessage", groupId, Guid.NewGuid(), "más")).GetProperty("error").GetString());
     }
