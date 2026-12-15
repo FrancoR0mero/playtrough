@@ -52,10 +52,11 @@
         filterSummary.focus()
       "
     >
-      <label class="block text-sm"
-        >Estado
+      <div class="block text-sm">
+        <label for="queue-status">Estado</label>
         <select
           #status
+          id="queue-status"
           [value]="query().status"
           [disabled]="!!query().appealsOnly"
           class="ui-input mt-1 min-h-11 w-full border border-slate-600"
@@ -69,11 +70,12 @@
             </option>
           }
         </select>
-      </label>
-      <label class="block text-sm"
-        >Prioridad
+      </div>
+      <div class="block text-sm">
+        <label for="queue-priority">Prioridad</label>
         <select
           #priority
+          id="queue-priority"
           [value]="query().priority"
           class="ui-input mt-1 min-h-11 w-full border border-slate-600"
         >
@@ -84,11 +86,12 @@
             </option>
           }
         </select>
-      </label>
-      <label class="block text-sm"
-        >Tipo de contenido
+      </div>
+      <div class="block text-sm">
+        <label for="queue-type">Tipo de contenido</label>
         <select
           #type
+          id="queue-type"
           [value]="query().contentType"
           class="ui-input mt-1 min-h-11 w-full border border-slate-600"
         >
@@ -99,11 +102,12 @@
             </option>
           }
         </select>
-      </label>
-      <label class="block text-sm"
-        >Origen del caso
+      </div>
+      <div class="block text-sm">
+        <label for="queue-source">Origen del caso</label>
         <select
           #source
+          id="queue-source"
           [value]="query().source"
           class="ui-input mt-1 min-h-11 w-full border border-slate-600"
         >
@@ -114,7 +118,7 @@
             </option>
           }
         </select>
-      </label>
+      </div>
       <div class="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
         <button type="submit" class="ui-button min-h-11 bg-accent px-4 text-white">
           Aplicar filtros

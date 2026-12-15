@@ -15,10 +15,11 @@
       filter(action.value, actor.value, caseId.value, from.value, to.value, source.value)
     "
   >
-    <label class="text-sm text-slate-200"
-      >Acción
+    <div class="text-sm text-slate-200">
+      <label for="audit-action">Acción</label>
       <select
         #action
+        id="audit-action"
         [value]="query().action"
         class="ui-input mt-2 min-h-11 w-full border border-slate-600"
       >
@@ -29,7 +30,7 @@
           </option>
         }
       </select>
-    </label>
+    </div>
     <label class="text-sm text-slate-200"
       >Cuenta moderadora
       <input
@@ -71,10 +72,11 @@
         class="ui-input mt-2 min-h-11 w-full border border-slate-600"
       />
     </label>
-    <label class="text-sm text-slate-200"
-      >Origen
+    <div class="text-sm text-slate-200">
+      <label for="audit-source">Origen</label>
       <select
         #source
+        id="audit-source"
         [value]="query().source"
         class="ui-input mt-2 min-h-11 w-full border border-slate-600"
       >
@@ -85,7 +87,7 @@
           </option>
         }
       </select>
-    </label>
+    </div>
     @if (invalidRange()) {
       <p role="alert" class="text-sm text-red-200 sm:col-span-2 lg:col-span-3">
         La fecha final debe ser igual o posterior a la inicial.
