@@ -2,17 +2,7 @@
   <h1 id="account-status" class="page-heading border-b border-slate-800 pb-5 text-white">
     Estado de mi cuenta
   </h1>
-  <a
-    class="mt-3 inline-flex min-h-11 items-center text-indigo-300 underline"
-    routerLink="/account/moderation"
-    >Moderación de mi contenido</a
-  >
-  <a
-    class="ml-4 inline-flex min-h-11 items-center text-red-300 underline"
-    routerLink="/account/close"
-    >Cerrar mi cuenta</a
-  >
-  <div class="mt-6" [attr.aria-busy]="result.isLoading()">
+  <div class="mt-6">
     @if (result.isLoading()) {
       <p role="status">Cargando estado…</p>
     }
@@ -37,7 +27,10 @@
             }}</time>
             (hora local).
           </p>
-          <p class="mt-3 whitespace-pre-wrap break-words">{{ suspension.reason }}</p>
+          <p class="mt-3 max-w-[72ch] whitespace-pre-wrap wrap-anywhere">{{ suspension.reason }}</p>
+          <p class="mt-2 text-sm text-slate-300">
+            Podés consultar el historial y actualizar el estado de tu cuenta desde esta página.
+          </p>
           <button
             class="ui-button mt-4 min-h-11 border border-slate-600 px-4"
             type="button"
@@ -54,7 +47,21 @@
           >Volver a mi perfil</a
         >
       }
-      <h2 class="mt-7 text-lg font-semibold text-white">Historial de sanciones</h2>
+      <nav aria-label="Opciones de mi cuenta" class="mt-4 flex flex-wrap gap-x-4">
+        <a
+          class="inline-flex min-h-11 items-center text-indigo-200 underline underline-offset-4"
+          routerLink="/account/moderation"
+        >
+          Moderación de mi contenido
+        </a>
+        <a
+          class="inline-flex min-h-11 items-center text-red-200 underline underline-offset-4"
+          routerLink="/account/close"
+        >
+          Cerrar mi cuenta
+        </a>
+      </nav>
+      <h2 class="mt-5 text-lg font-semibold text-white">Historial de sanciones</h2>
       <ul class="mt-3 divide-y divide-slate-800 border-y border-slate-800">
         @for (item of data.history.items; track item.id) {
           <li class="py-4">
@@ -64,6 +71,20 @@
             <time class="text-sm text-slate-400" [attr.datetime]="item.startsAt">{{
               item.startsAt | date: 'dd/MM/yyyy HH:mm'
             }}</time>
+            @if (item.endsAt; as end) {
+              <p class="mt-1 text-sm text-slate-300">
+                Vencimiento previsto
+                <time [attr.datetime]="end">{{ end | date: 'dd/MM/yyyy HH:mm' }}</time>
+              </p>
+            }
+            @if (item.reviewedAt; as reviewedAt) {
+              <p class="mt-1 text-sm text-slate-300">
+                Revisada el
+                <time [attr.datetime]="reviewedAt">{{
+                  reviewedAt | date: 'dd/MM/yyyy HH:mm'
+                }}</time>
+              </p>
+            }
             <p class="mt-2 whitespace-pre-wrap break-words">{{ item.reason }}</p>
           </li>
         } @empty {

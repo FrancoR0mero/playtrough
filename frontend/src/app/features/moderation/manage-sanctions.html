@@ -5,85 +5,181 @@
   <h1 id="sanctions-title" class="page-heading border-b border-slate-800 pb-5 text-white">
     Sanciones de usuarios
   </h1>
-
-  <form
-    class="mt-6 max-w-3xl rounded-lg border border-slate-700 bg-slate-900/50 p-5"
-    (submit)="$event.preventDefault(); issue(username.value, reason.value, hours.value)"
-  >
-    <h2 class="text-lg font-semibold text-white">Aplicar sanción</h2>
-    <div class="mt-4 grid gap-4 sm:grid-cols-2">
-      <label class="block text-sm"
-        >Nombre de usuario
-        <input
-          #username
-          required
-          maxlength="64"
-          class="ui-input mt-2 min-h-11 w-full border border-slate-600"
-        />
-      </label>
-      <label class="block text-sm"
-        >Tipo
-        <select
-          #type
-          class="ui-input mt-2 min-h-11 w-full border border-slate-600"
-          (change)="kind.set(type.value)"
-        >
-          <option value="warning">Advertencia</option>
-          <option value="suspension">Suspensión temporal</option>
-        </select>
-      </label>
-      <label class="text-sm" [class.hidden]="kind() !== 'suspension'"
-        >Duración en horas (máximo 720)
-        <input
-          #hours
-          type="number"
-          min="1"
-          max="720"
-          [required]="kind() === 'suspension'"
-          [disabled]="kind() !== 'suspension'"
-          class="ui-input mt-2 min-h-11 w-full border border-slate-600"
-        />
-      </label>
-      <label class="block text-sm sm:col-span-2"
-        >Motivo visible para la cuenta
-        <textarea
-          #reason
-          required
-          maxlength="1000"
-          rows="3"
-          class="ui-input mt-2 w-full border border-slate-600 p-3"
-        ></textarea>
-      </label>
-    </div>
-    <button
-      type="submit"
-      [disabled]="busy()"
-      class="ui-button mt-4 min-h-11 bg-accent px-4 text-white disabled:opacity-50"
-    >
-      Aplicar sanción
-    </button>
-  </form>
-
+  <div class="mt-3"><app-moderation-admin-nav /></div>
+  <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
+    <h2 class="text-lg font-semibold text-white">Historial</h2>
+    @if (!issueOpen()) {
+      <button
+        id="create-sanction"
+        type="button"
+        class="ui-button min-h-11 border border-indigo-400 px-4 text-indigo-100"
+        [disabled]="busy()"
+        (click)="openIssue()"
+      >
+        Nueva sanción
+      </button>
+    }
+  </div>
   @if (message(); as notice) {
-    <p [attr.role]="notice.error ? 'alert' : 'status'" class="mt-5 text-slate-100">
+    <p
+      [attr.role]="notice.error ? 'alert' : 'status'"
+      class="mt-4 rounded-md border border-slate-700 px-3 py-2"
+      [class.text-red-200]="notice.error"
+    >
       {{ notice.text }}
     </p>
   }
-
-  <h2 class="mt-8 text-lg font-semibold text-white">Historial</h2>
+  @if (issueOpen()) {
+    <form
+      id="issue-sanction"
+      class="mt-4 max-w-3xl rounded-xl border border-slate-700 bg-[var(--surface)] p-4"
+      (submit)="$event.preventDefault(); prepare(username.value, reason.value, hours.value)"
+      novalidate
+    >
+      <h3 class="text-lg font-semibold text-white">Nueva sanción</h3>
+      <fieldset [disabled]="busy() || !!preview()" class="min-w-0">
+        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+          <label class="block text-sm"
+            >Nombre de usuario
+            <input
+              #username
+              id="sanction-username"
+              required
+              maxlength="64"
+              class="ui-input mt-2 min-h-11 w-full border border-slate-600"
+            />
+          </label>
+          <div class="block text-sm">
+            <label for="sanction-type">Tipo</label>
+            <select
+              #type
+              id="sanction-type"
+              class="ui-input mt-2 min-h-11 w-full border border-slate-600"
+              (change)="kind.set(type.value)"
+            >
+              <option value="warning">Advertencia</option>
+              <option value="suspension">Suspensión temporal</option>
+            </select>
+          </div>
+          <label class="text-sm" [class.hidden]="kind() !== 'suspension'"
+            >Duración en horas (máximo 720)
+            <input
+              #hours
+              id="sanction-hours"
+              type="number"
+              min="1"
+              max="720"
+              [required]="kind() === 'suspension'"
+              [disabled]="kind() !== 'suspension'"
+              class="ui-input mt-2 min-h-11 w-full border border-slate-600"
+            />
+          </label>
+          <label class="block text-sm sm:col-span-2"
+            >Motivo visible para la cuenta
+            <textarea
+              #reason
+              id="sanction-reason"
+              (input)="updateLength(reason.value)"
+              [attr.aria-invalid]="issueReasonLength() > 500 ? 'true' : null"
+              aria-describedby="sanction-length"
+              required
+              maxlength="1000"
+              rows="3"
+              class="ui-input mt-2 w-full border border-slate-600 p-3"
+            ></textarea>
+            <span
+              id="sanction-length"
+              class="mt-1 block text-sm"
+              [class.text-red-200]="issueReasonLength() > 500"
+            >
+              {{ issueReasonLength() }} de 500 caracteres
+            </span>
+          </label>
+        </div>
+        @if (!preview()) {
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              class="ui-button min-h-11 border border-slate-600 px-4"
+              (click)="closeIssue()"
+            >
+              Cancelar
+            </button>
+            <button type="submit" class="ui-button min-h-11 bg-accent px-4 text-white">
+              Revisar sanción
+            </button>
+          </div>
+        }
+      </fieldset>
+    </form>
+    @if (preview(); as data) {
+      <section
+        class="mt-3 max-w-3xl rounded-xl border border-indigo-400/50 p-4"
+        aria-labelledby="sanction-preview"
+      >
+        <h3 id="sanction-preview" tabindex="-1" class="text-lg font-semibold text-white">
+          Confirmar {{ data.kind === 'suspension' ? 'suspensión' : 'advertencia' }}
+        </h3>
+        <dl class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+          <div>
+            <dt class="text-slate-400">Cuenta</dt>
+            <dd class="wrap-anywhere">{{ data.username }}</dd>
+          </div>
+          @if (data.estimatedEnd; as end) {
+            <div>
+              <dt class="text-slate-400">Duración</dt>
+              <dd>{{ data.hours }} {{ data.hours === 1 ? 'hora' : 'horas' }}</dd>
+            </div>
+            <div>
+              <dt class="text-slate-400">Vencimiento estimado</dt>
+              <dd>{{ end | date: 'dd/MM/yyyy HH:mm' }} (hora local)</dd>
+            </div>
+          }
+          <div class="sm:col-span-2">
+            <dt class="text-slate-400">Motivo visible para la cuenta</dt>
+            <dd class="max-w-[72ch] whitespace-pre-wrap wrap-anywhere">{{ data.reason }}</dd>
+          </div>
+        </dl>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            class="ui-button min-h-11 border border-slate-600 px-4"
+            [disabled]="busy()"
+            (click)="editIssue()"
+          >
+            Editar sanción
+          </button>
+          <button
+            type="button"
+            class="ui-button min-h-11 bg-accent px-4 text-white"
+            [disabled]="busy()"
+            (click)="issue()"
+          >
+            {{
+              busy()
+                ? 'Guardando…'
+                : data.kind === 'suspension'
+                  ? 'Aplicar suspensión'
+                  : 'Emitir advertencia'
+            }}
+          </button>
+        </div>
+      </section>
+    }
+  }
   <form
     class="mt-3 flex flex-wrap items-end gap-3"
     (submit)="$event.preventDefault(); filters.set({ page: 1, username: filter.value.trim() })"
   >
     <label class="text-sm"
-      >Nombre de usuario
+      >Filtrar por nombre de usuario
       <input #filter maxlength="64" class="ui-input mt-2 block min-h-11 border border-slate-600" />
     </label>
     <button type="submit" class="ui-button min-h-11 border border-slate-600 px-4">
       Filtrar historial
     </button>
   </form>
-  <div class="mt-4" [attr.aria-busy]="result.isLoading() || busy()">
+  <div class="mt-4">
     @if (result.isLoading()) {
       <p role="status">Cargando sanciones…</p>
     }
@@ -124,25 +220,42 @@
                 type="button"
                 [disabled]="busy()"
                 class="ui-button min-h-11 border border-slate-600 px-4"
-                (click)="reviewing.set(row.sanction.id)"
+                (click)="openReview(row.sanction.id)"
               >
                 {{ row.sanction.status === 'active' ? 'Revisar y levantar' : 'Revisar' }}
               </button>
             }
-            @if (reviewing() === row.sanction.id) {
+            @if (reviewing() === row.sanction.id && !row.sanction.reviewedAt) {
               <form
                 class="max-w-xl"
                 (submit)="$event.preventDefault(); review(row, reviewReason.value)"
               >
+                <p class="my-2 text-sm text-slate-300">
+                  {{
+                    row.sanction.status === 'active'
+                      ? 'Al confirmar, se levantará esta suspensión.'
+                      : 'La revisión se registrará en el historial.'
+                  }}
+                </p>
                 <label class="block text-sm"
                   >Motivo de la revisión
                   <textarea
                     #reviewReason
+                    id="sanction-review-reason"
+                    (input)="updateLength(reviewReason.value, true)"
+                    [attr.aria-invalid]="reviewReasonLength() > 500 ? 'true' : null"
+                    aria-describedby="sanction-review-length"
                     rows="2"
                     required
                     maxlength="1000"
                     class="ui-input mt-2 w-full border border-slate-600 p-3"
                   ></textarea>
+                  <span
+                    id="sanction-review-length"
+                    class="mt-1 block text-sm"
+                    [class.text-red-200]="reviewReasonLength() > 500"
+                    >{{ reviewReasonLength() }} de 500 caracteres</span
+                  >
                 </label>
                 <button
                   type="button"
@@ -157,7 +270,9 @@
                   [disabled]="busy()"
                   class="ui-button min-h-11 bg-accent px-4 text-white"
                 >
-                  Confirmar revisión
+                  {{
+                    row.sanction.status === 'active' ? 'Levantar suspensión' : 'Registrar revisión'
+                  }}
                 </button>
               </form>
             }

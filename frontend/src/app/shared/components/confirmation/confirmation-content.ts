@@ -6,7 +6,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ConfirmationContentComponent {
-  readonly eyebrow = input.required<string>();
+  readonly eyebrow = input('');
   readonly title = input.required<string>();
   readonly titleId = input.required<string>();
   readonly descriptionId = input.required<string>();

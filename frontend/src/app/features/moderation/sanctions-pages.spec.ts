@@ -43,7 +43,13 @@ describe('Sanciones de cuenta', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const view: HTMLElement = fixture.nativeElement;
-    const form = view.querySelector('form')!;
+    const click = (label: string) =>
+      [...view.querySelectorAll('button')]
+        .find((button) => button.textContent?.trim() === label)!
+        .click();
+    click('Nueva sanción');
+    fixture.detectChanges();
+    const form = view.querySelector<HTMLFormElement>('#issue-sanction')!;
     const name = form.querySelector('input:not([type])') as HTMLInputElement;
     const duration = form.querySelector<HTMLInputElement>('input[type=number]')!;
     const type = form.querySelector('select')!;
@@ -56,6 +62,9 @@ describe('Sanciones de cuenta', () => {
     duration.value = '12';
     form.querySelector('textarea')!.value = 'Motivo';
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    http.expectNone({ url, method: 'POST' });
+    click('Aplicar suspensión');
     const request = http.expectOne({ url, method: 'POST' });
     expect(request.request.body).toEqual({
       username: 'jugador',

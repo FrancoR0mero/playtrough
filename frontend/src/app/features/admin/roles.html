@@ -16,7 +16,6 @@
       </svg>
     </div>
     <div>
-      <p class="eyebrow">ADMINISTRACIÓN</p>
       <h1 id="roles-title" class="page-heading mt-2 text-white">Roles de usuarios</h1>
     </div>
   </div>
@@ -24,6 +23,7 @@
     Buscá una cuenta y administrá su acceso a Playtrough.
   </p>
   <div class="mt-4 flex flex-wrap gap-2">
+    <app-moderation-admin-nav />
     <a
       routerLink="/admin/reports/users"
       class="ui-button inline-flex min-h-11 items-center border border-slate-600 px-4 text-white"
@@ -68,21 +68,12 @@
     </div>
   </div>
 
-  @if (notice(); as message) {
-    <div
-      [attr.role]="message.kind === 'error' ? 'alert' : 'status'"
-      class="mt-6 rounded-md border border-slate-700 bg-slate-900 p-4 text-sm text-slate-100"
-    >
-      <p>{{ message.text }}</p>
-      @if (message.retry) {
-        <button
-          type="button"
-          (click)="retryChange()"
-          class="ui-button mt-3 min-h-11 rounded border border-slate-600 px-4 py-2 text-white focus-visible:outline-2 focus-visible:outline-accent"
-        >
-          Reintentar cambio
-        </button>
-      }
+  @if (!hasNoticeRow() && notice(); as message) {
+    <div class="mt-4">
+      <ng-container
+        [ngTemplateOutlet]="roleNotice"
+        [ngTemplateOutletContext]="{ $implicit: message }"
+      />
     </div>
   }
   @if (loadError(); as error) {
@@ -147,22 +138,54 @@
                   <span class="role-badge">{{ user.role }}</span>
                 </td>
                 <td role="cell" class="mt-4 block md:mt-0 md:table-cell md:px-4 md:py-5">
-                  <label [for]="'user-role-' + user.id" class="sr-only"
-                    >Cambiar rol de {{ user.username }}</label
-                  >
-                  <select
-                    [id]="'user-role-' + user.id"
-                    [formControl]="roleControl(user)"
-                    (change)="chooseRole(user)"
-                    [attr.aria-describedby]="
-                      user.id === auth.currentUser()?.id ? 'own-role-' + user.id : null
-                    "
-                    class="ui-input min-h-11 w-full rounded-md border border-slate-600 bg-slate-900 px-3 py-2 text-white focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 md:min-w-36"
-                  >
-                    @for (role of roles; track role) {
-                      <option [value]="role">{{ role }}</option>
+                  @if (user.id !== auth.currentUser()?.id && editingUser() !== user.id) {
+                    <button
+                      type="button"
+                      [id]="'change-role-' + user.id"
+                      [attr.aria-label]="'Cambiar rol de ' + user.username"
+                      class="ui-button min-h-11 border border-slate-600 px-3 text-white"
+                      [disabled]="saving().has(user.id) || loading()"
+                      (click)="openRole(user)"
+                    >
+                      Cambiar rol
+                    </button>
+                  }
+                  <div [hidden]="editingUser() !== user.id">
+                    <label [for]="'user-role-' + user.id" class="sr-only"
+                      >Cambiar rol de {{ user.username }}</label
+                    >
+                    <select
+                      [id]="'user-role-' + user.id"
+                      [formControl]="roleControl(user)"
+                      (change)="chooseRole(user)"
+                      [attr.aria-describedby]="
+                        user.id === auth.currentUser()?.id ? 'own-role-' + user.id : null
+                      "
+                      class="ui-input min-h-11 w-full rounded-md border border-slate-600 bg-slate-900 px-3 py-2 text-white focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 md:min-w-36"
+                    >
+                      @for (role of roles; track role) {
+                        <option [value]="role">{{ role }}</option>
+                      }
+                    </select>
+                    <button
+                      type="button"
+                      [disabled]="saving().has(user.id)"
+                      class="mt-1 min-h-11 text-sm text-indigo-200 underline underline-offset-4"
+                      (click)="closeRole(user)"
+                    >
+                      Cerrar selector
+                    </button>
+                  </div>
+                  @if (notice(); as message) {
+                    @if (message.userId === user.id) {
+                      <div class="mt-2">
+                        <ng-container
+                          [ngTemplateOutlet]="roleNotice"
+                          [ngTemplateOutletContext]="{ $implicit: message }"
+                        />
+                      </div>
                     }
-                  </select>
+                  }
                   @if (user.id === auth.currentUser()?.id) {
                     <p [id]="'own-role-' + user.id" class="mt-2 max-w-56 text-xs text-slate-400">
                       No podés cambiar tu propio rol
@@ -212,3 +235,22 @@
     </div>
   }
 </section>
+
+<ng-template #roleNotice let-message>
+  <div
+    [attr.role]="message.kind === 'error' ? 'alert' : 'status'"
+    class="rounded-md border border-slate-700 p-2 text-sm"
+    [class.text-red-200]="message.kind === 'error'"
+  >
+    <p>{{ message.text }}</p>
+    @if (message.retry) {
+      <button
+        type="button"
+        (click)="retryChange()"
+        class="ui-button mt-2 min-h-11 border border-slate-600 px-3"
+      >
+        Reintentar cambio
+      </button>
+    }
+  </div>
+</ng-template>

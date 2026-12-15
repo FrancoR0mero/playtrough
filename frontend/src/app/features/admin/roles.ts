@@ -1,9 +1,13 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
   OnInit,
   computed,
   inject,
@@ -25,6 +29,7 @@ import {
 import { APP_ROLES, AppRole } from '../../core/authorization/roles';
 import { ProblemDetails } from '../auth/models/register';
 import { AuthService } from '../auth/services/auth';
+import { ModerationAdminNav } from '../moderation/moderation-admin-nav';
 import { ConfirmRoleChangeComponent } from './confirm-role-change';
 import {
   AdminUser,
@@ -38,13 +43,14 @@ import { rateLimitMessage } from '../../shared/rate-limit-message';
 
 interface Notice {
   kind: 'success' | 'error';
+  userId: number;
   text: string;
   retry?: RoleChangeConfirmation;
 }
 
 @Component({
   selector: 'app-admin-roles',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, NgTemplateOutlet, ModerationAdminNav],
   templateUrl: './roles.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -53,6 +59,8 @@ export class AdminRolesComponent implements OnInit {
   private readonly admin = inject(AdminUsersService);
   private readonly dialogs = inject(Dialog);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly queries = new BehaviorSubject<UserListQuery>({ page: 1, pageSize: 20 });
   private readonly controls = new Map<number, FormControl<AppRole>>();
   private confirmation: DialogRef<boolean, ConfirmRoleChangeComponent> | null = null;
@@ -63,6 +71,10 @@ export class AdminRolesComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly loadError = signal<string | null>(null);
   protected readonly notice = signal<Notice | null>(null);
+  protected readonly editingUser = signal<number | null>(null);
+  protected readonly hasNoticeRow = computed(
+    () => this.result()?.items.some((item) => item.id === this.notice()?.userId) ?? false,
+  );
   protected readonly saving = signal<ReadonlySet<number>>(new Set());
   protected readonly totalPages = computed(() =>
     Math.max(1, Math.ceil((this.result()?.total ?? 0) / (this.result()?.pageSize ?? 20))),
@@ -148,6 +160,23 @@ export class AdminRolesComponent implements OnInit {
     return control;
   }
 
+  protected openRole(user: AdminUser): void {
+    if (this.roleControl(user).disabled) return;
+    this.editingUser.set(user.id);
+    this.focus('#user-role-' + user.id);
+  }
+
+  protected closeRole(user: AdminUser): void {
+    this.editingUser.set(null);
+    this.focus('#change-role-' + user.id);
+  }
+
+  private focus(selector: string): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
+      injector: this.injector,
+    });
+  }
+
   protected chooseRole(user: AdminUser): void {
     const control = this.roleControl(user);
     const role = control.value;
@@ -186,7 +215,17 @@ export class AdminRolesComponent implements OnInit {
 
   protected retryChange(): void {
     const retry = this.notice()?.retry;
-    if (retry) this.confirmChange(retry);
+    if (!retry) return;
+    const user = this.result()?.items.find((item) => item.id === retry.user.id) ?? retry.user;
+    if (user.role === retry.role) {
+      this.notice.set({
+        kind: 'success',
+        userId: user.id,
+        text: `El rol vigente de ${user.username} ya es ${user.role}.`,
+      });
+    } else {
+      this.confirmChange({ user, role: retry.role });
+    }
   }
 
   private saveRole(change: RoleChangeConfirmation): void {
@@ -216,14 +255,24 @@ export class AdminRolesComponent implements OnInit {
           this.controls.get(updated.id)?.setValue(updated.role, { emitEvent: false });
           this.notice.set({
             kind: 'success',
+            userId: updated.id,
             text: `El rol de ${updated.username} se actualizó a ${updated.role}.`,
           });
-          if (this.loading() || (this.roleFilter.value && this.roleFilter.value !== updated.role))
+          if (this.loading() || (this.roleFilter.value && this.roleFilter.value !== updated.role)) {
+            this.editingUser.set(null);
             this.reload();
+            this.focus('#user-search');
+          } else if (this.editingUser() === updated.id) {
+            this.closeRole(updated);
+          }
         },
         error: (error: unknown) => {
           if (error instanceof RateLimitError) {
-            this.notice.set({ kind: 'error', text: rateLimitMessage(error.retryAfterSeconds) });
+            this.notice.set({
+              kind: 'error',
+              userId: change.user.id,
+              text: rateLimitMessage(error.retryAfterSeconds),
+            });
             return;
           }
           if (error instanceof HttpErrorResponse && error.status === 401) return; // The interceptor owns session expiry.
@@ -241,6 +290,7 @@ export class AdminRolesComponent implements OnInit {
           }
           this.notice.set({
             kind: 'error',
+            userId: change.user.id,
             text,
             ...(status === 0 || status >= 500 ? { retry: change } : {}),
           });
