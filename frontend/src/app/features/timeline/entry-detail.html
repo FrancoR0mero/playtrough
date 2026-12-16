@@ -3,17 +3,20 @@
     <button type="button" (click)="back()" class="min-h-11 text-sm text-violet-300 hover:underline">
       Volver
     </button>
-    <h1 #title id="entry-detail-title" tabindex="-1" class="page-heading text-white">
+    <h1 #title id="entry-detail-title" tabindex="-1" class="page-heading wrap-anywhere text-white">
       {{ entry()?.game?.name ?? 'Detalle de actividad' }}
     </h1>
     @if (loading()) {
       <div
         role="status"
         aria-label="Cargando entrada"
-        class="my-6 flex gap-4 motion-safe:animate-pulse"
+        class="my-6 space-y-3 motion-safe:animate-pulse"
       >
-        <div class="h-24 w-36 rounded-xl bg-slate-800"></div>
-        <div class="h-6 w-40 rounded bg-slate-800"></div>
+        <div class="flex items-center gap-3">
+          <div class="h-10 w-10 rounded-full bg-slate-800"></div>
+          <div class="h-4 w-24 rounded bg-slate-800"></div>
+        </div>
+        <div class="h-5 w-3/4 max-w-72 rounded bg-slate-800"></div>
       </div>
     } @else if (unavailable()) {
       <div class="py-6">
@@ -44,6 +47,7 @@
         [perspective]="own() ? 'self' : 'other'"
         [showAuthor]="true"
         [detail]="true"
+        [compact]="true"
         [commentCount]="count()"
         (compose)="focusComposer()"
         (missing)="markUnavailable()"

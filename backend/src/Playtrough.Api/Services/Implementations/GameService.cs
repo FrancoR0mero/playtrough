@@ -12,7 +12,13 @@ public sealed class GameService(IGameRepository repository, IGameDataProvider ca
 {
     public const string GameBrainProvider = "gamebrain";
 
-    public async Task<Game> GetOrCreateAsync(string provider, int externalId, CancellationToken cancellationToken = default)
+    public Task<Game> GetOrCreateAsync(string provider, int externalId, CancellationToken cancellationToken = default)
+        => GetOrCreateAsync(provider, externalId, refresh: false, cancellationToken);
+
+    internal Task<Game> RefreshMetadataAsync(int externalId, CancellationToken cancellationToken)
+        => GetOrCreateAsync(GameBrainProvider, externalId, refresh: true, cancellationToken);
+
+    private async Task<Game> GetOrCreateAsync(string provider, int externalId, bool refresh, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(provider);
         provider = provider.Trim().ToLowerInvariant();
@@ -21,7 +27,7 @@ public sealed class GameService(IGameRepository repository, IGameDataProvider ca
         var existing = await repository.FindAsync(provider, externalId, cancellationToken);
         var now = time.GetUtcNow().UtcDateTime;
         if (existing is not null && GameMetadata.Expire(existing, now)) await repository.UpdateAsync(existing, cancellationToken);
-        if (existing is not null && (provider == "fake"
+        if (!refresh && existing is not null && (provider == "fake"
             ? now - existing.UpdatedAt <= TimeSpan.FromDays(settings.Value.RefreshAfterDays)
             : existing.MetadataExpiresAt > now))
             return existing;
@@ -49,10 +55,12 @@ public sealed class GameService(IGameRepository repository, IGameDataProvider ca
         var game = existing ?? new Game { Provider = provider, ExternalId = externalId, CreatedAt = now };
         if (provider == GameBrainProvider)
         {
+            var expiry = (details.MetadataFetchedAt ?? now).AddHours(24);
+            if (expiry <= now) return existing ?? throw new GameCatalogUnavailableException();
             GameMetadata.PreserveLegacy(game);
             game.GameBrainId = externalId;
             game.SourceUrl = details.SourceUrl;
-            game.MetadataExpiresAt = (details.MetadataFetchedAt ?? now).AddHours(24);
+            game.MetadataExpiresAt = expiry;
             game.ProviderDetailsJson = System.Text.Json.JsonSerializer.Serialize(details with { Offers = [] });
         }
         game.Name = details.Name;

@@ -1,4 +1,4 @@
-<div class="relative">
+<div class="relative" [class.h-full]="landscape()">
   <button
     #card
     type="button"
@@ -6,21 +6,42 @@
     (click)="opened.emit(card)"
     aria-haspopup="dialog"
     [attr.aria-label]="'Ver detalle de ' + game().name"
-    [style.aspect-ratio]="aspectRatio"
-    class="group relative isolate block w-full overflow-hidden rounded-xl border border-white/10 bg-slate-900 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+    [attr.aria-describedby]="describedBy()"
+    [style.aspect-ratio]="landscape() ? null : aspectRatio"
+    class="group relative isolate w-full overflow-hidden rounded-xl border border-white/10 bg-slate-900 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+    [class]="landscape() ? 'flex h-full flex-col hover:border-violet-300/60' : 'block'"
   >
-    <app-game-image class="absolute inset-0" [src]="game().coverUrl" />
     <span
-      aria-hidden="true"
-      class="absolute inset-0 bg-gradient-to-t from-black via-black/15 to-transparent group-hover:from-black/90"
-    ></span>
-    <span class="absolute right-4 bottom-4 left-4">
+      data-game-art
+      [class]="landscape() ? 'relative block w-full shrink-0 overflow-hidden' : 'absolute inset-0'"
+      [style.aspect-ratio]="landscape() ? artAspectRatio : null"
+    >
+      <app-game-image
+        class="absolute inset-0"
+        [src]="game().coverUrl"
+        [gameId]="game().gameId"
+        [priority]="priorityCover()"
+        [compact]="landscape()"
+      />
+      @if (!landscape()) {
+        <span
+          aria-hidden="true"
+          class="absolute inset-0 bg-gradient-to-t from-black via-black/15 to-transparent group-hover:from-black/90"
+        ></span>
+      }
+    </span>
+    <span
+      [class]="
+        landscape() ? 'block w-full grow px-3 py-3 sm:px-4' : 'absolute right-4 bottom-4 left-4'
+      "
+    >
       <ng-content select="[game-card-badge]" />
-      <span class="block text-base font-semibold leading-tight text-white sm:text-lg">{{
-        game().name
-      }}</span>
+      <span
+        class="block wrap-anywhere text-base font-semibold leading-tight text-white sm:text-lg"
+        >{{ game().name }}</span
+      >
       @if (game().releaseYear) {
-        <span class="mt-2 block text-xs text-slate-300">{{ game().releaseYear }}</span>
+        <span class="mt-1.5 block text-xs text-slate-300">{{ game().releaseYear }}</span>
       }
     </span>
   </button>

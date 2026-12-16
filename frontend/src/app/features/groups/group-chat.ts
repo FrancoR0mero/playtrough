@@ -25,11 +25,20 @@ import { AuthService } from '../auth/services/auth';
 import { ChatMessage, ChatParticipant, GroupChatConnection } from './group-chat-connection';
 import { GroupConfirmation, GroupConfirmationComponent } from './group-confirmation';
 import { ChatHistoryQuery, GroupsApi } from './groups-api';
+import { ReportContentComponent } from '../reports/report-content';
+import { PremiumBadgeComponent } from '../../shared/components/premium-badge/premium-badge';
 
 @Component({
   selector: 'app-group-chat',
-  imports: [DatePipe, DialogModule, ReactiveFormsModule],
+  imports: [
+    DatePipe,
+    DialogModule,
+    ReactiveFormsModule,
+    ReportContentComponent,
+    PremiumBadgeComponent,
+  ],
   templateUrl: './group-chat.html',
+  styleUrls: ['./group-chat.css', '../../shared/components/premium-badge/premium-themes.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GroupChatComponent implements OnInit, OnDestroy {
@@ -63,6 +72,9 @@ export class GroupChatComponent implements OnInit, OnDestroy {
   private readonly delivered = new Set<string>();
   private destroyed = false;
   private readonly log = viewChild<ElementRef<HTMLElement>>('messageLog');
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('chatHeading');
+  private readonly latestButton = viewChild<ElementRef<HTMLButtonElement>>('latestButton');
+  private readonly messageInput = viewChild<ElementRef<HTMLTextAreaElement>>('messageInput');
 
   protected readonly settings = { maxLength: 2000 };
   protected readonly draft = new FormControl('', { nonNullable: true });
@@ -70,6 +82,19 @@ export class GroupChatComponent implements OnInit, OnDestroy {
   protected readonly clean = computed(() => normalizePlainText(this.draftValue()));
   protected readonly count = computed(() => Array.from(this.clean()).length);
   protected readonly rows = signal<ChatMessage[]>([]);
+  protected readonly datedRows = computed(() => {
+    let previousDay = '';
+    return this.rows().map((message) => {
+      const day = new Date(message.createdAt).toDateString();
+      const startsDay = day !== previousDay;
+      previousDay = day;
+      return { message, startsDay };
+    });
+  });
+  protected readonly unread = signal(0);
+  protected readonly messageNotice = signal('');
+  protected readonly historyNotice = signal('');
+  protected readonly reachedStart = signal(false);
   protected readonly state = signal<
     'connecting' | 'ready' | 'reconnecting' | 'offline' | 'revoked'
   >('connecting');
@@ -82,6 +107,25 @@ export class GroupChatComponent implements OnInit, OnDestroy {
   protected readonly sending = signal(false);
   protected readonly online = signal(this.browser?.navigator.onLine !== false);
   protected readonly pending = signal<{ id: string; text: string } | null>(null);
+  protected readonly connectionLabel = computed(() => {
+    switch (this.state()) {
+      case 'connecting':
+        return 'Conectando…';
+      case 'reconnecting':
+        return 'Reconectando…';
+      case 'offline':
+        return this.online() ? 'Chat desconectado' : 'Sin conexión';
+      case 'revoked':
+        return 'Ya no tenés acceso al chat';
+      case 'ready':
+        if (this.syncing()) return 'Recuperando mensajes…';
+        return this.historyError() ? 'Conectado · historial incompleto' : 'Conectado';
+    }
+  });
+  protected readonly pendingLabel = computed(() => {
+    if (!this.online() || this.state() !== 'ready') return 'En espera de conexión';
+    return this.syncing() && !this.sending() ? 'En espera del historial' : 'Enviando…';
+  });
   protected readonly removing = signal<string | null>(null);
   protected readonly removalError = signal('');
   protected readonly userId = computed(() => this.auth.currentUser()?.id);
@@ -97,6 +141,14 @@ export class GroupChatComponent implements OnInit, OnDestroy {
   });
 
   ngOnInit(): void {
+    afterNextRender(
+      () => {
+        const heading = this.heading()?.nativeElement;
+        heading?.scrollIntoView?.({ block: 'start' });
+        heading?.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
     const connection = this.client.create();
     this.connection = connection;
     connection.on('MessageCreated', (message: ChatMessage) => this.receive(message));
@@ -153,7 +205,6 @@ export class GroupChatComponent implements OnInit, OnDestroy {
       if (this.stopping) await this.stopping;
       if (!this.active() || !this.isOnline() || generation !== this.networkGeneration) return;
       this.state.set('connecting');
-      this.error.set('');
       await connection.start();
       if (generation === this.networkGeneration) await this.subscribe(connection);
     } catch {
@@ -167,7 +218,7 @@ export class GroupChatComponent implements OnInit, OnDestroy {
     }
   }
 
-  protected send(): void {
+  protected send(trigger: HTMLButtonElement): void {
     if (
       !this.active() ||
       this.pending() ||
@@ -175,6 +226,8 @@ export class GroupChatComponent implements OnInit, OnDestroy {
       this.count() > this.settings.maxLength
     )
       return;
+    if (trigger.ownerDocument.activeElement === trigger)
+      this.messageInput()?.nativeElement.focus({ preventScroll: true });
     const text = this.clean();
     const attempt =
       this.draftAttempt?.text === text ? this.draftAttempt : { id: crypto.randomUUID(), text };
@@ -190,7 +243,14 @@ export class GroupChatComponent implements OnInit, OnDestroy {
   private async flushPending(): Promise<void> {
     const connection = this.connection;
     const attempt = this.pending();
-    if (!connection || !attempt || this.sending() || this.state() !== 'ready' || !this.isOnline())
+    if (
+      !connection ||
+      !attempt ||
+      this.sending() ||
+      this.syncing() ||
+      this.state() !== 'ready' ||
+      !this.isOnline()
+    )
       return;
     this.sending.set(true);
     try {
@@ -233,7 +293,12 @@ export class GroupChatComponent implements OnInit, OnDestroy {
 
   private completeAttempt(id: string): void {
     if (this.pending()?.id === id) this.pending.set(null);
-    if (this.draftAttempt?.id === id) this.draftAttempt = undefined;
+    if (this.draftAttempt?.id !== id) return;
+    if (this.error()) {
+      if (this.draft.value === this.draftAttempt.text) this.draft.reset();
+      this.error.set('');
+    }
+    this.draftAttempt = undefined;
   }
 
   private isOnline(): boolean {
@@ -311,7 +376,6 @@ export class GroupChatComponent implements OnInit, OnDestroy {
       this.participants.set(people ?? []);
       this.schedulePresence();
       await this.syncHistory();
-      void this.flushPending();
       this.scheduleReceipts();
     } catch (error) {
       if (!this.active() || generation !== this.networkGeneration) return;
@@ -324,6 +388,7 @@ export class GroupChatComponent implements OnInit, OnDestroy {
   }
 
   protected noteTyping(text: string): void {
+    if (this.error() && normalizePlainText(text) !== this.draftAttempt?.text) this.error.set('');
     if (!text.trim()) {
       this.stopTyping();
       return;
@@ -416,7 +481,7 @@ export class GroupChatComponent implements OnInit, OnDestroy {
         if (!page || !current()) return;
         if (page.through === null || page.nextCursor === after)
           throw new Error('Invalid chat recovery page');
-        this.merge(page.items);
+        this.merge(page.items, 'incoming');
         through = page.through;
         if (page.nextCursor === null) {
           this.checkpoint = through;
@@ -432,29 +497,73 @@ export class GroupChatComponent implements OnInit, OnDestroy {
         else this.historyError.set(true);
       }
     } finally {
-      if (current()) this.syncing.set(false);
+      if (current()) {
+        this.syncing.set(false);
+        void this.flushPending();
+      }
     }
   }
 
-  protected async loadOlder(): Promise<void> {
+  protected async loadOlder(trigger: HTMLButtonElement): Promise<void> {
     const before = this.before();
     if (!before || this.olderLoading() || this.syncing() || this.state() !== 'ready') return;
     const generation = this.syncGeneration;
+    const focused = trigger.ownerDocument.activeElement === trigger;
     this.olderLoading.set(true);
     this.olderError.set(false);
+    this.historyNotice.set('');
     try {
       const page = await this.readHistory({ before });
       if (!page || !this.active() || generation !== this.syncGeneration) return;
-      this.merge(page.items, true);
+      const added = this.merge(page.items, 'older');
       this.before.set(page.nextCursor);
+      this.reachedStart.set(page.nextCursor === null);
+      this.historyNotice.set(
+        added ? `Mensajes anteriores cargados: ${added}.` : 'Llegaste al inicio del historial.',
+      );
+      if (focused && page.nextCursor === null) {
+        afterNextRender(
+          () => {
+            const { activeElement, body } = trigger.ownerDocument;
+            if (activeElement === trigger || activeElement === body)
+              this.log()?.nativeElement.focus({ preventScroll: true });
+          },
+          { injector: this.injector },
+        );
+      }
     } catch (error) {
-      if (this.active()) {
+      if (this.active() && generation === this.syncGeneration) {
         if (error instanceof HttpErrorResponse && error.status === 404) this.revoke();
-        else this.olderError.set(true);
+        else {
+          this.olderError.set(true);
+          this.historyNotice.set('No pudimos cargar los mensajes anteriores. Podés reintentar.');
+        }
       }
     } finally {
       this.olderLoading.set(false);
     }
+  }
+
+  protected goToLatest(): void {
+    const log = this.log()?.nativeElement;
+    if (!log) return;
+    log.scrollTop = log.scrollHeight;
+    this.clearUnread(log);
+  }
+
+  protected updateReadingPosition(): void {
+    const log = this.log()?.nativeElement;
+    if (log && this.isNearEnd(log)) this.clearUnread(log);
+  }
+
+  private clearUnread(log: HTMLElement): void {
+    if (this.latestButton()?.nativeElement === log.ownerDocument.activeElement)
+      log.focus({ preventScroll: true });
+    this.unread.set(0);
+  }
+
+  private isNearEnd(log: HTMLElement): boolean {
+    return log.scrollHeight - log.scrollTop - log.clientHeight < 80;
   }
 
   private readHistory(query?: ChatHistoryQuery) {
@@ -465,7 +574,7 @@ export class GroupChatComponent implements OnInit, OnDestroy {
   }
 
   private receive(message: ChatMessage): void {
-    if (this.active() && this.isOnline()) this.merge([message]);
+    if (this.active() && this.isOnline()) this.merge([message], 'incoming');
   }
 
   private scheduleReceipts(delay = 50): void {
@@ -518,19 +627,31 @@ export class GroupChatComponent implements OnInit, OnDestroy {
         rows
           .filter((row) => !checked.has(row.id) || visible.has(row.id))
           .map((row) => {
-            const removedAt = visible.get(row.id)?.removedAt;
-            const delivered = row.delivered || visible.get(row.id)?.delivered;
+            const state = visible.get(row.id);
+            if (!state) return row;
+            const removedAt = row.removedAt ?? state.removedAt;
+            const delivered = row.delivered || state.delivered;
             if (delivered) this.delivered.add(row.id);
-            return removedAt && !row.removedAt
-              ? { ...row, text: null, removedAt, delivered }
-              : { ...row, delivered };
+            return {
+              ...row,
+              removedAt,
+              delivered,
+              text: removedAt ? null : row.text,
+              premiumTheme: removedAt ? null : (state.premiumTheme ?? null),
+            };
           }),
       );
     }
   }
 
-  private merge(messages: ChatMessage[], prepend = false): void {
+  private merge(
+    messages: ChatMessage[],
+    direction: 'initial' | 'older' | 'incoming' = 'initial',
+  ): number {
     const stored = new Map(this.rows().map((item) => [item.id, item]));
+    let added = 0;
+    let newIncoming = 0;
+    let latestIncoming: ChatMessage | undefined;
     let changed = false;
     for (const message of messages) {
       if (message.groupId !== this.groupId()) continue;
@@ -544,28 +665,50 @@ export class GroupChatComponent implements OnInit, OnDestroy {
         this.receiptQueue.add(message.id);
       if (message.delivered) this.delivered.add(message.id);
       const existing = stored.get(message.id);
+      if (!existing) {
+        added++;
+        if (!message.removedAt && message.authorId !== this.userId()) {
+          newIncoming++;
+          latestIncoming = message;
+        }
+      }
       if (
         !existing ||
         (message.removedAt && !existing.removedAt) ||
+        (!existing.removedAt &&
+          (message.premiumTheme ?? null) !== (existing.premiumTheme ?? null)) ||
         (this.delivered.has(message.id) && !existing.delivered)
       ) {
         const newest = existing?.removedAt ? existing : message;
-        stored.set(message.id, { ...newest, delivered: this.delivered.has(message.id) });
+        stored.set(message.id, {
+          ...newest,
+          delivered: this.delivered.has(message.id),
+          premiumTheme: newest.removedAt ? null : (newest.premiumTheme ?? null),
+        });
         changed = true;
       }
     }
     this.scheduleReceipts();
-    if (!changed) return;
+    if (!changed) return 0;
     const log = this.log()?.nativeElement;
-    const logTop = log?.getBoundingClientRect().top ?? 0;
+    const prepend = direction === 'older';
     const anchor =
       prepend && log
-        ? Array.from(log.querySelectorAll<HTMLElement>('[data-message-id]')).find(
-            (item) => item.getBoundingClientRect().bottom > logTop,
+        ? Array.from(log.querySelectorAll<HTMLElement>('[data-history-anchor]')).find(
+            (item) => item.getBoundingClientRect().bottom > log.getBoundingClientRect().top,
           )
         : undefined;
-    const anchorTop = anchor?.getBoundingClientRect().top ?? 0;
-    const nearEnd = log && log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    const anchorOffset =
+      anchor && log ? anchor.getBoundingClientRect().top - log.getBoundingClientRect().top : 0;
+    const nearEnd = log && this.isNearEnd(log);
+    if (log && direction === 'incoming' && latestIncoming) {
+      if (!nearEnd) this.unread.update((count) => count + newIncoming);
+      this.messageNotice.set(
+        nearEnd && newIncoming === 1
+          ? `${latestIncoming.username}: ${latestIncoming.text}`
+          : `Mensajes nuevos: ${nearEnd ? newIncoming : this.unread()}.`,
+      );
+    }
     this.rows.set(
       [...stored.values()].sort((a, b) => a.id.length - b.id.length || a.id.localeCompare(b.id)),
     );
@@ -573,12 +716,15 @@ export class GroupChatComponent implements OnInit, OnDestroy {
       afterNextRender(
         () => {
           if (!this.active()) return;
-          if (anchor) log.scrollTop += anchor.getBoundingClientRect().top - anchorTop;
-          else log.scrollTop = log.scrollHeight;
+          if (anchor) {
+            const offset = anchor.getBoundingClientRect().top - log.getBoundingClientRect().top;
+            log.scrollTop += offset - anchorOffset;
+          } else log.scrollTop = log.scrollHeight;
         },
         { injector: this.injector },
       );
     }
+    return added;
   }
 
   private revoke(): void {
@@ -592,6 +738,10 @@ export class GroupChatComponent implements OnInit, OnDestroy {
     this.olderError.set(false);
     this.before.set(null);
     this.rows.set([]);
+    this.unread.set(0);
+    this.reachedStart.set(false);
+    this.historyNotice.set('');
+    this.messageNotice.set('');
     this.pending.set(null);
     this.receiptQueue.clear();
     this.acknowledged.clear();

@@ -7,7 +7,7 @@ import { MyReviewDto } from './models/review';
   imports: [StarRatingComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-star-rating [value]="review().rating" [size]="20" />
+    <app-star-rating [value]="review().rating" [size]="20" [showValue]="true" />
     <p class="mt-2 text-xs text-slate-400">
       <time [attr.datetime]="review().editedAt ?? review().createdAt">{{ date() }}</time>
       @if (review().editedAt) {

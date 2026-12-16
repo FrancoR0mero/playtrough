@@ -97,7 +97,7 @@ public sealed class GroupMembershipService(AppDbContext db, GroupAccess access, 
                        join user in PrivacyService.UnblockedUsers(db, actor) on member.UserId equals user.Id
                        where member.GroupId == groupId && member.UserId > cursor && user.EmailConfirmed
                        orderby member.UserId
-                       select new { member.GroupId, member.UserId, member.JoinedAt, user.UserName, user.AvatarFileName };
+                       select new { member.GroupId, member.UserId, member.JoinedAt, user.UserName, AvatarFileName = user.HiddenByModeration ? null : user.AvatarFileName };
         var page = await (from visible in access.MemberGroups(actor).Where(item => item.Id == groupId)
                           join member in eligible.Take(limit + 1) on visible.Id equals member.GroupId into members
                           from member in members.DefaultIfEmpty()
@@ -117,7 +117,7 @@ public sealed class GroupMembershipService(AppDbContext db, GroupAccess access, 
                        join user in PrivacyService.UnblockedUsers(db, actor) on request.UserId equals user.Id
                        where request.GroupId == groupId && request.Id > cursor && request.Status == GroupJoinRequestStatus.Pending && user.EmailConfirmed
                        orderby request.Id
-                       select new { request.GroupId, request.Id, request.UserId, request.CreatedAt, user.UserName, user.AvatarFileName };
+                       select new { request.GroupId, request.Id, request.UserId, request.CreatedAt, user.UserName, AvatarFileName = user.HiddenByModeration ? null : user.AvatarFileName };
         var page = await (from owned in access.OwnedGroups(actor).Where(item => item.Id == groupId)
                           join request in eligible.Take(limit + 1) on owned.Id equals request.GroupId into requests
                           from request in requests.DefaultIfEmpty()

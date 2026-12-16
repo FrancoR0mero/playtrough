@@ -71,7 +71,11 @@ public sealed class LibraryService(ILibraryRepository repository, TimeProvider t
     public async Task<LibraryListResponseDto> ListAsync(int userId, LibraryListRequest request, CancellationToken ct = default)
     {
         var response = await repository.ListAsync(userId, request, ct);
-        if (response.Items.Count == 0) return response;
+        // The interactive list can show its snapshot while the visible cards recover their covers.
+        // Searches and metadata-based sorting still rebuild against refreshed metadata.
+        if (response.Items.Count == 0 || (request.DeferMetadata &&
+            string.IsNullOrWhiteSpace(request.Q) && request.Sort is not ("name" or "release")))
+            return response;
         var ids = await repository.MetadataRefreshIdsAsync(response.Items.Select(item => item.GameId).ToArray(),
             time.GetUtcNow().UtcDateTime, ct);
         if (ids.Count == 0) return response;

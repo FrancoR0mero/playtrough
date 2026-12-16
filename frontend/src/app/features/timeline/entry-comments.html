@@ -1,5 +1,12 @@
 <section class="mt-6 border-t border-slate-700/60 pt-6" aria-labelledby="entry-comments-title">
-  <h2 id="entry-comments-title" class="text-xl font-semibold text-white">Comentarios</h2>
+  <h2
+    #heading
+    id="entry-comments-title"
+    tabindex="-1"
+    class="w-fit text-xl font-semibold text-white"
+  >
+    Comentarios
+  </h2>
   <form class="mt-4" (submit)="post($event)">
     <label for="entry-comment-draft" class="text-sm font-medium text-slate-200"
       >Tu comentario</label
@@ -170,6 +177,9 @@
                 [compact]="true"
                 (unavailable)="reactionUnavailable(comment, row)"
               />
+              @if (!comment.isMine) {
+                <app-report-content contentType="comment" [targetId]="comment.id" />
+              }
             </div>
             @if (action && rowError()) {
               <p role="alert" class="mt-2 text-sm text-red-300">

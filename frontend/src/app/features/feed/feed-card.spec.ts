@@ -49,6 +49,20 @@ describe('Feed activity card', () => {
     const f = setup('2026-03-12');
     expect(f.root.querySelector('[data-effective-date]')).toBeNull();
   });
+
+  it('shows the current theme in the feed and when the card is used in a profile timeline', () => {
+    const f = setup();
+    expect(f.root.querySelector('app-premium-badge')).toBeNull();
+    f.fixture.componentRef.setInput('entry', feedEntry({ premiumTheme: 'glacial' }));
+    f.fixture.detectChanges();
+    expect(f.root.querySelector('article')?.getAttribute('data-premium-theme')).toBe('glacial');
+    expect(f.root.querySelector('a app-premium-badge')).not.toBeNull();
+
+    f.fixture.componentRef.setInput('showAuthor', false);
+    f.fixture.detectChanges();
+    expect(f.root.querySelector('a app-premium-badge')).toBeNull();
+    expect(f.root.querySelector('app-premium-badge')).not.toBeNull();
+  });
   it('recomputes relative time when the parent clock changes', () => {
     const f = setup();
     f.fixture.componentRef.setInput('referenceTime', Date.parse('2026-03-12T15:00:00Z'));

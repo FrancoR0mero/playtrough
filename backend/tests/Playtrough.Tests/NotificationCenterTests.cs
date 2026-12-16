@@ -135,7 +135,7 @@ public sealed class NotificationCenterTests
     [Fact]
     public async Task OutboxRetriesDeliveryWithTheSameIdAndTheApiRecoversOfflineNotifications()
     {
-        using var context = new GamesApiTestContext();
+        using var context = new GamesApiTestContext(concurrent: true, runOutboxWorker: false);
         using var recipient = await context.AuthenticatedClientAsync();
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         using var firstTab = await Open();

@@ -37,6 +37,8 @@ export class ReactionButtonsComponent {
   readonly isOwn = input(false);
   readonly compact = input(false);
   readonly showLikeList = input(false);
+  protected readonly showReviewLabels = computed(() => this.target().type === 'review');
+  protected readonly actionLabels = labels;
   readonly unavailable = output<ReactionTarget>();
   readonly viewLikes = output<HTMLButtonElement>();
 

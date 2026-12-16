@@ -1,8 +1,10 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
+import { Router } from '@angular/router';
 import { catchError, of, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../features/auth/services/auth';
+import { termsRedirect } from '../../features/auth/auth-navigation';
 import { TokenStorageService } from '../../features/auth/services/token-storage';
 import { PUBLIC_API_ENDPOINTS } from './api-endpoints';
 import { RateLimitError } from '../http/rate-limit-error';
@@ -28,8 +30,10 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
   if (PUBLIC_API_ENDPOINTS.includes(path)) return next(req).pipe(catchError(propagateRateLimit));
 
   const auth = inject(AuthService);
+  const router = inject(Router, { optional: true });
   const storage = inject(TokenStorageService);
   const token = auth.getAccessToken();
+  let requestToken = token;
   const withToken = (accessToken: string | null) =>
     accessToken ? req.clone({ setHeaders: { Authorization: `Bearer ${accessToken}` } }) : req;
 
@@ -45,8 +49,9 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
       const currentToken = auth.getAccessToken();
       const renewed = currentToken && currentToken !== token ? of(currentToken) : auth.refresh();
       return renewed.pipe(
-        switchMap((newToken) =>
-          next(withToken(newToken)).pipe(
+        switchMap((newToken) => {
+          requestToken = newToken;
+          return next(withToken(newToken)).pipe(
             catchError((retryError: unknown) => {
               if (
                 retryError instanceof HttpErrorResponse &&
@@ -56,10 +61,37 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
                 auth.expireSession();
               return throwError(() => retryError);
             }),
-          ),
-        ),
+          );
+        }),
       );
     }),
-    catchError(propagateRateLimit),
+    catchError((error: unknown) => {
+      if (
+        error instanceof HttpErrorResponse &&
+        error.status === 403 &&
+        router &&
+        requestToken &&
+        auth.getAccessToken() === requestToken &&
+        (error.error?.code ?? error.error?.extensions?.code) === 'terms_required'
+      ) {
+        const version =
+          error.error?.requiredTermsVersion ?? error.error?.extensions?.requiredTermsVersion;
+        if (typeof version === 'string') {
+          auth.setRequiredTermsVersion(version);
+          const destination = termsRedirect(router, router.url, version);
+          if (destination) void router.navigateByUrl(destination, { replaceUrl: true });
+        }
+      }
+      if (
+        error instanceof HttpErrorResponse &&
+        error.status === 403 &&
+        (error.error?.code ?? error.error?.extensions?.code) === 'account_suspended' &&
+        router &&
+        router.url !== '/account/sanctions' &&
+        router.url !== '/account/close'
+      )
+        void router.navigateByUrl('/account/sanctions', { replaceUrl: true });
+      return propagateRateLimit(error);
+    }),
   );
 };

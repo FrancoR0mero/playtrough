@@ -9,7 +9,12 @@
       <div class="h-24 rounded bg-slate-800"></div>
     </div>
   } @else if (loaded()) {
-    <form [formGroup]="form" (ngSubmit)="save()" [attr.aria-busy]="saving()" class="mt-6 space-y-7">
+    <form
+      [formGroup]="form"
+      (ngSubmit)="save(saveButton)"
+      [attr.aria-busy]="saving()"
+      class="mt-6 space-y-7"
+    >
       <fieldset
         role="radiogroup"
         aria-labelledby="account-visibility-title"
@@ -37,10 +42,15 @@
                 [id]="'visibility-' + option.value"
                 (change)="status.set(null)"
                 class="mt-1 h-4 w-4 shrink-0 accent-accent"
+                [attr.aria-labelledby]="'visibility-' + option.value + '-label'"
                 [attr.aria-describedby]="'visibility-' + option.value + '-hint'"
               />
               <span
-                ><span class="block text-sm font-medium text-white">{{ option.label }}</span>
+                ><span
+                  [id]="'visibility-' + option.value + '-label'"
+                  class="block text-sm font-medium text-white"
+                  >{{ option.label }}</span
+                >
                 <span
                   [id]="'visibility-' + option.value + '-hint'"
                   class="mt-1 block text-sm text-slate-400"
@@ -52,17 +62,23 @@
         </div>
       </fieldset>
       <button
+        #saveButton
         type="submit"
-        [disabled]="!changed() || saving() || cooldown.remaining() > 0"
-        class="ui-button min-h-11 bg-accent px-5 py-3 font-semibold text-white disabled:opacity-50"
+        [disabled]="(!changed() && !saving()) || cooldown.remaining() > 0"
+        [attr.aria-disabled]="saving() || !changed() || cooldown.remaining() > 0"
+        class="ui-button min-h-11 bg-accent px-5 py-3 font-semibold text-white aria-disabled:opacity-50"
       >
         {{ saving() ? 'Guardando…' : 'Guardar privacidad' }}
       </button>
     </form>
   }
-  <p role="status" aria-live="polite" class="mt-3 text-sm text-emerald-300">{{ status() }}</p>
+  <p #confirmation tabindex="-1" role="status" class="mt-3 w-fit text-sm text-emerald-300">
+    {{ status() }}
+  </p>
   @if (cooldown.message() || error(); as message) {
-    <p role="alert" class="mt-3 text-sm text-red-300">{{ message }}</p>
+    <p #saveError tabindex="-1" role="alert" class="mt-3 w-fit text-sm text-red-300">
+      {{ message }}
+    </p>
   }
   @if (!loaded() && !loading()) {
     <button

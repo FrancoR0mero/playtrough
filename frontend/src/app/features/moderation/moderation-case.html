@@ -1,0 +1,379 @@
+<section class="page-container py-8" aria-labelledby="case-title">
+  <a
+    [routerLink]="auditDecision ? '/admin/moderation/decisions' : '/moderation'"
+    [queryParams]="returnLocation"
+    class="inline-flex min-h-11 items-center rounded text-sm text-indigo-300 underline focus-visible:outline-2 focus-visible:outline-accent"
+    >{{ auditDecision ? 'Volver a auditoría' : 'Volver a la cola' }}</a
+  >
+  <h1 id="case-title" class="page-heading mb-5 text-white">Detalle del caso</h1>
+  @if (notice(); as message) {
+    <p
+      [attr.role]="message.error ? 'alert' : 'status'"
+      class="my-4 rounded border border-slate-700 bg-slate-900 p-4 text-slate-100"
+    >
+      {{ message.text }}
+    </p>
+  }
+  @if (detail.isLoading() || busy()) {
+    <p role="status" class="mb-3 text-sm text-slate-300">
+      {{ busy() ? 'Guardando cambios…' : 'Cargando caso…' }}
+    </p>
+  }
+  <div [attr.aria-busy]="detail.isLoading() || busy()">
+    @if (detail.error(); as error) {
+      <p role="alert" class="text-red-200">{{ loadError(error) }}</p>
+      <button
+        type="button"
+        class="ui-button mt-3 min-h-11 border border-slate-600 px-4"
+        (click)="detail.reload()"
+      >
+        Reintentar
+      </button>
+    }
+    @if (detail.hasValue() && detail.value(); as item) {
+      <header class="mb-5 rounded-xl border border-slate-800 bg-[var(--surface)] p-4">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 class="wrap-anywhere text-lg font-semibold text-white">
+            {{ label(types, item.case.contentType) }}
+            <span class="font-normal text-slate-300">· Caso #{{ item.case.id }}</span>
+          </h2>
+          <span class="text-sm font-medium text-indigo-200">{{
+            label(states, item.case.status)
+          }}</span>
+        </div>
+        <dl class="mt-3 grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
+          <div>
+            <dt class="text-slate-400">Asignación</dt>
+            <dd>
+              {{
+                ownsAssignment(item)
+                  ? 'Tu cuenta'
+                  : item.case.assignedModeratorId === null
+                    ? 'Sin asignar'
+                    : 'Cuenta #' + item.case.assignedModeratorId
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-slate-400">Prioridad</dt>
+            <dd>{{ label(priorities, item.case.priority) }}</dd>
+          </div>
+          <div>
+            <dt class="text-slate-400">Origen</dt>
+            <dd>{{ label(sources, item.case.source) }}</dd>
+          </div>
+          <div>
+            <dt class="text-slate-400">Fecha del caso</dt>
+            <dd>
+              <time [attr.datetime]="item.case.createdAt">{{
+                item.case.createdAt | date: 'dd/MM/yyyy HH:mm'
+              }}</time>
+            </dd>
+          </div>
+        </dl>
+        <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+          @if (item.hasAutomaticHide && item.canRestore) {
+            <p class="text-sm text-amber-200">
+              Esta versión está oculta por una decisión automática.
+            </p>
+          } @else if (item.hasAutomaticHide) {
+            <p class="text-sm text-amber-200">El caso registra un ocultamiento automático.</p>
+          }
+          @if (item.appeal?.status === 'pending') {
+            <p class="text-sm text-amber-200">Apelación pendiente</p>
+          }
+          <a
+            href="#case-decision"
+            (click)="$event.preventDefault(); decisionTitle.focus()"
+            class="inline-flex min-h-11 items-center text-sm text-indigo-200 underline underline-offset-4 lg:hidden"
+          >
+            Ir a la decisión
+          </a>
+        </div>
+      </header>
+      <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,22rem)]">
+        <div class="min-w-0 space-y-6">
+          @if (item.appeal; as appeal) {
+            <section
+              class="rounded-lg border border-slate-700 bg-slate-900/60 p-5"
+              aria-labelledby="case-appeal-title"
+            >
+              <h2 id="case-appeal-title" class="text-lg font-semibold text-white">
+                Solicitud de revisión
+              </h2>
+              <p class="mt-2 text-sm text-slate-300">{{ label(appealStates, appeal.status) }}</p>
+              <p class="mt-3 max-w-[72ch] whitespace-pre-wrap wrap-anywhere text-slate-100">
+                {{ appeal.reason }}
+              </p>
+              <dl class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+                <div>
+                  <dt class="text-slate-400">Recibida</dt>
+                  <dd>
+                    <time [attr.datetime]="appeal.createdAt">{{
+                      appeal.createdAt | date: 'dd/MM/yyyy HH:mm'
+                    }}</time>
+                  </dd>
+                </div>
+                @if (appeal.resolvedAt; as resolved) {
+                  <div>
+                    <dt class="text-slate-400">Resuelta</dt>
+                    <dd>
+                      <time [attr.datetime]="resolved">{{
+                        resolved | date: 'dd/MM/yyyy HH:mm'
+                      }}</time>
+                    </dd>
+                  </div>
+                }
+              </dl>
+            </section>
+          }
+          <article
+            class="rounded-lg border border-slate-700 bg-slate-900/60 p-5"
+            aria-labelledby="evidence-title"
+          >
+            <h2 id="evidence-title" class="text-lg font-semibold text-white">Evidencia del caso</h2>
+            @if (item.evidence; as evidence) {
+              @if (evidence.username) {
+                <p class="mt-3 text-slate-200">{{ evidence.username }}</p>
+              }
+              @if (evidence.rating !== null) {
+                <p class="mt-3 text-slate-200">Puntuación {{ evidence.rating }} / 5</p>
+              }
+              @if (evidence.text; as text) {
+                <p class="mt-3 max-w-[72ch] whitespace-pre-wrap wrap-anywhere text-slate-100">
+                  {{ text }}
+                </p>
+              }
+              @if (evidence.avatarReference) {
+                <p class="mt-3 text-sm text-slate-400">
+                  El reporte incluye una referencia al avatar.
+                </p>
+              }
+              @if (
+                !evidence.username &&
+                evidence.rating === null &&
+                !evidence.text &&
+                !evidence.avatarReference
+              ) {
+                <p class="mt-3 text-slate-400">La evidencia no contiene texto ni archivos.</p>
+              }
+            } @else {
+              <p class="mt-3 text-slate-400">
+                {{
+                  item.evidenceExpired
+                    ? 'Venció el plazo de conservación de la evidencia.'
+                    : 'La evidencia no está disponible.'
+                }}
+              </p>
+            }
+          </article>
+
+          @if (item.analysis; as analysis) {
+            <section
+              class="rounded-lg border border-slate-700 bg-slate-900/40 p-5"
+              aria-labelledby="case-analysis-title"
+            >
+              <h2 id="case-analysis-title" class="text-lg font-semibold text-white">
+                Análisis de IA
+              </h2>
+              <p class="mt-1 text-sm text-slate-300">
+                Señales para orientar la revisión. La decisión se registra por separado.
+              </p>
+              <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+                <div>
+                  <dt class="text-slate-400">Estado</dt>
+                  <dd>{{ label(analysisStates, analysis.status) }}</dd>
+                </div>
+                <div>
+                  <dt class="text-slate-400">Modelo y política</dt>
+                  <dd class="break-words">{{ analysis.model }} · v{{ analysis.policyVersion }}</dd>
+                </div>
+                @if (analysis.recommendation) {
+                  <div>
+                    <dt class="text-slate-400">Recomendación del modelo</dt>
+                    <dd>{{ label(recommendations, analysis.recommendation) }}</dd>
+                  </div>
+                }
+              </dl>
+              @if (analysis.signals.length) {
+                <ul
+                  class="mt-4 divide-y divide-slate-800 text-sm"
+                  aria-label="Señales de clasificación"
+                >
+                  @for (signal of analysis.signals; track signal.category) {
+                    <li class="flex flex-wrap justify-between gap-2 py-2">
+                      <span class="break-all text-slate-200">{{ signal.category }}</span>
+                      <span [class.text-amber-200]="signal.flagged"
+                        >Puntaje {{ signal.score | number: '1.0-3'
+                        }}{{ signal.flagged ? ' · Marcada' : '' }}</span
+                      >
+                    </li>
+                  }
+                </ul>
+              }
+            </section>
+          }
+          <section aria-labelledby="reports-title">
+            <h2 id="reports-title" class="text-lg font-semibold text-white">
+              Reportes ({{ item.case.reportCount }})
+            </h2>
+            <ul class="mt-3 divide-y divide-slate-800 border-y border-slate-800">
+              @for (report of item.reports.items; track report.id) {
+                <li class="grid gap-1 py-3 sm:grid-cols-[1fr_auto]">
+                  <span class="text-slate-100"
+                    >{{ label(reasons, report.reason) }} · Cuenta #{{ report.reporterId }}</span
+                  >
+                  <time [attr.datetime]="report.createdAt" class="text-sm text-slate-400">{{
+                    report.createdAt | date: 'short'
+                  }}</time>
+                </li>
+              } @empty {
+                <li class="py-3 text-slate-400">No hay reportes en esta página.</li>
+              }
+            </ul>
+            <app-moderation-pager
+              name="Páginas de reportes"
+              [page]="item.reports.page"
+              [more]="item.reports.hasMore"
+              [busy]="detail.isLoading() || busy() || confirming()"
+              (changePage)="page.set($event)"
+            />
+          </section>
+        </div>
+
+        <aside
+          class="self-start rounded-xl border border-slate-700 bg-[var(--surface)] p-4 lg:sticky lg:top-5"
+        >
+          <h2
+            #decisionTitle
+            id="case-decision"
+            tabindex="-1"
+            class="scroll-m-5 text-lg font-semibold text-white"
+          >
+            Decisión
+          </h2>
+          @if (item.appeal; as appeal) {
+            @if (canReviewAppeal(item)) {
+              <div class="mt-4 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  class="ui-button min-h-11 border border-slate-600 px-4 disabled:opacity-50"
+                  [disabled]="busy() || confirming() || detail.isLoading()"
+                  (click)="openConfirmation(item, 'restore', 'accept')"
+                >
+                  Aceptar y restaurar
+                </button>
+                <button
+                  type="button"
+                  class="ui-button min-h-11 border border-slate-600 px-4 disabled:opacity-50"
+                  [disabled]="busy() || confirming() || detail.isLoading()"
+                  (click)="openConfirmation(item, 'hide', 'reject')"
+                >
+                  Rechazar solicitud
+                </button>
+              </div>
+            } @else if (appeal.status === 'pending') {
+              <p class="mt-3 text-sm text-slate-400">
+                Solo la persona asignada al caso puede resolver esta solicitud.
+              </p>
+            }
+          }
+          @if (draftFor(item); as draft) {
+            @if (!busy()) {
+              <details class="mt-3 rounded-md border border-slate-700 px-3">
+                <summary class="min-h-11 cursor-pointer py-2 text-sm text-indigo-200">
+                  Motivo conservado
+                </summary>
+                <p class="pb-3 text-sm whitespace-pre-wrap wrap-anywhere">{{ draft.reason }}</p>
+              </details>
+            }
+          }
+          @if (
+            item.case.status === 'inReview' &&
+            !ownsAssignment(item) &&
+            item.appeal?.status !== 'pending'
+          ) {
+            <p class="mt-2 text-sm text-slate-300">Este caso está asignado a otra cuenta.</p>
+          }
+          @if (
+            (item.case.status === 'resolved' || item.case.status === 'dismissed') &&
+            item.appeal?.status !== 'pending'
+          ) {
+            <p class="mt-2 text-sm text-slate-300">Este caso está cerrado.</p>
+          }
+          @if (
+            !busy() &&
+            (item.case.status === 'resolved' || item.case.status === 'dismissed') &&
+            auth.hasRole('Admin')
+          ) {
+            <a
+              routerLink="/admin/moderation/decisions"
+              [queryParams]="{ caseId: item.case.id }"
+              class="inline-flex min-h-11 items-center text-sm text-indigo-200 underline underline-offset-4"
+              >Ver decisiones registradas</a
+            >
+          }
+          <details class="mt-3 text-sm text-slate-300">
+            <summary class="min-h-11 cursor-pointer py-2">Identificadores del caso</summary>
+            <dl class="space-y-1">
+              <div>
+                <dt class="inline text-slate-400">Contenido</dt>
+                <dd class="inline">#{{ item.case.contentId }}</dd>
+              </div>
+              <div>
+                <dt class="inline text-slate-400">Cuenta autora</dt>
+                <dd class="inline">#{{ item.contentOwnerId }}</dd>
+              </div>
+              <div>
+                <dt class="text-slate-400">Versión revisada</dt>
+                <dd class="wrap-anywhere">{{ item.case.contentVersion }}</dd>
+              </div>
+            </dl>
+          </details>
+          <div class="mt-5 flex flex-wrap gap-2">
+            @if (item.case.status === 'open' && item.appeal?.status !== 'pending') {
+              <button
+                type="button"
+                class="ui-button min-h-11 bg-accent px-4 text-white disabled:opacity-50"
+                [disabled]="busy() || detail.isLoading()"
+                (click)="claim(item)"
+              >
+                Asignarme el caso
+              </button>
+            }
+            @if (
+              item.case.status === 'inReview' &&
+              ownsAssignment(item) &&
+              item.appeal?.status !== 'pending'
+            ) {
+              @for (action of availableActions(item); track action) {
+                <button
+                  type="button"
+                  class="ui-button min-h-11 border border-slate-600 px-4 disabled:opacity-50"
+                  [disabled]="busy() || confirming() || detail.isLoading()"
+                  (click)="openConfirmation(item, action)"
+                >
+                  {{
+                    item.hasAutomaticHide && action === 'hide'
+                      ? actionLabels.confirmHide
+                      : actionLabels[action]
+                  }}
+                </button>
+              }
+            }
+            @if (item.canRestore && item.appeal?.status !== 'pending') {
+              <button
+                type="button"
+                class="ui-button min-h-11 border border-slate-600 px-4 disabled:opacity-50"
+                [disabled]="busy() || confirming() || detail.isLoading()"
+                (click)="openConfirmation(item, 'restore')"
+              >
+                Restaurar
+              </button>
+            }
+          </div>
+        </aside>
+      </div>
+    }
+  </div>
+</section>

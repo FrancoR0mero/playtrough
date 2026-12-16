@@ -1,0 +1,39 @@
+<section class="page-container report-page" aria-labelledby="reports-title">
+  <header class="report-header">
+    <h1 id="reports-title" class="page-heading text-white">Reportes</h1>
+  </header>
+  <nav class="report-section-links" aria-label="Secciones de reportes">
+    @for (group of groups(); track group.id) {
+      <a
+        [attr.href]="'#report-group-' + group.id"
+        (click)="jumpTo($event, 'report-group-' + group.id)"
+      >
+        {{ group.title }}
+      </a>
+    }
+  </nav>
+  <div class="report-directory">
+    @for (group of groups(); track group.id) {
+      <section [attr.aria-labelledby]="'report-group-' + group.id">
+        <h2 [id]="'report-group-' + group.id" tabindex="-1">{{ group.title }}</h2>
+        <ul>
+          @for (item of group.items; track item.path) {
+            <li>
+              <a
+                [id]="'report-link-' + item.id"
+                [routerLink]="item.path"
+                (click)="rememberReport(item.id)"
+              >
+                <div>
+                  <h3>{{ item.title }}</h3>
+                  <p>{{ item.detail }}</p>
+                </div>
+                <span aria-hidden="true" class="link-chevron"></span>
+              </a>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  </div>
+</section>

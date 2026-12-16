@@ -75,7 +75,7 @@ describe('NotificationsState', () => {
     await vi.advanceTimersByTimeAsync(60);
     count.mockReturnValue(of({ unreadCount: 1 }));
     auth.currentUser.set({ ...createSession().user, id: 2 });
-    expect(state.unreadCount()).toBe(0);
+    expect(state.unreadCount()).toBeNull();
     TestBed.tick();
     expect(first.hub.stop).toHaveBeenCalledOnce();
     expect(second.hub.start).toHaveBeenCalledOnce();

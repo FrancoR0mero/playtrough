@@ -1,0 +1,15 @@
+.chat-heading {
+  scroll-margin-block-start: 4.75rem;
+}
+
+.chat-log {
+  min-height: 8rem;
+  height: clamp(9rem, calc(100svh - 27rem), 22rem);
+  overflow-anchor: none;
+}
+
+@media (min-width: 768px) {
+  .chat-log {
+    height: min(46vh, 32rem);
+  }
+}

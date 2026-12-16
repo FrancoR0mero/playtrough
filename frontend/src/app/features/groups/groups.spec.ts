@@ -1,4 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
+import { Clipboard } from '@angular/cdk/clipboard';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { NavigationEnd, provideRouter, Router } from '@angular/router';
@@ -92,11 +93,13 @@ describe('Groups', () => {
     root.querySelector('summary')!.click();
     checkbox(root, 'retro').click();
     checkbox(root, 'pc').click();
+    const searched = nextNavigation();
     submit(root);
+    await searched;
     const filterUrl = url + '?q=club&genreId=rpg&subgenreIds=jrpg&tagIds=retro&tagIds=pc';
     http.expectOne(filterUrl).flush({ items: [group], nextCursor: 42 });
     harness.detectChanges();
-    const card = root.querySelector('a[href="/groups/42"]');
+    const card = root.querySelector('a[href^="/groups/42?"]');
     for (const value of ['Privado', 'RPG', 'JRPG', 'Soulslike', 'Retro', 'PC']) {
       expect(card?.textContent).toContain(value);
     }
@@ -107,6 +110,7 @@ describe('Groups', () => {
     const more = Array.from(root.querySelectorAll('button')).find(
       (button) => button.textContent?.trim() === 'Cargar más',
     )!;
+    more.focus();
     more.click();
     http.expectOne(filterUrl + '&cursor=42').flush({
       items: [{ ...group, id: 41, name: 'Otro club' }],
@@ -114,12 +118,31 @@ describe('Groups', () => {
     });
     harness.detectChanges();
     expect(
-      Array.from(root.querySelectorAll('li a')).map((link) => link.getAttribute('href')),
+      Array.from(root.querySelectorAll<HTMLAnchorElement>('li a')).map((link) => link.pathname),
     ).toEqual(['/groups/42', '/groups/41']);
+    expect(document.activeElement?.getAttribute('href')).toContain('/groups/41?q=club');
+    const filteredAgain = nextNavigation();
     submit(root);
+    await filteredAgain;
     http
       .expectOne(url + '?q=club&genreId=disparos&tagIds=retro&tagIds=pc')
       .flush({ items: [], nextCursor: null });
+  });
+
+  it('restores the applied filters when returning from a group', async () => {
+    const selected = '?q=club&genreId=rpg&subgenreIds=jrpg&tagIds=retro';
+    const harness = await RouterTestingHarness.create('/groups/42' + selected);
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(url + '/42').flush({ ...group, membership: 'none' });
+    harness.detectChanges();
+    const back = harness.routeNativeElement!.querySelector<HTMLAnchorElement>('a')!;
+    expect(back.getAttribute('href')).toBe('/groups' + selected);
+    await harness.navigateByUrl(back.getAttribute('href')!);
+    http.expectOne(url + '/classification').flush(catalog);
+    http.expectOne(url + selected).flush({ items: [group], nextCursor: null });
+    harness.detectChanges();
+    expect(harness.routeNativeElement!.querySelector('input')!.value).toBe('club');
+    expect(harness.routeNativeElement!.textContent).toContain('3 activos');
   });
 
   it('validates a group, sends the normalized draft and opens the created group', async () => {
@@ -131,6 +154,7 @@ describe('Groups', () => {
     submit(root);
     harness.detectChanges();
     expect(root.textContent).toContain('Ingresá un nombre');
+    expect(document.activeElement?.id).toBe('group-name');
     http.expectNone(url);
 
     changeField(root, 'name', ' Club Retro ', 'input');
@@ -143,6 +167,7 @@ describe('Groups', () => {
     expect(root.querySelector('[role="alert"]')?.textContent).toContain(
       'Elegí al menos un subgénero',
     );
+    expect(document.activeElement).toBe(checkbox(root, 'jrpg'));
     checkbox(root, 'jrpg').click();
     checkbox(root, 'soulslike').click();
     checkbox(root, 'retro').click();
@@ -208,10 +233,13 @@ describe('Groups', () => {
       expect(summary).toContain(value);
     }
     http.expectNone(url + '/42/members');
+    expect(root.textContent).toContain('El propietario del grupo revisa las solicitudes');
+    button(root, 'Solicitar acceso').focus();
     button(root, 'Solicitar acceso').click();
     http.expectOne({ method: 'PUT', url: url + '/42/membership' }).flush({ status: 'pending' });
     harness.detectChanges();
     expect(root.textContent).toContain('Solicitud pendiente');
+    expect(document.activeElement?.textContent?.trim()).toBe('Solicitud enviada.');
     http.expectNone(url + '/42/members');
 
     button(root, 'Cancelar solicitud').click();
@@ -363,13 +391,39 @@ describe('Groups', () => {
     harness.detectChanges();
     expect(name.value).toBe('Mi borrador');
     expect(button(root, 'Guardar cambios').disabled).toBe(true);
+    expect(document.activeElement?.id).toBe('group-save-error');
+    const copy = vi.spyOn(TestBed.inject(Clipboard), 'copy').mockReturnValue(false);
+    button(root, 'Copiar borrador').click();
+    harness.detectChanges();
+    expect(copy).toHaveBeenCalledWith(expect.stringContaining('Nombre: Mi borrador'));
+    expect(root.querySelector<HTMLTextAreaElement>('#group-draft-copy')?.value).toContain('Retro');
 
     button(root, 'Cargar versión actual').click();
+    harness.detectChanges();
+    http.expectNone(url + '/42');
+    document
+      .querySelector<HTMLButtonElement>('app-group-confirmation [data-action="cancel"]')!
+      .click();
+    harness.detectChanges();
+    expect(name.value).toBe('Mi borrador');
+
+    button(root, 'Cargar versión actual').click();
+    harness.detectChanges();
+    confirmDialog().click();
+    http.expectOne(url + '/42').flush(null, { status: 503, statusText: 'Unavailable' });
+    harness.detectChanges();
+    expect(name.value).toBe('Mi borrador');
+    expect(root.textContent).toContain('Tu borrador sigue disponible');
+
+    button(root, 'Cargar versión actual').click();
+    harness.detectChanges();
+    confirmDialog().click();
     http
       .expectOne(url + '/42')
       .flush({ ...profile, name: 'Versión actual' }, { headers: { ETag: updatedVersion } });
     harness.detectChanges();
     expect(root.querySelector<HTMLInputElement>('#group-name')?.value).toBe('Versión actual');
+    expect(document.activeElement?.id).toBe('group-name');
     changeField(root, 'name', 'Grupo editado', 'input');
     submit(root);
     const ready = http.expectOne({ method: 'PUT', url: url + '/42' });
@@ -405,6 +459,8 @@ describe('Groups', () => {
     http.expectOne(url + '/42/members').flush({ items: [ownerMember], nextCursor: null });
     http.expectOne(url + '/42/join-requests').flush({ items: [], nextCursor: null });
     expect(root.querySelector('a[href="/groups/42/edit"]')).not.toBeNull();
+    expect(button(root, 'Eliminar grupo').closest('details')?.open).toBe(false);
+    button(root, 'Eliminar grupo').closest('details')!.open = true;
     button(root, 'Eliminar grupo').click();
     harness.detectChanges();
     http.expectNone({ method: 'DELETE', url: url + '/42' });

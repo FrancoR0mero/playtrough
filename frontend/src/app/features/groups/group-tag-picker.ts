@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
 import { GroupTag, GroupTagCategory } from './groups-api';
 
-const CATEGORIES: ReadonlyArray<{ id: GroupTagCategory; name: string }> = [
+const CATEGORIES: readonly { id: GroupTagCategory; name: string }[] = [
   { id: 'modalidad', name: 'Modalidad' },
   { id: 'estilo', name: 'Estilo' },
   { id: 'plataforma', name: 'Plataformas' },

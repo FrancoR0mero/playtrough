@@ -11,6 +11,7 @@ using Playtrough.Api.Data;
 using Playtrough.Api.Dtos.Auth;
 using Playtrough.Api.Dtos.Users;
 using Playtrough.Api.Models;
+using Playtrough.Api.Services.Implementations;
 using Xunit;
 
 namespace Playtrough.Tests;
@@ -103,6 +104,7 @@ public class ProfileEndpointsTests
         await Error(await client.PostAsJsonAsync("/api/auth/register", new
         {
             username, email = "reserved@example.com", password = LoginApiFactory.Password,
+            acceptedTermsVersion = TermsService.DefaultRegistrationVersion,
         }), 400, "username_reserved");
     }
 
@@ -119,6 +121,7 @@ public class ProfileEndpointsTests
         await Error(await client.PostAsJsonAsync("/api/auth/register", new
         {
             username = "custom_name", email = "reserved@example.com", password = LoginApiFactory.Password,
+            acceptedTermsVersion = TermsService.DefaultRegistrationVersion,
         }), 400, "username_reserved");
     }
 

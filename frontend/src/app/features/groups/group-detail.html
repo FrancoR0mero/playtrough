@@ -1,11 +1,19 @@
-<section class="page-container">
+<section class="page-container" aria-labelledby="group-detail-title">
   <a
     routerLink="/groups"
+    [queryParams]="listQuery()"
     class="inline-flex min-h-11 items-center text-sm text-indigo-300 underline"
     >Volver a grupos</a
   >
+  <h1
+    #heading
+    id="group-detail-title"
+    tabindex="-1"
+    class="page-heading mt-3 w-fit max-w-full wrap-anywhere text-white"
+  >
+    {{ group()?.name ?? 'Detalle del grupo' }}
+  </h1>
   @if (group(); as item) {
-    <h1 class="page-heading mt-3 wrap-anywhere text-white">{{ item.name }}</h1>
     <div
       class="mt-4 flex flex-wrap justify-between gap-x-6 gap-y-2 border-y border-white/10 py-3 text-sm"
     >
@@ -18,23 +26,14 @@
     <div class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
       @switch (item.membership) {
         @case ('owner') {
-          <p class="text-sm text-slate-300">
-            Sos el propietario. Para salir, tenés que eliminar el grupo.
-          </p>
+          <p class="text-sm text-slate-300">Sos el propietario</p>
           @if (item.version) {
             <a
               [routerLink]="['/groups', item.id, 'edit']"
-              class="ui-button min-h-11 border border-slate-600 px-4 text-white"
+              [queryParams]="listQuery()"
+              class="ui-button inline-flex min-h-11 items-center border border-slate-600 px-4 text-white"
               >Editar grupo</a
             >
-            <button
-              type="button"
-              [disabled]="pending()"
-              (click)="confirmDelete(item)"
-              class="ui-button min-h-11 border border-slate-600 px-4 text-red-200 disabled:opacity-50"
-            >
-              Eliminar grupo
-            </button>
           }
         }
         @case ('member') {
@@ -52,13 +51,18 @@
           <p class="text-sm font-medium text-amber-200">Solicitud pendiente</p>
           @if (item.privacy === 'public') {
             <button
+              #joinPublic
               type="button"
-              [disabled]="pending()"
-              (click)="join(item)"
-              class="ui-button min-h-11 bg-accent px-4 text-white disabled:opacity-50"
+              [attr.aria-disabled]="pending()"
+              (click)="join(item, joinPublic)"
+              class="ui-button min-h-11 bg-accent px-4 text-white aria-disabled:opacity-50"
             >
-              Unirme al grupo
+              {{ pending() ? 'Uniéndote…' : 'Unirme al grupo' }}
             </button>
+          } @else {
+            <p class="w-full text-sm text-slate-300">
+              El propietario tiene que aprobar tu solicitud.
+            </p>
           }
           <button
             type="button"
@@ -76,25 +80,71 @@
           @if (item.membership === 'removed') {
             <p class="text-sm text-amber-200">El propietario te retiró del grupo.</p>
           }
+          @if (item.privacy === 'private') {
+            <p
+              id="group-access-hint"
+              class="w-full max-w-prose text-sm leading-relaxed text-slate-300"
+            >
+              El propietario del grupo revisa las solicitudes. Si te acepta, vas a poder ver los
+              miembros y las reseñas del grupo y participar en el chat.
+            </p>
+          }
           <button
+            #joinGroup
             type="button"
-            [disabled]="pending()"
-            (click)="join(item)"
-            class="ui-button min-h-11 bg-accent px-4 text-white disabled:opacity-50"
+            [attr.aria-disabled]="pending()"
+            [attr.aria-describedby]="item.privacy === 'private' ? 'group-access-hint' : null"
+            (click)="join(item, joinGroup)"
+            class="ui-button min-h-11 bg-accent px-4 text-white aria-disabled:opacity-50"
           >
-            {{ item.privacy === 'private' ? 'Solicitar acceso' : 'Unirme al grupo' }}
+            @if (item.privacy === 'private') {
+              {{ pending() ? 'Enviando solicitud…' : 'Solicitar acceso' }}
+            } @else {
+              {{ pending() ? 'Uniéndote…' : 'Unirme al grupo' }}
+            }
           </button>
         }
       }
     </div>
+    <p
+      #membershipNotice
+      role="status"
+      tabindex="-1"
+      class="w-fit text-sm text-emerald-300"
+      [class.mt-3]="status()"
+    >
+      {{ status() }}
+    </p>
     @if (actionError()) {
-      <p role="alert" class="mt-3 text-sm text-red-300">{{ actionError() }}</p>
+      <p #membershipError role="alert" tabindex="-1" class="mt-3 w-fit text-sm text-red-300">
+        {{ actionError() }}
+      </p>
+    }
+    @if (item.membership === 'owner' && item.version) {
+      <details class="mt-3 max-w-prose">
+        <summary class="min-h-11 cursor-pointer py-3 text-sm text-slate-300 hover:underline">
+          Administrar grupo
+        </summary>
+        <p class="mb-3 text-sm text-slate-300">
+          Como propietario, solo podés salir del grupo si lo eliminás.
+        </p>
+        <button
+          type="button"
+          [disabled]="pending()"
+          (click)="confirmDelete(item)"
+          class="ui-button min-h-11 border border-slate-600 px-4 text-red-200 disabled:opacity-50"
+        >
+          Eliminar grupo
+        </button>
+      </details>
     }
     @if (item.membership === 'owner' || item.membership === 'member') {
       @for (visible of [item]; track visible.id) {
         <nav aria-label="Secciones del grupo" class="mt-7 flex gap-4 border-b border-white/10">
           <a
             [routerLink]="['/groups', visible.id]"
+            [queryParams]="{ tab: null }"
+            queryParamsHandling="merge"
             [attr.aria-current]="tab() === 'members' ? 'page' : null"
             [class.border-accent]="tab() === 'members'"
             [class.border-transparent]="tab() !== 'members'"
@@ -104,6 +154,7 @@
           <a
             [routerLink]="['/groups', visible.id]"
             [queryParams]="{ tab: 'reviews' }"
+            queryParamsHandling="merge"
             [attr.aria-current]="tab() === 'reviews' ? 'page' : null"
             [class.border-accent]="tab() === 'reviews'"
             [class.border-transparent]="tab() !== 'reviews'"
@@ -113,6 +164,7 @@
           <a
             [routerLink]="['/groups', visible.id]"
             [queryParams]="{ tab: 'chat' }"
+            queryParamsHandling="merge"
             [attr.aria-current]="tab() === 'chat' ? 'page' : null"
             [class.border-accent]="tab() === 'chat'"
             [class.border-transparent]="tab() !== 'chat'"
@@ -149,5 +201,4 @@
   } @else {
     <p role="status" class="mt-3 text-sm text-slate-300">Cargando grupo…</p>
   }
-  <p role="status" class="sr-only">{{ status() }}</p>
 </section>

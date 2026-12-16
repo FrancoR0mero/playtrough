@@ -16,4 +16,5 @@ export interface LoginResponse {
   refreshToken: string;
   expiresAt: string;
   user: AuthUser;
+  requiredTermsVersion?: string | null;
 }

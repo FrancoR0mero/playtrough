@@ -91,6 +91,7 @@ describe('Group live chat', () => {
     fixture.detectChanges();
 
     connection.invoke.mockRejectedValueOnce(new Error('chat_rate_limited'));
+    button().focus();
     submit();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -99,6 +100,8 @@ describe('Group live chat', () => {
     expect(first[3]).toBe('Hola 🎮');
     expect(root.textContent).toContain('Esperá unos segundos');
     expect(textarea.value).toContain('Hola 🎮');
+    expect(button().textContent).toContain('Reintentar envío');
+    expect(document.activeElement).toBe(textarea);
 
     connection.invoke.mockResolvedValueOnce(message);
     submit();
@@ -108,6 +111,53 @@ describe('Group live chat', () => {
     expect(connection.invoke.mock.calls[2]).toEqual(first);
     expect(root.querySelectorAll('[role="log"] li')).toHaveLength(1);
     expect(textarea.value).toBe('');
+  });
+
+  it('clears the retry if a late confirmation arrives for the restored draft', async () => {
+    const { fixture, root, textarea, submit, connection, events } = await setup();
+    textarea.value = 'Hola 🎮';
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    connection.invoke.mockRejectedValueOnce(new Error('Envío sin confirmar'));
+    submit();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const [, , id] = connection.invoke.mock.calls[1];
+    expect(textarea.value).toBe('Hola 🎮');
+    events.get('MessageCreated')!({ ...message, clientMessageId: id });
+    fixture.detectChanges();
+    expect(textarea.value).toBe('');
+    expect(root.querySelector('#group-chat-send-error')).toBeNull();
+  });
+
+  it('renders Premium in history and live messages and clears it when recovery returns no theme', async () => {
+    const { fixture, root, history, events, connection } = await setup(
+      of({
+        items: [{ ...message, premiumTheme: 'nebula' }],
+        nextCursor: null,
+        through: message.id,
+      }),
+    );
+    const row = (id: string) => root.querySelector(`[data-message-id="${id}"]`)!;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(
+        row(message.id)?.querySelector('[data-premium-theme="nebula"] app-premium-badge'),
+      ).toBeTruthy();
+    });
+
+    events.get('MessageCreated')!({ ...message, id: '48', premiumTheme: 'solar' });
+    fixture.detectChanges();
+    expect(
+      row('48').querySelector('[data-premium-theme="solar"] app-premium-badge'),
+    ).not.toBeNull();
+
+    connection.onreconnecting.mock.calls[0][0]();
+    history.mockReturnValueOnce(of({ items: [], nextCursor: null, through: '48' }));
+    await connection.onreconnected.mock.calls[0][0]();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(row(message.id).querySelector('app-premium-badge')).toBeNull();
+    expect(row('48').querySelector('app-premium-badge')).toBeNull();
   });
 
   it('shows the connected members and reports drafting without sending the text', async () => {
@@ -150,9 +200,10 @@ describe('Group live chat', () => {
       fixture.detectChanges();
       expect(connection.stop).toHaveBeenCalledOnce();
       expect(connection.invoke.mock.calls.map(([method]) => method)).toEqual(['JoinGroup']);
-      expect(root.querySelector('[data-delivery="pending"]')?.getAttribute('title')).toBe(
-        'Esperando conexión',
+      expect(root.querySelector('[data-delivery="pending"]')?.textContent).toContain(
+        'En espera de conexión',
       );
+      expect(root.querySelector('#group-chat-connection')?.textContent).toContain('Sin conexión');
       connection.invoke.mockImplementation(async (method) =>
         method === 'SendMessage' ? message : undefined,
       );
@@ -223,6 +274,44 @@ describe('Group live chat', () => {
     expect(accessLost).toHaveBeenCalledOnce();
   });
 
+  it('shows history recovery and flushes a queued message when synchronization finishes', async () => {
+    const initial = new Subject<ChatHistoryPage>();
+    const { fixture, root, textarea, submit, connection, history } = await setup(initial);
+    await vi.waitFor(() => expect(history).toHaveBeenCalledWith(42, undefined));
+    fixture.detectChanges();
+    expect(root.querySelector('#group-chat-connection')?.textContent).toContain(
+      'Recuperando mensajes',
+    );
+    textarea.value = 'Hola 🎮';
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    submit();
+    fixture.detectChanges();
+    expect(root.querySelector('[data-delivery="pending"]')?.textContent).toContain(
+      'En espera del historial',
+    );
+    expect(connection.invoke).not.toHaveBeenCalledWith(
+      'SendMessage',
+      42,
+      expect.any(String),
+      'Hola 🎮',
+    );
+    connection.invoke.mockResolvedValueOnce(message);
+    initial.next({ items: [], nextCursor: null, through: '0' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(connection.invoke).toHaveBeenCalledWith(
+      'SendMessage',
+      42,
+      expect.any(String),
+      'Hola 🎮',
+    );
+    expect(root.querySelector('#group-chat-connection')?.textContent).toContain('Conectado');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.querySelector('[data-delivery="pending"]')).toBeNull();
+    });
+  });
+
   it('joins before reading history and merges overlapping live messages with older pages', async () => {
     const initial = new Subject<ChatHistoryPage>();
     const { fixture, root, connection, history, events } = await setup(initial);
@@ -233,7 +322,7 @@ describe('Group live chat', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const list = root.querySelector<HTMLElement>('[role="log"]')!;
-    const anchor = list.querySelector<HTMLElement>('[data-message-id="46"]')!;
+    const anchor = list.querySelector<HTMLElement>('[data-message-id="46"] [data-history-anchor]')!;
     list.scrollTop = 30;
     vi.spyOn(anchor, 'getBoundingClientRect').mockImplementation(
       () => new DOMRect(0, list.querySelector('[data-message-id="44"]') ? 220 : 100, 100, 30),
@@ -248,9 +337,11 @@ describe('Group live chat', () => {
         through: null,
       }),
     );
-    [...root.querySelectorAll('button')]
-      .find((item) => item.textContent?.trim() === 'Cargar mensajes anteriores')!
-      .click();
+    const loadOlder = [...root.querySelectorAll('button')].find(
+      (item) => item.textContent?.trim() === 'Cargar mensajes anteriores',
+    )!;
+    loadOlder.focus();
+    loadOlder.click();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(history).toHaveBeenLastCalledWith(42, { before: '46' });
@@ -261,6 +352,41 @@ describe('Group live chat', () => {
       '47',
     ]);
     expect(list.scrollTop).toBe(150);
+    expect(document.activeElement).toBe(list);
+  });
+
+  it('separates days and offers a keyboard action for new messages while reading', async () => {
+    const { fixture, root, events } = await setup(
+      of({
+        items: [{ ...message, createdAt: '2026-11-18T12:00:00Z' }],
+        nextCursor: null,
+        through: '47',
+      }),
+    );
+    const log = root.querySelector<HTMLElement>('[role="log"]')!;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(log.querySelector('[data-message-id="47"]')).not.toBeNull();
+    });
+    Object.defineProperties(log, {
+      scrollHeight: { value: 800 },
+      clientHeight: { value: 200 },
+    });
+    log.scrollTop = 0;
+    events.get('MessageCreated')!({ ...message, id: '48', authorId: 8 });
+    fixture.detectChanges();
+    expect(log.scrollTop).toBe(0);
+    expect(log.textContent).toContain('18/11/2026');
+    expect(log.textContent).toContain('19/11/2026');
+    const latest = [...root.querySelectorAll('button')].find(
+      (item) => item.textContent?.trim() === '1 mensaje nuevo',
+    )!;
+    latest.focus();
+    latest.click();
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(log);
+    expect(root.textContent).not.toContain('1 mensaje nuevo');
+    expect(log.scrollTop).toBe(800);
   });
 
   it('recovers every page from the confirmed checkpoint even if live delivery already reached a newer ID', async () => {

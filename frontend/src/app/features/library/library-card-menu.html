@@ -1,25 +1,44 @@
 <button
+  #trigger
+  cdkOverlayOrigin
+  #anchor="cdkOverlayOrigin"
   type="button"
   data-library-menu
   aria-haspopup="menu"
   [attr.aria-expanded]="opened()"
-  [attr.aria-controls]="'library-menu-' + gameId()"
+  [attr.aria-controls]="opened() ? 'library-menu-' + gameId() : null"
   [attr.aria-label]="'Acciones para ' + gameName()"
   [disabled]="disabled()"
   (click)="toggle()"
   (keydown)="triggerKey($event)"
-  class="ui-button min-h-11 min-w-11 border border-white/30 bg-black/90 px-3 text-xl text-white disabled:opacity-50"
+  class="ui-button inline-flex min-h-11 min-w-11 items-center justify-center border border-white/30 bg-black/90 px-3 text-white disabled:opacity-50"
 >
-  ⋯
+  <svg aria-hidden="true" viewBox="0 0 20 20" class="size-5" fill="currentColor">
+    <circle cx="4" cy="10" r="1.5" />
+    <circle cx="10" cy="10" r="1.5" />
+    <circle cx="16" cy="10" r="1.5" />
+  </svg>
 </button>
-@if (opened()) {
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="anchor"
+  [cdkConnectedOverlayOpen]="opened()"
+  [cdkConnectedOverlayPositions]="positions"
+  [cdkConnectedOverlayViewportMargin]="viewportMargin()"
+  [cdkConnectedOverlayPush]="true"
+  [cdkConnectedOverlayDisableClose]="true"
+  (attach)="focusMenu()"
+  (overlayOutsideClick)="outsideClick($event)"
+>
   <div
     role="menu"
     tabindex="-1"
     [id]="'library-menu-' + gameId()"
     [attr.aria-label]="'Biblioteca: ' + gameName()"
     (keydown)="menuKey($event)"
-    class="absolute top-12 right-0 z-30 w-44 max-w-[calc(50vw-2rem)] rounded-xl border border-slate-600 bg-slate-950 p-1 shadow-xl sm:max-w-none"
+    (focusout)="onFocusOut($event)"
+    class="max-h-[calc(100dvh-2rem)] w-48 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-xl border border-slate-600 bg-slate-950 p-2"
+    [style.max-height]="'calc(100dvh - ' + viewportMargin() * 2 + 'px)'"
   >
     @for (state of states; track state.value) {
       <button
@@ -47,4 +66,4 @@
       Quitar de mi biblioteca
     </button>
   </div>
-}
+</ng-template>

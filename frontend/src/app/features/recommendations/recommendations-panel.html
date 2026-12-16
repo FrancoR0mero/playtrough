@@ -1,0 +1,206 @@
+<section class="panel">
+  <header class="panel-header">
+    <h2 #title id="recommendations-title" tabindex="-1">Recomendaciones de juegos</h2>
+    <button
+      type="button"
+      class="close"
+      aria-label="Cerrar recomendaciones"
+      data-action="close-recommendations"
+      (click)="dialog.close()"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor">
+        <path d="m6 6 12 12M18 6 6 18" stroke-width="1.7" stroke-linecap="round" />
+      </svg>
+    </button>
+  </header>
+
+  <div #content class="panel-content">
+    @if (loading() && !generation()) {
+      <p role="status" class="notice">Cargando recomendaciones…</p>
+    } @else if (loadError() && !generation()) {
+      <p role="alert" class="notice error">No pudimos consultar tus recomendaciones.</p>
+      <button #retryRead type="button" class="secondary" (click)="load(retryRead)">
+        Reintentar consulta
+      </button>
+    } @else if (!available()) {
+      <p role="status" class="notice">Las recomendaciones no están disponibles en este momento.</p>
+    } @else {
+      @if (generation(); as result) {
+        <h3 #results class="results-title" tabindex="-1">Juegos sugeridos</h3>
+        @if (source() === 'generated') {
+          <p role="status" class="notice fresh">Nuevas recomendaciones disponibles.</p>
+        } @else if (source() === 'cache') {
+          <p role="status" class="notice">Se reutilizó una selección guardada.</p>
+        }
+        @if (result.isStale || result.limitedContext) {
+          <p class="notice selection-context">
+            @if (result.isStale) {
+              <span class="stale">Esta selección está desactualizada.</span>
+            }
+            @if (result.limitedContext) {
+              <span
+                >Incluye sugerencias generales. Sumá juegos o puntuaciones para
+                personalizarla.</span
+              >
+            }
+          </p>
+        }
+        @if (result.items.length) {
+          <ul class="games">
+            @for (game of result.items; track game.gameId) {
+              @let feedback = feedbackStates().get(game.gameId);
+              @let ratingUnavailable = loading() || generating() || feedback === 'saving';
+              <li>
+                <div class="cover" aria-hidden="true">
+                  <app-game-image
+                    [gameId]="game.gameId"
+                    [src]="game.coverUrl"
+                    [compact]="true"
+                    [priority]="$first"
+                  />
+                </div>
+                <div class="game">
+                  <h4 class="game-title">
+                    <button
+                      #origin
+                      type="button"
+                      class="game-link"
+                      [attr.aria-disabled]="openingGame()"
+                      (click)="openGame(game, origin)"
+                    >
+                      {{ game.name }}
+                    </button>
+                  </h4>
+                  <p class="reason">{{ game.reason }}</p>
+                  <div
+                    class="feedback"
+                    role="group"
+                    [attr.aria-label]="'Valoración de ' + game.name"
+                    [attr.aria-busy]="feedback === 'saving'"
+                  >
+                    <button
+                      type="button"
+                      class="feedback-button"
+                      [attr.aria-pressed]="game.isHelpful === true"
+                      [attr.aria-disabled]="ratingUnavailable"
+                      (click)="rate(game, true)"
+                    >
+                      Me sirvió
+                    </button>
+                    <button
+                      type="button"
+                      class="feedback-button"
+                      [attr.aria-pressed]="game.isHelpful === false"
+                      [attr.aria-disabled]="ratingUnavailable"
+                      (click)="rate(game, false)"
+                    >
+                      No me sirvió
+                    </button>
+                  </div>
+                  <p
+                    role="status"
+                    class="feedback-status"
+                    [class.sr-only]="!feedback || feedback === 'error'"
+                  >
+                    @switch (feedback) {
+                      @case ('saving') {
+                        Guardando…
+                      }
+                      @case ('saved') {
+                        Valoración guardada.
+                      }
+                      @case ('cleared') {
+                        Valoración eliminada.
+                      }
+                    }
+                  </p>
+                  @if (feedback === 'error') {
+                    <p class="feedback-error" role="alert">
+                      No pudimos guardar tu valoración. Volvé a elegir una opción.
+                    </p>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="notice">
+            Los juegos de esta selección ya no están disponibles para recomendar.
+          </p>
+        }
+        <p class="date">
+          Generadas el
+          <time [attr.datetime]="result.createdAt">{{
+            result.createdAt | date: 'dd/MM/yyyy, HH:mm'
+          }}</time>
+        </p>
+      } @else {
+        <p class="notice">
+          Pedí tu primera selección de juegos. Podemos incluir títulos de tu backlog y del catálogo.
+        </p>
+      }
+
+      @if (loadError()) {
+        <p role="alert" class="notice error">No pudimos actualizar tus recomendaciones.</p>
+      }
+    }
+  </div>
+
+  @if (actionError() && !quota()) {
+    <p role="alert" class="notice error panel-footer">{{ actionError() }}</p>
+  }
+  @if (available() && quota(); as usage) {
+    <footer class="panel-footer">
+      @if (quotaError()) {
+        <p role="alert" class="quota">No pudimos actualizar el cupo.</p>
+      } @else {
+        <p class="quota">
+          @if (usage.limit === null) {
+            <strong>Generaciones sin límite diario</strong>
+          } @else {
+            <strong>{{ usage.remaining }} de {{ usage.limit }}</strong> generaciones disponibles
+          }
+          @if (!usage.canGenerate && !usage.inProgress) {
+            @if (usage.remaining !== 0 && !actionError()) {
+              <span class="reset">Alcanzaste el límite diario de intentos fallidos.</span>
+            }
+          }
+          @if (usage.limit !== null || (!usage.canGenerate && !usage.inProgress)) {
+            <span class="reset"
+              >Se renueva el {{ usage.resetsAt | date: 'dd/MM/yyyy, HH:mm' }}.</span
+            >
+          }
+        </p>
+      }
+      @if (usage.inProgress || quotaError() || loadError() || !usage.canGenerate) {
+        @if (usage.inProgress) {
+          <p role="status" class="quota">Hay una búsqueda en curso para tu cuenta.</p>
+        }
+        <button
+          #refreshState
+          type="button"
+          class="secondary"
+          [disabled]="loading() || generating() || checkingQuota() || savingFeedback()"
+          (click)="load(refreshState)"
+        >
+          Actualizar estado
+        </button>
+      }
+      <div role="status" class="notice" [class.sr-only]="!generating()">
+        {{ generating() ? 'Buscando juegos que encajen con tu biblioteca…' : '' }}
+      </div>
+      @if (actionError()) {
+        <p role="alert" class="notice error">{{ actionError() }}</p>
+      }
+      <button
+        #generateButton
+        type="button"
+        class="primary"
+        [attr.aria-disabled]="!canGenerate()"
+        (click)="generate(generateButton)"
+      >
+        {{ actionLabel() }}
+      </button>
+    </footer>
+  }
+</section>

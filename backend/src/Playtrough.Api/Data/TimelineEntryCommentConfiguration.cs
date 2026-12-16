@@ -14,6 +14,7 @@ internal sealed class TimelineEntryCommentConfiguration : IEntityTypeConfigurati
             .HasAnnotation("MySQL:Charset", "utf8mb4");
         entity.Property(comment => comment.CreatedAt).HasConversion(LibraryConversions.Utc);
         entity.Property(comment => comment.EditedAt).HasConversion(LibraryConversions.Utc);
+        entity.Property(comment => comment.HiddenByModeration).HasDefaultValue(false);
         entity.Property(comment => comment.LikeCount).HasDefaultValue(0);
         entity.Property(comment => comment.DislikeCount).HasDefaultValue(0);
         entity.HasIndex(comment => new { comment.EntryId, comment.CreatedAt, comment.Id });

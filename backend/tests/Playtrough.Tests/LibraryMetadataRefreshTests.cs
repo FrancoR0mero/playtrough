@@ -16,6 +16,23 @@ namespace Playtrough.Tests;
 
 public sealed class LibraryMetadataRefreshTests
 {
+    [Fact]
+    public async Task InteractiveList_ReturnsExpiredGameWithoutWaitingForProvider()
+    {
+        using var context = new LibraryTestContext();
+        await context.AddAsync();
+        await using var db = context.CreateDb();
+        await SetMetadataAsync(context, db, context.Clock.UtcNow.UtcDateTime);
+        var provider = new Mock<IGameDataProvider>(MockBehavior.Strict);
+
+        var response = await Service(context, db, provider).ListAsync(context.UserId, new() { DeferMetadata = true });
+
+        var item = Assert.Single(response.Items);
+        Assert.Equal(context.GameId, item.GameId);
+        Assert.Null(item.CoverUrl);
+        provider.VerifyNoOtherCalls();
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

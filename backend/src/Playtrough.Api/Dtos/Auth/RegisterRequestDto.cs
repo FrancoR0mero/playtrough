@@ -17,4 +17,7 @@ public record RegisterRequestDto
 
     [Required(ErrorMessage = "Password is required.")]
     public string Password { get; init; } = string.Empty;
+
+    [StringLength(64)]
+    public string? AcceptedTermsVersion { get; init; }
 }

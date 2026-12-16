@@ -84,7 +84,14 @@ describe('Game detail and library integration', () => {
     );
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('no está en tu biblioteca');
+    const disclosure = fixture.nativeElement.querySelector(
+      'app-library-entry details',
+    ) as HTMLDetailsElement;
+    expect(disclosure.open).toBe(false);
+    const summary = disclosure.querySelector('summary')!;
+    expect(summary.textContent?.trim()).toBe('Agregar a mi biblioteca');
+    summary.click();
+    expect(disclosure.open).toBe(true);
     const changed = vi.fn();
     TestBed.inject(LibraryService).changes$.subscribe(changed);
     button('choose-playing').click();

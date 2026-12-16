@@ -1,5 +1,4 @@
 <app-confirmation-content
-  eyebrow="ADMINISTRACIÓN DE ROLES"
   title="Confirmar cambio de rol"
   titleId="role-change-title"
   descriptionId="role-change-description"
@@ -10,4 +9,5 @@
 >
   ¿Cambiar el rol de <strong class="text-white">{{ change.user.username }}</strong> de
   {{ change.user.role }} a {{ change.role }}?
+  <span class="mt-2 block">{{ effect }}</span>
 </app-confirmation-content>

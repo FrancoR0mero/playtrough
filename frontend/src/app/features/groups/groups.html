@@ -1,82 +1,110 @@
 <section class="page-container" aria-labelledby="groups-title">
   <div class="flex flex-wrap items-center justify-between gap-4">
-    <h1 id="groups-title" class="page-heading text-white">Grupos</h1>
+    <h1 #heading id="groups-title" tabindex="-1" class="page-heading text-white">Grupos</h1>
     <a
       routerLink="/groups/new"
+      [queryParams]="listQuery()"
       class="ui-button inline-flex min-h-11 items-center justify-center bg-accent px-5 text-white"
       >Crear grupo</a
     >
   </div>
 
-  <form
-    [formGroup]="form"
-    (ngSubmit)="search()"
-    class="mt-7 grid items-end gap-3 border-y border-white/10 py-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_auto]"
-  >
-    <label class="flex min-w-0 flex-col gap-2 text-sm font-medium text-slate-200">
-      Buscar grupos
-      <input
-        type="search"
-        formControlName="q"
-        maxlength="100"
-        placeholder="Nombre o descripción"
-        class="min-h-11 rounded-lg border border-slate-600 bg-slate-900 px-3 text-base text-white"
-      />
-    </label>
-    <label class="flex min-w-0 flex-col gap-2 text-sm font-medium text-slate-200">
-      Género principal
-      <select
-        formControlName="genreId"
-        (change)="form.controls.subgenreId.reset()"
-        [attr.disabled]="catalog() ? null : ''"
-        class="min-h-11 rounded-lg border border-slate-600 bg-slate-900 px-3 text-base text-white"
+  <form [formGroup]="form" (ngSubmit)="search()" class="mt-5 border-y border-white/10 py-4">
+    <div class="flex items-end gap-2">
+      <label
+        class="flex min-w-0 flex-1 flex-col gap-2 text-sm font-medium text-slate-200 sm:max-w-lg"
       >
-        <option value="">Todos los géneros</option>
-        @for (genre of catalog()?.genres; track genre.id) {
-          <option [value]="genre.id">{{ genre.name }}</option>
-        }
-      </select>
-    </label>
-    <label class="flex min-w-0 flex-col gap-2 text-sm font-medium text-slate-200">
-      Subgénero
-      <select
-        formControlName="subgenreId"
-        [attr.disabled]="genreId() ? null : ''"
-        class="min-h-11 rounded-lg border border-slate-600 bg-slate-900 px-3 text-base text-white disabled:text-slate-400"
-      >
-        <option value="">
-          {{ genreId() ? 'Todos los subgéneros' : 'Elegí un género primero' }}
-        </option>
-        @for (subgenre of subgenres(); track subgenre.id) {
-          <option [value]="subgenre.id">{{ subgenre.name }}</option>
-        }
-      </select>
-    </label>
-    @if (catalog(); as classification) {
-      <details class="sm:col-span-full lg:row-start-2">
-        <summary class="min-h-11 cursor-pointer py-3 text-sm font-medium text-indigo-300 underline">
-          Filtrar por etiquetas
-          @if (form.controls.tagIds.value.length; as selected) {
-            <span class="text-slate-300">({{ selected }})</span>
-          }
-        </summary>
-        <p class="mb-3 text-sm text-slate-300">
-          Los resultados deben incluir todas las etiquetas elegidas.
-        </p>
-        <app-group-tag-picker
-          [tags]="classification.tags"
-          [selected]="form.controls.tagIds.value"
-          (selectedChange)="form.controls.tagIds.setValue($event)"
+        Buscar grupos
+        <input
+          type="search"
+          formControlName="q"
+          maxlength="100"
+          placeholder="Nombre o descripción"
+          class="ui-input min-h-11 min-w-0 border"
         />
-      </details>
+      </label>
+      <button
+        type="submit"
+        [disabled]="form.invalid"
+        class="ui-button min-h-11 border border-slate-600 px-4 text-white"
+      >
+        Buscar
+      </button>
+    </div>
+    <details class="mt-2">
+      <summary class="min-h-11 cursor-pointer py-3 text-sm font-medium text-indigo-300 underline">
+        Filtros
+        @if (filterCount(); as count) {
+          <span class="text-slate-300">({{ count }} activos)</span>
+        }
+      </summary>
+      <div class="grid gap-3 py-2 sm:grid-cols-2">
+        <label class="flex min-w-0 flex-col gap-2 text-sm font-medium text-slate-200">
+          Género principal
+          <select
+            formControlName="genreId"
+            (change)="form.controls.subgenreId.reset()"
+            [attr.disabled]="catalog() ? null : ''"
+            class="ui-input min-h-11 min-w-0 border"
+          >
+            <option value="">Todos los géneros</option>
+            @for (genre of catalog()?.genres; track genre.id) {
+              <option [value]="genre.id">{{ genre.name }}</option>
+            }
+          </select>
+        </label>
+        <label class="flex min-w-0 flex-col gap-2 text-sm font-medium text-slate-200">
+          Subgénero
+          <select
+            formControlName="subgenreId"
+            [attr.disabled]="genreId() ? null : ''"
+            class="ui-input min-h-11 min-w-0 border"
+          >
+            <option value="">
+              {{ genreId() ? 'Todos los subgéneros' : 'Elegí un género primero' }}
+            </option>
+            @for (subgenre of subgenres(); track subgenre.id) {
+              <option [value]="subgenre.id">{{ subgenre.name }}</option>
+            }
+          </select>
+        </label>
+      </div>
+      @if (catalog(); as classification) {
+        <fieldset class="mt-3 min-w-0">
+          <legend class="mb-2 font-medium text-white">Etiquetas</legend>
+          <p class="mb-3 text-sm text-slate-300">
+            Los resultados deben incluir todas las etiquetas elegidas.
+          </p>
+          <app-group-tag-picker
+            [tags]="classification.tags"
+            [selected]="form.controls.tagIds.value"
+            (selectedChange)="form.controls.tagIds.setValue($event)"
+          />
+        </fieldset>
+      }
+      <button
+        type="submit"
+        [disabled]="form.invalid"
+        class="ui-button mt-3 min-h-11 border border-slate-600 px-4 text-white"
+      >
+        Aplicar filtros
+      </button>
+    </details>
+    @if (filters().q || filterCount()) {
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-300">
+        @if (filters().q; as query) {
+          <span class="min-w-0 wrap-anywhere">Búsqueda «{{ query }}»</span>
+        }
+        @for (filter of activeFilters(); track $index) {
+          <span class="max-w-full rounded-full bg-(--surface-raised) px-2 py-1 wrap-anywhere">{{
+            filter
+          }}</span>
+        }
+        <a routerLink="/groups" class="inline-flex min-h-11 items-center text-indigo-300 underline"
+          >Limpiar búsqueda y filtros</a
+        >
+      </div>
     }
-    <button
-      type="submit"
-      [disabled]="form.invalid"
-      class="ui-button min-h-11 border border-slate-600 px-5 text-white disabled:opacity-50 lg:col-start-4 lg:row-start-1"
-    >
-      Buscar
-    </button>
   </form>
 
   @if (catalogLoading()) {
@@ -96,7 +124,9 @@
     @for (group of items(); track group.id) {
       <li>
         <a
+          #row
           [routerLink]="['/groups', group.id]"
+          [queryParams]="listQuery()"
           class="block rounded py-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-6"
         >
           <div class="min-w-0">
@@ -115,13 +145,15 @@
       </li>
     }
   </ul>
+  <p role="status" class="sr-only">{{ loading() ? 'Cargando grupos…' : pageNotice() }}</p>
   @if (loading()) {
-    <p role="status" class="mt-5 text-sm text-slate-300">Cargando grupos…</p>
+    <p aria-hidden="true" class="mt-5 text-sm text-slate-300">Cargando grupos…</p>
   } @else if (error()) {
     <p role="alert" class="mt-5 text-sm text-red-300">{{ error() }}</p>
     <button
+      #retry
       type="button"
-      (click)="load(cursor())"
+      (click)="load(cursor(), retry)"
       class="ui-button mt-2 min-h-11 border border-slate-600 px-4 text-white"
     >
       Reintentar
@@ -132,8 +164,9 @@
     </p>
   } @else if (cursor() !== null) {
     <button
+      #more
       type="button"
-      (click)="load(cursor())"
+      (click)="load(cursor(), more)"
       class="ui-button mt-5 min-h-11 border border-slate-600 px-4 text-white"
     >
       Cargar más

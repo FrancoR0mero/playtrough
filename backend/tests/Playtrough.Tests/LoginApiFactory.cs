@@ -37,6 +37,7 @@ public sealed class LoginApiFactory : WebApplicationFactory<Program>
     private readonly string? _connectionString;
     private readonly bool _runPasswordResetWorker;
     private readonly bool _runConfirmationWorker;
+    private readonly bool _runOutboxWorker;
     private readonly string _environment;
     private readonly bool _includeSecurityEndpoints;
     public Mock<IEmailConfirmationQueue> ConfirmationQueue { get; } = new();
@@ -48,7 +49,8 @@ public sealed class LoginApiFactory : WebApplicationFactory<Program>
     public string SigningKey { get; }
 
     public LoginApiFactory(bool useIndependentConnections = false, bool runPasswordResetWorker = true, bool runConfirmationWorker = true,
-        string environment = "Testing", bool includeSecurityEndpoints = false, byte[]? signingKeyBytes = null)
+        string environment = "Testing", bool includeSecurityEndpoints = false, byte[]? signingKeyBytes = null,
+        bool runOutboxWorker = true)
     {
         // Hex preserves all 512 random bits and cannot spell any reserved
         // placeholder word checked by the real startup validator.
@@ -58,6 +60,7 @@ public sealed class LoginApiFactory : WebApplicationFactory<Program>
         ClientOptions.BaseAddress = new Uri("https://localhost");
         _runConfirmationWorker = runConfirmationWorker;
         _runPasswordResetWorker = runPasswordResetWorker;
+        _runOutboxWorker = useIndependentConnections && runOutboxWorker;
         EmailSender.Setup(sender => sender.SendAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(),
                 It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .Callback<string, string, string, string, CancellationToken>((recipient, subject, html, text, _) =>
@@ -115,9 +118,8 @@ public sealed class LoginApiFactory : WebApplicationFactory<Program>
             services.AddSingleton(EmailSender.Object);
             services.AddSingleton(AuthLogger.Object);
             services.Configure<MemoryCacheOptions>(options => options.Clock = CacheClock);
-            // The in-memory fixture shares a single connection with all requests.
-            // Worker integration uses the independent SQLite connections instead.
-            if (_connectionString is null)
+            // Background outbox processing uses independent SQLite connections by default.
+            if (!_runOutboxWorker)
                 services.Remove(services.Single(service => service.ServiceType == typeof(IHostedService) &&
                     service.ImplementationType == typeof(OutboxWorker)));
             if (!_runConfirmationWorker)

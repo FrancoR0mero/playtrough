@@ -8,11 +8,12 @@ import { RateLimitError } from '../../core/http/rate-limit-error';
 import { createAuthMock } from '../auth/auth-test-helpers';
 import { AuthService } from '../auth/services/auth';
 import { ProfileEditComponent } from './profile-edit';
+import { PremiumTheme } from '../../shared/components/premium-badge/premium-themes';
 import { MY_PROFILE } from './profile-test-helpers';
 import { UsersService } from './services/users';
 
 describe('Profile editor', () => {
-  function setup(availableAt: string | null = null) {
+  function setup(availableAt: string | null = null, premiumTheme?: PremiumTheme) {
     const users = { updateMe: vi.fn().mockReturnValue(of(MY_PROFILE)) };
     const auth = {
       ...createAuthMock(),
@@ -27,7 +28,7 @@ describe('Profile editor', () => {
         { provide: DialogRef, useValue: dialog },
         {
           provide: DIALOG_DATA,
-          useValue: { ...MY_PROFILE, usernameChangeAvailableAt: availableAt },
+          useValue: { ...MY_PROFILE, usernameChangeAvailableAt: availableAt, premiumTheme },
         },
       ],
     });
@@ -52,6 +53,33 @@ describe('Profile editor', () => {
   afterEach(() => {
     TestBed.resetTestingModule();
     vi.useRealTimers();
+  });
+
+  it('previews a theme and saves it with the other profile changes', () => {
+    const f = setup(null, 'nebula');
+    expect(f.root.querySelector('.theme-preview')?.getAttribute('data-premium-theme')).toBe('nebula');
+    const solar = f.root.querySelector<HTMLInputElement>("label[data-premium-theme='solar'] input")!;
+    solar.click();
+    f.fixture.detectChanges();
+    expect(f.root.querySelector('.theme-preview')?.getAttribute('data-premium-theme')).toBe('solar');
+    expect(f.root.querySelector('.theme-preview-message')?.textContent).toContain('¿Jugamos');
+    f.input('profile-bio', 'Juego en equipo');
+    f.save();
+    expect(f.users.updateMe).toHaveBeenCalledExactlyOnceWith({ premiumTheme: 'solar', bio: 'Juego en equipo' });
+  });
+
+  it('lets the owner save the remaining edits if Premium expires during editing', () => {
+    const f = setup(null, 'classic');
+    f.users.updateMe.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+      status: 403, error: { code: 'premium_required' },
+    })));
+    f.root.querySelector<HTMLInputElement>("label[data-premium-theme='glacial'] input")!.click();
+    f.input('profile-bio', 'Mi bio');
+    f.save();
+    expect(f.root.querySelector('[role="alert"]')!.textContent).toContain('Tu acceso Premium terminó');
+    expect(f.root.querySelector('.premium-picker')).toBeNull();
+    f.save();
+    expect(f.users.updateMe).toHaveBeenLastCalledWith({ bio: 'Mi bio' });
   });
 
   it('synchronizes a saved photo with the session and blocks closing during an avatar upload', () => {
@@ -79,6 +107,7 @@ describe('Profile editor', () => {
 
   it('disables unchanged and invalid values and counts Unicode scalars after normalization', () => {
     const f = setup();
+    expect(f.root.querySelector('.premium-picker')).toBeNull();
     expect(f.submit().disabled).toBe(true);
     f.input('profile-username', 'ANA');
     expect(f.submit().disabled).toBe(true);

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Playtrough.Api.Dtos.Groups;
 
 public record GroupDto(int Id, string Name, string Description, string Privacy,
@@ -10,7 +12,11 @@ public sealed record GroupMembershipDto(string Status);
 public sealed record GroupPeoplePageDto<T>(IReadOnlyList<T> Items, int? NextCursor);
 public sealed record GroupReviewPageDto(IReadOnlyList<GroupReviewDto> Items, int? NextCursor);
 public sealed record GroupReviewDto(int Id, int GameId, string GameName, string Username,
-    decimal Rating, string? Text, DateTime CreatedAt, DateTime? EditedAt);
+    decimal Rating, string? Text, DateTime CreatedAt, DateTime? EditedAt)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PremiumTheme { get; init; }
+}
 public sealed record GroupMemberDto(int UserId, string Username, string? AvatarUrl, DateTime JoinedAt, bool IsOwner);
 public sealed record GroupJoinRequestDto(int Id, int UserId, string Username, string? AvatarUrl, DateTime CreatedAt);
 public sealed record GroupJoinDecisionRequest(string? Decision);

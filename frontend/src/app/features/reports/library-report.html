@@ -1,0 +1,166 @@
+<section class="page-container report-page" aria-labelledby="library-report-title">
+  <header class="report-header">
+    <app-report-breadcrumb />
+    <nav class="report-links" aria-label="Navegación de reportes">
+      <a routerLink="/library" class="back-link">Volver a tu biblioteca</a>
+    </nav>
+    <h1 id="library-report-title" class="page-heading text-white">Estadísticas de tu biblioteca</h1>
+    <div class="report-links">
+      <a routerLink="/library/statistics/activity" class="back-link">Ver actividad y rachas</a>
+      <a routerLink="/library/statistics/progress" class="back-link">Ver progreso de biblioteca</a>
+    </div>
+  </header>
+
+  <form class="filters" [formGroup]="filters" (ngSubmit)="applyFilters()">
+    <label>
+      Estado actual
+      <select class="ui-input" formControlName="status">
+        <option value="">Todos</option>
+        @for (status of statuses; track status.value) {
+          <option [value]="status.value">{{ status.label }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      Año de lanzamiento desde
+      <input
+        class="ui-input"
+        formControlName="fromYear"
+        [attr.aria-invalid]="filterError() ? 'true' : null"
+        [attr.aria-describedby]="filterError() ? 'year-filter-error' : null"
+        type="number"
+        inputmode="numeric"
+        min="1000"
+        max="9999"
+        step="1"
+        placeholder="Año"
+      />
+    </label>
+    <label>
+      Año de lanzamiento hasta
+      <input
+        class="ui-input"
+        formControlName="toYear"
+        [attr.aria-invalid]="filterError() ? 'true' : null"
+        [attr.aria-describedby]="filterError() ? 'year-filter-error' : null"
+        type="number"
+        inputmode="numeric"
+        min="1000"
+        max="9999"
+        step="1"
+        placeholder="Año"
+      />
+    </label>
+    <div class="filter-actions">
+      <button class="ui-button primary" type="submit">Aplicar filtros</button>
+      <button class="ui-button secondary" type="button" (click)="clearFilters()">
+        Restablecer filtros
+      </button>
+    </div>
+  </form>
+  @if (filterError()) {
+    <p id="year-filter-error" role="alert" class="message error">{{ filterError() }}</p>
+  }
+
+  <app-report-load-state
+    [loading]="report.isLoading()"
+    message="Cargando estadísticas…"
+    [error]="error()"
+    [previousScope]="filterScope()"
+    (retry)="report.reload()"
+  />
+  <div [attr.aria-busy]="report.isLoading()">
+    @if (visible(); as result) {
+      @let totals = result.data;
+      <p class="note message">{{ filterScope() }}</p>
+      <app-report-download
+        path="/reports/me/library"
+        [filters]="result.filters"
+        [scope]="filterScope()"
+        [paused]="report.isLoading() || !!error()"
+        note="El archivo incluye todos los desgloses."
+      />
+      @if (!totals.totalGames) {
+        @if (hasFilters()) {
+          <p role="status" class="message">No hay juegos que coincidan con los filtros.</p>
+          <button class="ui-button secondary message" type="button" (click)="clearFilters()">
+            Quitar filtros
+          </button>
+        } @else {
+          <p role="status" class="message">Todavía no hay juegos en tu biblioteca.</p>
+          <a routerLink="/games" class="back-link">Explorar juegos</a>
+        }
+      } @else {
+        <section class="report-sheet" aria-labelledby="breakdown-title">
+          <div class="report-meta">
+            <p>
+              <strong>{{ formatCount(totals.totalGames) }}</strong>
+              {{ totals.totalGames === 1 ? 'juego' : 'juegos' }}
+            </p>
+            <div class="breakdowns" role="group" aria-label="Elegir gráfico">
+              @for (choice of breakdowns; track choice.key) {
+                <button
+                  type="button"
+                  [attr.aria-pressed]="active().key === choice.key"
+                  (click)="selectBreakdown(choice)"
+                >
+                  {{ choice.label }}
+                </button>
+              }
+            </div>
+          </div>
+          <div class="report-body">
+            <h2 id="breakdown-title">{{ active().title }}</h2>
+            @if (active().key === 'genre') {
+              <p class="note">Cada juego puede contar en varios géneros.</p>
+            }
+            @if (missingCategory(); as missing) {
+              <p class="note">
+                {{ missing.label }} · {{ formatCount(missing.count) }}
+                {{ missing.count === 1 ? 'juego' : 'juegos' }}
+              </p>
+            }
+            <div class="chart" [style.height.px]="chartHeight()">
+              <canvas
+                baseChart
+                [type]="'bar'"
+                [data]="chartData()"
+                [options]="chartOptions"
+                aria-hidden="true"
+              ></canvas>
+            </div>
+            @if (rows().length > chartLimit) {
+              <p class="note">
+                El gráfico muestra {{ chartLimit }} categorías. La tabla incluye todas.
+              </p>
+            }
+            <details class="data-table">
+              <summary>Ver datos en tabla</summary>
+              <table>
+                <caption class="sr-only">
+                  {{
+                    active().title
+                  }}
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{{ active().label }}</th>
+                    <th scope="col">Juegos</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of rows(); track row.key) {
+                    <tr>
+                      <th scope="row">{{ row.label }}</th>
+                      <td>{{ formatCount(row.count) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </details>
+          </div>
+        </section>
+      }
+    }
+  </div>
+</section>

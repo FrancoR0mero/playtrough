@@ -12,10 +12,13 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { catchError, map, of, switchMap } from 'rxjs';
 import { createRateLimitCooldown } from '../auth/rate-limit-cooldown';
 import { AuthService } from '../auth/services/auth';
+import { PremiumBadgeComponent } from '../../shared/components/premium-badge/premium-badge';
+import { UserAvatarComponent } from '../../shared/components/user-avatar/user-avatar';
 import { normalizeReviewText, reviewTextLength } from '../reviews/review-text';
 import { MyProfileDto, UpdateProfileRequest } from './models/user';
 import { profileDate, profileError } from './profile-error';
 import { AvatarEditorComponent } from './avatar-editor';
+import { PREMIUM_THEMES, PremiumTheme } from '../../shared/components/premium-badge/premium-themes';
 import { UsersService } from './services/users';
 
 export interface ProfileEditResult {
@@ -26,9 +29,9 @@ export interface ProfileEditResult {
 
 @Component({
   selector: 'app-profile-edit',
-  imports: [ReactiveFormsModule, AvatarEditorComponent],
+  imports: [ReactiveFormsModule, AvatarEditorComponent, UserAvatarComponent, PremiumBadgeComponent],
   templateUrl: './profile-edit.html',
-  styles: ':host { display:block; max-height:90dvh; overflow-y:auto; }',
+  styleUrls: ['../../shared/components/premium-badge/premium-themes.css', './profile-edit.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProfileEditComponent {
@@ -44,6 +47,8 @@ export class ProfileEditComponent {
   protected readonly avatarBusy = signal(false);
   protected readonly availableAt = signal(this.initial.usernameChangeAvailableAt);
   protected readonly date = profileDate;
+  protected readonly themes = PREMIUM_THEMES;
+  protected readonly canCustomize = signal(!!this.initial.premiumTheme);
   protected readonly form = new FormGroup({
     username: new FormControl(
       { value: this.initial.username, disabled: this.isBlocked(this.availableAt()) },
@@ -58,15 +63,19 @@ export class ProfileEditComponent {
         (control) => (reviewTextLength(control.value) > 300 ? { maxlength: true } : null),
       ],
     }),
+    premiumTheme: new FormControl<PremiumTheme | null>(this.initial.premiumTheme ?? null),
   });
   private readonly values = toSignal(this.form.valueChanges, { initialValue: this.form.value });
   protected readonly bioLength = computed(() => reviewTextLength(this.values().bio ?? ''));
+  protected readonly previewTheme = computed(() => this.values().premiumTheme ?? 'classic');
+  protected readonly previewUsername = computed(() => this.values().username || this.initial.username);
   protected readonly changed = computed(() => {
     const value = this.values();
     return (
       (value.username !== undefined &&
         value.username.toLowerCase() !== this.initial.username.toLowerCase()) ||
-      normalizeReviewText(value.bio ?? '') !== (this.initial.bio ?? '')
+      normalizeReviewText(value.bio ?? '') !== (this.initial.bio ?? '') ||
+      (this.canCustomize() && value.premiumTheme !== this.initial.premiumTheme)
     );
   });
 
@@ -102,6 +111,8 @@ export class ProfileEditComponent {
       payload.username = value.username;
     const bio = normalizeReviewText(value.bio) || null;
     if (bio !== this.initial.bio) payload.bio = bio;
+    if (this.canCustomize() && value.premiumTheme && value.premiumTheme !== this.initial.premiumTheme)
+      payload.premiumTheme = value.premiumTheme;
     this.saving.set(true);
     this.error.set(null);
     this.dialog.disableClose = true;
@@ -141,12 +152,15 @@ export class ProfileEditComponent {
             username_reserved: 'Ese nombre está reservado. Elegí otro.',
             invalid_username: 'Usá entre 3 y 20 letras, números o guiones bajos.',
             invalid_bio: 'La biografía debe tener hasta 300 caracteres.',
+            invalid_premium_theme: 'Elegí uno de los temas disponibles.',
+            premium_required: 'Tu acceso Premium terminó. Podés guardar los demás cambios de tu perfil.',
             username_change_too_soon: 'Todavía no podés cambiar tu nombre de usuario.',
           };
           if (problem.code === 'username_change_too_soon' && problem.availableAt) {
             this.availableAt.set(problem.availableAt);
             if (this.isBlocked(problem.availableAt)) this.form.controls.username.disable();
           }
+          if (problem.code === 'premium_required') this.canCustomize.set(false);
           this.error.set(
             messages[problem.code ?? ''] ??
               'No pudimos guardar el perfil. Revisá tu conexión e intentá de nuevo.',

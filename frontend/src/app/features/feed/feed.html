@@ -28,6 +28,8 @@
               [entry]="entry"
               perspective="other"
               [showAuthor]="true"
+              [compact]="true"
+              [priorityCover]="$index < 2"
               [referenceTime]="displayTime()"
               [originPages]="pages()"
               (missing)="entryMissing($event)"
@@ -49,13 +51,8 @@
               <div class="h-10 w-10 rounded-full bg-slate-800"></div>
               <div class="h-4 w-24 rounded bg-slate-800"></div>
             </div>
-            <div class="flex flex-col gap-4 sm:flex-row">
-              <div
-                class="w-full rounded-xl bg-slate-800 sm:w-44"
-                [style.aspect-ratio]="aspectRatio"
-              ></div>
-              <div class="h-6 flex-1 rounded bg-slate-800"></div>
-            </div>
+            <div class="h-5 w-3/4 max-w-72 rounded bg-slate-800"></div>
+            <div class="h-9 w-1/2 max-w-44 rounded-full bg-slate-800"></div>
           </div>
         }
       </div>

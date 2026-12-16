@@ -14,7 +14,11 @@ import { profileDate } from '../profile/profile-error';
           [routerLink]="['/profile', user().username]"
           class="inline-flex min-h-11 max-w-full items-center gap-3 text-white hover:underline"
         >
-          <app-user-avatar [username]="user().username" [avatarUrl]="user().avatarUrl" />
+          <app-user-avatar
+            aria-hidden="true"
+            [username]="user().username"
+            [avatarUrl]="user().avatarUrl"
+          />
           <span class="min-w-0 break-words font-semibold">{{ user().username }}</span>
         </a>
         @if (since(); as date) {

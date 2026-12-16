@@ -14,9 +14,10 @@ public sealed class GameMetadataCleanup(IServiceScopeFactory scopes, TimeProvide
                 using var scope = scopes.CreateScope();
                 var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                 var now = time.GetUtcNow().UtcDateTime;
-                var expired = await db.Games.Where(game => game.MetadataExpiresAt <= now).Take(200).ToListAsync(stoppingToken);
-                foreach (var game in expired) GameMetadata.Expire(game, now);
-                await db.SaveChangesAsync(stoppingToken);
+                var expired = await db.Games.AsNoTracking().Where(game => game.MetadataExpiresAt <= now)
+                    .Take(200).ToListAsync(stoppingToken);
+                foreach (var game in expired)
+                    await GameMetadata.ExpireStoredAsync(db, game, now, stoppingToken);
                 if (expired.Count == 200) continue;
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }

@@ -250,6 +250,7 @@ describe('Game reviews screen', () => {
     detail();
     flushMine();
     flushList([PUBLIC], { hasMore: true });
+    button('load-more').focus();
     click('load-more');
     expect(button('load-more').disabled).toBe(true);
     click('load-more');
@@ -265,32 +266,39 @@ describe('Game reviews screen', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('[data-review-id]')).toHaveLength(2);
     expect(button('load-more')).toBeNull();
+    expect(document.activeElement).toBe(el('[data-review-id="3"]'));
+    expect(el('div[role="status"]').textContent).toContain('Se cargó 1 reseña');
   });
 
-  it('shows mine above and in the public list with both sets of reaction controls disabled', () => {
+  it('shows my review once and opens its editor with the loaded draft', () => {
     start();
     detail();
     flushMine(MINE);
     flushList([OWN_PUBLIC, PUBLIC]);
     expect(el('[data-my-review]').textContent).toContain('Mi opinión');
     expect(el('[data-my-review]').textContent).toContain('(editada)');
-    expect(el('[data-my-review]').textContent).toContain('Podés editarla desde la ficha del juego');
     expect(el('[data-my-review] time').textContent).toBe('02/11/2026');
-    expect(fixture.nativeElement.querySelectorAll('[data-review-id]')).toHaveLength(2);
-    for (const container of ['[data-my-review]', '[data-review-id="1"]']) {
-      const like = el<HTMLButtonElement>(container + ' [data-reaction="like"]');
-      const dislike = el<HTMLButtonElement>(container + ' [data-reaction="dislike"]');
-      expect(like.disabled).toBe(true);
-      expect(dislike.disabled).toBe(true);
-      expect(like.getAttribute('aria-label')).toBe('Me gusta (7)');
-      expect(dislike.getAttribute('aria-label')).toBe('No me gusta (3)');
-    }
+    expect(fixture.nativeElement.querySelectorAll('[data-review-id]')).toHaveLength(1);
+    expect(el('[data-review-id="1"]')).toBeNull();
+    expect(el('[data-review-id="2"] app-star-rating .score').textContent).toContain('5 / 5');
+    expect(el('[data-my-review] button[data-reaction]')).toBeNull();
+    expect(el('[data-my-review] [data-review-reaction-count="like"]').textContent).toContain(
+      'Me gusta (7)',
+    );
+    expect(el('[data-my-review] [data-review-reaction-count="dislike"]').textContent).toContain(
+      'No me gusta (3)',
+    );
     expect(el('textarea')).toBeNull();
-    expect(el('[data-action="edit-review"]')).toBeNull();
     expect(
       el('[data-my-review]').compareDocumentPosition(el('[data-review-id="2"]')) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    click('edit-review');
+    expect(el<HTMLTextAreaElement>('textarea').value).toBe('Mi opinión');
+    expect(el('[role="radiogroup"]').textContent).toContain('4 / 5');
+    http.expectNone(mineUrl);
+    click('cancel-review');
+    expect(document.activeElement).toBe(button('edit-review'));
   });
 
   it('does not claim the game is unreviewed when mine is its only review', () => {
@@ -298,9 +306,28 @@ describe('Game reviews screen', () => {
     detail();
     flushMine(MINE);
     flushList([OWN_PUBLIC], { ratingSummary: { average: 4, count: 1 } });
-    expect(el('[data-empty]')).toBeNull();
-    expect(el('[data-review-id="1"]')).not.toBeNull();
+    expect(el('[data-empty]').textContent).toContain('No hay reseñas de otros jugadores');
+    expect(el('[data-review-id="1"]')).toBeNull();
     expect(el('[data-rating-summary]').textContent).toContain('1 reseña');
+  });
+
+  it('focuses the error and keeps the inline draft after a failed save', () => {
+    ready();
+    click('write-review');
+    el<HTMLButtonElement>('[role="radio"][aria-label="4 de 5 estrellas"]').click();
+    const text = el<HTMLTextAreaElement>('textarea');
+    text.value = 'Mi borrador';
+    text.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(el('[role="radiogroup"]').textContent).toContain('4 / 5');
+    click('save-review');
+    http
+      .expectOne({ method: 'PUT', url: mineUrl })
+      .flush({}, { status: 503, statusText: 'Unavailable' });
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(el('[data-action="review-error"]'));
+    expect(text.value).toBe('Mi borrador');
+    expect(button('save-review').disabled).toBe(false);
   });
 
   it('finds the featured review counts on later pages without loading those rows into the list', () => {
@@ -320,7 +347,7 @@ describe('Game reviews screen', () => {
       ratingSummary: DETAIL.ratingSummary,
     });
     fixture.detectChanges();
-    expect(el('[data-my-review] [data-reaction="like"]').getAttribute('aria-label')).toBe(
+    expect(el('[data-my-review] [data-review-reaction-count="like"]').textContent).toContain(
       'Me gusta (7)',
     );
     expect(el('[data-review-id="3"]')).toBeNull();
@@ -336,7 +363,8 @@ describe('Game reviews screen', () => {
       ratingSummary: DETAIL.ratingSummary,
     });
     fixture.detectChanges();
-    expect(el('[data-review-id="1"] [data-reaction="like"]').getAttribute('aria-label')).toBe(
+    expect(el('[data-review-id="1"]')).toBeNull();
+    expect(el('[data-my-review] [data-review-reaction-count="like"]').textContent).toContain(
       'Me gusta (7)',
     );
   });
@@ -347,6 +375,10 @@ describe('Game reviews screen', () => {
     flushMine();
     flushList([PUBLIC, { ...PUBLIC, id: 3 }]);
     const chosen = el<HTMLButtonElement>('[data-review-id="2"] [data-reaction="like"]');
+    expect(chosen.textContent).toContain('Me gusta');
+    expect(el('[data-review-id="2"] [data-reaction="dislike"]').textContent).toContain(
+      'No me gusta',
+    );
     const other = el<HTMLButtonElement>('[data-review-id="3"] [data-reaction="like"]');
     chosen.click();
     fixture.detectChanges();
@@ -379,20 +411,24 @@ describe('Game reviews screen', () => {
     sort('helpful');
     expect(stale.cancelled).toBe(true);
     flushList([OWN_PUBLIC, PUBLIC]);
-    expect(el('[data-my-review] [data-reaction="like"]').getAttribute('aria-label')).toBe(
+    expect(el('[data-my-review] [data-review-reaction-count="like"]').textContent).toContain(
       'Me gusta (7)',
     );
     http.expectNone((request) => request.url === listUrl);
   });
 
-  it('shows a genuine empty state with a link to find the game', () => {
+  it('opens the editor from the empty state and restores focus on cancel', () => {
     start();
     detail();
     flushMine();
     flushList([], { ratingSummary: { average: null, count: 0 } });
     expect(el('[data-empty]').textContent).toContain('Todavía no hay reseñas de este juego');
-    expect(el('[data-empty]').textContent).toContain('escribir la primera');
-    expect(el('[data-empty] a').getAttribute('href')).toContain('/games?q=Portal%202');
+    expect(button('write-review').textContent).toContain('Escribir reseña');
+    click('write-review');
+    expect(el<HTMLTextAreaElement>('textarea').value).toBe('');
+    http.expectNone(mineUrl);
+    click('cancel-review');
+    expect(document.activeElement).toBe(button('write-review'));
   });
 
   it('renders untrusted text literally, preserves line breaks and expands long reviews', () => {

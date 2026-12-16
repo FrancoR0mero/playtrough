@@ -25,7 +25,9 @@ public class AuthService(
     IEmailConfirmationQueue confirmationQueue,
     IMemoryCache cache,
     IOptions<ProfileSettings>? profileSettings = null,
-    TimeProvider? time = null) : IAuthService
+    TimeProvider? time = null,
+    SanctionAccess? sanctions = null,
+    TermsService? terms = null) : IAuthService
 {
 
     public async Task<ServiceResult<AuthMessageDto>> ConfirmEmailAsync(ConfirmEmailRequestDto dto, CancellationToken ct = default)
@@ -43,6 +45,26 @@ public class AuthService(
 
     private static ServiceResult<AuthMessageDto> ConfirmationSuccess() =>
         ServiceResult<AuthMessageDto>.Ok(new AuthMessageDto("El correo se confirmó correctamente."));
+
+    public async Task<ServiceResult<AuthMessageDto>> CorrectPendingEmailAsync(CorrectPendingEmailRequestDto dto, CancellationToken ct = default)
+    {
+        var user = await userRepository.FindByEmailAsync(dto.Email.Trim(), ct);
+        if (user is null || user.EmailConfirmed || user.ClosedAt is not null)
+            return ServiceResult<AuthMessageDto>.Fail(AuthError.InvalidCredentials);
+
+        var signIn = await signInManager.CheckPasswordSignInAsync(user, dto.Password, lockoutOnFailure: true);
+        if (!signIn.Succeeded)
+            return ServiceResult<AuthMessageDto>.Fail(AuthError.InvalidCredentials);
+
+        // Identity leaves the new address unconfirmed and rotates the security stamp.
+        var updated = await signInManager.UserManager.SetEmailAsync(user, dto.NewEmail.Trim());
+        if (!updated.Succeeded)
+            return ServiceResult<AuthMessageDto>.Fail(updated.Errors.Any(error => error.Code == "DuplicateEmail")
+                ? AuthError.EmailAlreadyExists : AuthError.Unexpected);
+
+        await SendConfirmationAsync(user, ct);
+        return ServiceResult<AuthMessageDto>.Ok(new AuthMessageDto("El correo pendiente se actualizó."));
+    }
 
     public Task<AuthMessageDto> ResendConfirmationAsync(ResendConfirmationRequestDto dto, CancellationToken ct = default)
     {
@@ -179,9 +201,9 @@ public class AuthService(
             await using var transaction = await userRepository.BeginTransactionAsync(ct);
             var now = DateTime.UtcNow;
 
-            // The first SQL statement inside the transaction is a conditional write, not a read.
-            // Concurrent requests wait on the same row. A losing request then reads the winner's
-            // committed replacement, without a stale MySQL REPEATABLE READ snapshot.
+            // Take the same user lock as suspension before rotating any refresh token.
+            if (sanctions is not null && await sanctions.LockAndFindAsync(original.UserId, ct) is not null)
+                return ServiceResult<RefreshResponseDto>.Fail(AuthError.InvalidRefreshToken);
             var consumed = await refreshTokens.TryRevokeActiveAsync(hash, original.UserId, now, ct);
             if (!consumed)
             {
@@ -210,7 +232,10 @@ public class AuthService(
             var tokens = await tokenService.CreateAsync(user, roles, ct);
             await refreshTokens.SetReplacementAsync(hash, tokenService.HashRefreshToken(tokens.RefreshToken), ct);
             var response = new RefreshResponseDto(tokens.AccessToken, tokens.RefreshToken, tokens.ExpiresAt,
-                ToLoginUser(user, roles));
+                ToLoginUser(user, roles))
+            {
+                RequiredTermsVersion = terms is null ? null : await terms.RequiredVersionAsync(user.Id, ct),
+            };
             await transaction.CommitAsync(ct);
             return ServiceResult<RefreshResponseDto>.Ok(response);
             // Disposing an uncommitted transaction rolls back both consumption and token insertion.
@@ -230,7 +255,7 @@ public class AuthService(
     private static LoginUserDto ToLoginUser(ApplicationUser user, IList<string> roles)
     {
         var role = roles.Single();
-        return new LoginUserDto(user.Id, user.UserName ?? string.Empty, user.Email ?? string.Empty, role, AvatarUrls.FromFile(user.AvatarFileName));
+        return new LoginUserDto(user.Id, user.UserName ?? string.Empty, user.Email ?? string.Empty, role, user.HiddenByModeration ? null : AvatarUrls.FromFile(user.AvatarFileName));
     }
 
     public Task LogoutAsync(int userId, LogoutRequestDto dto, CancellationToken ct = default)
@@ -267,11 +292,19 @@ public class AuthService(
             if (!reset.Succeeded)
                 return ServiceResult<LoginResponseDto>.Fail(AuthError.Unexpected);
 
+            await using var issuance = sanctions is null ? null : await userRepository.BeginTransactionAsync(ct);
+            if (sanctions is not null && await sanctions.LockAndFindAsync(user.Id, ct) is { } suspension)
+                return ServiceResult<LoginResponseDto>.Suspended(suspension);
+            if (sanctions is not null && await sanctions.IsClosedAsync(user.Id, ct))
+                return ServiceResult<LoginResponseDto>.Fail(AuthError.InvalidCredentials);
+
             var roles = await userRepository.GetRolesAsync(user, ct);
+            var requiredTerms = terms is null ? null : await terms.RequiredVersionAsync(user.Id, ct);
             var tokens = await tokenService.CreateAsync(user, roles, ct);
+            if (issuance is not null) await issuance.CommitAsync(ct);
             return ServiceResult<LoginResponseDto>.Ok(new LoginResponseDto(
                 tokens.AccessToken, tokens.RefreshToken, tokens.ExpiresAt,
-                ToLoginUser(user, roles)));
+                ToLoginUser(user, roles)) { RequiredTermsVersion = requiredTerms });
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -286,6 +319,10 @@ public class AuthService(
 
     public async Task<ServiceResult<RegisterResponseDto>> RegisterAsync(RegisterRequestDto dto, CancellationToken ct = default)
     {
+        var requiredVersion = terms?.RegistrationVersion;
+        if (requiredVersion is not null && !string.Equals(requiredVersion, dto.AcceptedTermsVersion, StringComparison.Ordinal))
+            return ServiceResult<RegisterResponseDto>.Fail(AuthError.TermsRequired);
+
         var email = dto.Email.Trim();
         var username = dto.Username.Trim();
         if (UsernameRules.IsReserved(username, profileSettings?.Value ?? new ProfileSettings()))
@@ -334,6 +371,8 @@ public class AuthService(
                 return ServiceResult<RegisterResponseDto>.Fail(AuthError.Unexpected, roleResult.Errors.ToList());
             }
 
+            if (requiredVersion is not null)
+                await terms!.AcceptAsync(user.Id, requiredVersion, ct);
             await transaction.CommitAsync(ct);
             await SendConfirmationAsync(user, ct);
             return ServiceResult<RegisterResponseDto>.Ok(user.ToRegisterResponse());

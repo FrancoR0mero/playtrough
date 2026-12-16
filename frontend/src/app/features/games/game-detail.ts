@@ -27,7 +27,7 @@ import { GameImageComponent } from './game-image';
 import { GameDetail, GameSummary } from './models/game';
 import { GameCatalogService } from './services/game-catalog';
 
-export const GAME_SUMMARY_PREVIEW_LENGTH = 500;
+export const GAME_SUMMARY_PREVIEW_LENGTH = 220;
 
 @Component({
   selector: 'app-game-detail',
@@ -141,7 +141,10 @@ export class GameDetailComponent implements OnInit {
     this.loading.set(true);
     this.error.set(null);
     this.retryable.set(false);
-    (this.game.gameId ? this.catalog.getLocalDetail(this.game.gameId) : this.catalog.getDetail(this.game.externalId))
+    (this.game.gameId
+      ? this.catalog.getLocalDetail(this.game.gameId)
+      : this.catalog.getDetail(this.game.externalId)
+    )
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.loading.set(false)),

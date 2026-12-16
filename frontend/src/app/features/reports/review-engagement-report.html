@@ -1,0 +1,212 @@
+<section class="page-container report-page" aria-labelledby="review-report-title">
+  <header class="report-header">
+    <app-report-breadcrumb />
+    <h1 id="review-report-title" class="page-heading text-white">{{ title }}</h1>
+    <p class="note">
+      {{
+        global
+          ? 'Reseñas de juegos de cuentas públicas visibles para vos.'
+          : 'Interacciones en las reseñas de juegos que publicaste.'
+      }}
+      {{
+        global
+          ? 'Cada fila suma los likes y dislikes de la reseña y su publicación visible en el feed. Los comentarios se toman de esa publicación.'
+          : 'Los likes y dislikes se cuentan en la reseña. Los comentarios se cuentan en su publicación asociada.'
+      }}
+    </p>
+  </header>
+
+  <app-report-period-filter
+    [period]="period"
+    label="Fecha de publicación de las reseñas"
+    hint="Filtrá por fecha de publicación. Los conteos muestran las interacciones actuales."
+    resetLabel="Todo el historial"
+  />
+  @let visibleResult = period.result();
+  <app-report-load-state
+    [loading]="period.loading()"
+    message="Cargando interacciones…"
+    [error]="period.requestError()"
+    [previousScope]="visibleResult ? rangeLabel(visibleResult) : ''"
+    (retry)="period.reload()"
+  />
+
+  <div [attr.aria-busy]="period.loading()">
+    @if (visibleResult; as result) {
+      <app-report-download
+        [path]="period.path"
+        [paused]="period.loading() || !!period.requestError()"
+        [scope]="rangeLabel(result)"
+        note="El archivo incluye los rankings por likes, dislikes y comentarios."
+        [fileName]="global ? 'reviews-global' : 'reviews-personal'"
+        [filters]="{ from: result.from ?? undefined, to: result.to ?? undefined }"
+      />
+      <p class="period">
+        @if (result.from && result.to) {
+          Reseñas publicadas del
+          <time [attr.datetime]="result.from">{{ dayLabel(result.from) }}</time> al
+          <time [attr.datetime]="result.to">{{ dayLabel(result.to) }}</time
+          >.
+        } @else {
+          Todo el historial
+        }
+      </p>
+      @if (!global) {
+        <section class="report-sheet report-body" aria-labelledby="review-totals">
+          <h2 id="review-totals">Interacciones recibidas</h2>
+          <dl class="review-totals">
+            @for (metric of summaryLabels; track metric.key) {
+              <div>
+                <dt>{{ metric.label }}</dt>
+                <dd>{{ countLabel(result.totals[metric.key]) }}</dd>
+              </div>
+            }
+          </dl>
+          @if (result.totals.likes + result.totals.dislikes > 0) {
+            <p class="note">
+              El {{ positiveShare(result.totals.likes, result.totals.dislikes) }} de las reacciones
+              fueron likes.
+            </p>
+          }
+        </section>
+      }
+      @if (result.totals.reviews) {
+        <section class="report-sheet" aria-labelledby="review-ranking">
+          <div class="report-body">
+            <h2 id="review-ranking">
+              {{ global ? 'Reseñas destacadas' : 'Tus reseñas destacadas' }}
+            </h2>
+            <div class="breakdowns" role="group" aria-label="Orden del ranking">
+              @for (ranking of rankings; track ranking.key) {
+                <button
+                  class="ui-button"
+                  type="button"
+                  [attr.aria-pressed]="selected().key === ranking.key"
+                  (click)="selectRanking(ranking)"
+                >
+                  {{ ranking.label }}
+                </button>
+              }
+            </div>
+            @let entries = rows();
+            @if (entries.length) {
+              @let metric = selected().metric;
+              <div
+                class="data-table review-table"
+                appReportTableScroll
+                #scroll="reportTableScroll"
+                role="region"
+                aria-label="Ranking de reseñas"
+                [class.community-review-table]="global"
+              >
+                <table>
+                  <caption class="sr-only">
+                    {{
+                      selected().label
+                    }}
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Reseña</th>
+                      <th scope="col" [attr.aria-sort]="metric === 'likes' ? 'descending' : null">
+                        Likes
+                      </th>
+                      <th
+                        scope="col"
+                        [attr.aria-sort]="metric === 'dislikes' ? 'descending' : null"
+                      >
+                        Dislikes
+                      </th>
+                      <th
+                        scope="col"
+                        [attr.aria-sort]="metric === 'comments' ? 'descending' : null"
+                      >
+                        Comentarios
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of entries; track row.reviewId; let position = $index) {
+                      <tr>
+                        <th scope="row">
+                          <div class="review-identity">
+                            @if (global) {
+                              <span class="review-cover" aria-hidden="true">
+                                <app-game-image [src]="row.coverUrl ?? null" [compact]="true" />
+                              </span>
+                            }
+                            <div class="review-identity-text">
+                              <span class="review-position">#{{ position + 1 }}</span>
+                              @if (row.entryId !== null) {
+                                <a
+                                  [routerLink]="['/entries', row.entryId]"
+                                  [attr.aria-label]="
+                                    'Abrir publicación de la reseña de ' + row.game
+                                  "
+                                  >{{ row.game }}</a
+                                >
+                              } @else {
+                                <a [routerLink]="['/games/local', row.gameId, 'reviews']">{{
+                                  row.game
+                                }}</a>
+                              }
+                              <span class="review-meta">
+                                @if (global) {
+                                  <a [routerLink]="['/profile', row.username]">{{
+                                    row.username
+                                  }}</a>
+                                }
+                                <time [attr.datetime]="row.publishedAt">{{
+                                  publishedLabel(row.publishedAt)
+                                }}</time>
+                              </span>
+                              @if (!global) {
+                                <span class="rank-track" aria-hidden="true">
+                                  <span
+                                    [style.width.%]="
+                                      entries[0][metric]
+                                        ? (100 * row[metric]) / entries[0][metric]
+                                        : 0
+                                    "
+                                  ></span>
+                                </span>
+                              }
+                            </div>
+                          </div>
+                        </th>
+                        <td [class.selected-count]="metric === 'likes'">
+                          {{ countLabel(row.likes) }}
+                        </td>
+                        <td [class.selected-count]="metric === 'dislikes'">
+                          {{ countLabel(row.dislikes) }}
+                        </td>
+                        <td [class.selected-count]="metric === 'comments'">
+                          {{ countLabel(row.comments) }}
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              @if (scroll.hasOverflow()) {
+                <p class="note table-scroll-hint">Desplazá la tabla para ver las demás columnas.</p>
+              }
+            } @else {
+              <p class="message" role="status">
+                Las reseñas del período todavía no tienen interacciones de este tipo.
+              </p>
+            }
+          </div>
+        </section>
+      } @else {
+        <p class="message" role="status">
+          {{
+            global
+              ? 'No hay reseñas públicas para el período elegido.'
+              : 'No hay reseñas tuyas para el período elegido.'
+          }}
+        </p>
+      }
+    }
+  </div>
+</section>

@@ -25,7 +25,7 @@ describe('Library card menu accessibility', () => {
     fixture.detectChanges();
   }
   function items(): HTMLButtonElement[] {
-    return Array.from(fixture.nativeElement.querySelectorAll('[role^="menuitem"]:not(:disabled)'));
+    return Array.from(document.querySelectorAll('[role="menu"] [role^="menuitem"]:not(:disabled)'));
   }
 
   it('opens with arrows, skips the current disabled state and wraps focus with Home/End', () => {
@@ -33,9 +33,7 @@ describe('Library card menu accessibility', () => {
     expect(trigger().getAttribute('aria-expanded')).toBe('false');
     key(trigger(), 'ArrowDown');
     expect(trigger().getAttribute('aria-expanded')).toBe('true');
-    const current = fixture.nativeElement.querySelector(
-      '[data-status="playing"]',
-    ) as HTMLButtonElement;
+    const current = document.querySelector('[data-status="playing"]') as HTMLButtonElement;
     expect(current.disabled).toBe(true);
     expect(current.getAttribute('aria-checked')).toBe('true');
     expect(document.activeElement).toBe(items()[0]);
@@ -53,7 +51,7 @@ describe('Library card menu accessibility', () => {
     key(trigger(), 'ArrowUp');
     expect(document.activeElement).toBe(items().at(-1));
     key(items().at(-1)!, 'Escape');
-    expect(fixture.nativeElement.querySelector('[role="menu"]')).toBeNull();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
     expect(document.activeElement).toBe(trigger());
     expect(chosen).not.toHaveBeenCalled();
   });
@@ -87,6 +85,6 @@ describe('Library card menu accessibility', () => {
     fixture.detectChanges();
     trigger().click();
     key(trigger(), 'ArrowDown');
-    expect(fixture.nativeElement.querySelector('[role="menu"]')).toBeNull();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
   });
 });

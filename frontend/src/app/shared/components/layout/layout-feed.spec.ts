@@ -27,8 +27,8 @@ describe('Feed navigation', () => {
     auth.currentUser.set(createSession().user);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelector('#primary-navigation ul a')?.getAttribute('href')).toBe('/feed');
+    expect(root.querySelector('.desktop-navigation ul a')?.getAttribute('href')).toBe('/feed');
     expect(root.querySelector('.mobile-game-navigation a')?.getAttribute('href')).toBe('/feed');
-    expect(root.querySelectorAll('.mobile-game-navigation a')).toHaveLength(6);
+    expect(root.querySelectorAll('.mobile-game-navigation > a')).toHaveLength(4);
   });
 });

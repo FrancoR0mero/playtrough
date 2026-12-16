@@ -83,6 +83,30 @@ public sealed class GamesController(IGameDataProvider catalog, IGameService game
         return await Describe(game, ct);
     }
 
+    /// <summary>Consultar portadas de juegos locales y recuperar en segundo plano las faltantes o vencidas.</summary>
+    [HttpPost("covers")]
+    [ProducesResponseType(typeof(GameCoverDto[]), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Covers(GameCoverRequest request, [FromServices] GameCoverRefresh refresh, CancellationToken ct)
+    {
+        if (request.GameIds.Any(id => id <= 0)) return BadRequest();
+        var ids = request.GameIds.Distinct().ToArray();
+        var broken = request.BrokenGameIds?.ToHashSet() ?? [];
+        var rows = await db.Games.AsNoTracking().Where(game => ids.Contains(game.Id))
+            .Select(game => new { game.Id, game.GameBrainId, game.CoverImageUrl, game.MetadataExpiresAt })
+            .ToListAsync(ct);
+        var now = time.GetUtcNow().UtcDateTime;
+        return Ok(rows.Select(row =>
+        {
+            var cover = row.MetadataExpiresAt <= now ? null : row.CoverImageUrl;
+            var expiry = row.MetadataExpiresAt is { } expiresAt && expiresAt > now
+                ? (int?)Math.Ceiling((expiresAt - now).TotalSeconds) : null;
+            var check = row.GameBrainId.HasValue && (cover is null || broken.Contains(row.Id) || expiry is null)
+                ? refresh.Request(row.Id)
+                : expiry;
+            return new GameCoverDto(row.Id, cover, check);
+        }).ToArray());
+    }
+
     /// <summary>Consultar juegos similares.</summary>
     [HttpGet("{externalId:int}/similar")]
     public async Task<IActionResult> Similar([Range(1, int.MaxValue)] int externalId,

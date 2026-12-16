@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   afterNextRender,
   inject,
   signal,
@@ -28,6 +29,8 @@ export class BlockedUsersComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+  private readonly confirmation = viewChild<ElementRef<HTMLElement>>('confirmation');
+  private readonly injector = inject(Injector);
   private request?: Subscription;
   private page = 0;
   private failedPage = 1;
@@ -94,6 +97,12 @@ export class BlockedUsersComponent {
   protected retry(): void {
     this.load(this.failedPage);
   }
+
+  protected confirmUnblock(username: string): void {
+    this.confirming.set(username);
+    afterNextRender(() => this.confirmation()?.nativeElement.focus(), { injector: this.injector });
+  }
+
   protected unblock(row: BlockedUser): void {
     if (
       this.busy() ||

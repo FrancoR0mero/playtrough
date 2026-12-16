@@ -35,6 +35,7 @@ internal sealed class LibraryEventConfiguration : IEntityTypeConfiguration<Libra
         entity.Property(change => change.RecordedAt).HasConversion(LibraryConversions.Utc);
         entity.HasIndex(change => new { change.UserId, change.OccurredOn, change.Id });
         entity.HasIndex(change => new { change.UserId, change.GameId });
+        entity.HasIndex(change => new { change.Type, change.RecordedAt, change.UserId });
         // Events belong to the user and game, never to the removable library entry.
         entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(change => change.UserId).OnDelete(DeleteBehavior.Cascade);
         entity.HasOne<Game>().WithMany().HasForeignKey(change => change.GameId).OnDelete(DeleteBehavior.Restrict);

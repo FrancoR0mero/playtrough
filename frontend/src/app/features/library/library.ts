@@ -1,4 +1,5 @@
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
+import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -10,6 +11,8 @@ import {
   afterNextRender,
   inject,
   signal,
+  viewChild,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -33,7 +36,7 @@ import {
 import { visibleSocialRefresh } from '../profile/social-refresh';
 import { FriendsService } from '../friends/services/friends';
 import { createRateLimitCooldown } from '../auth/rate-limit-cooldown';
-import { GAME_CARD_ASPECT_RATIO, GameCardComponent } from '../games/game-card';
+import { CATALOG_ART_ASPECT_RATIO, GameCardComponent } from '../games/game-card';
 import { GameDetailComponent } from '../games/game-detail';
 import { GameSummary } from '../games/models/game';
 import { ConfirmLibraryRemovalComponent } from './confirm-library-removal';
@@ -61,8 +64,8 @@ const EMPTY_COUNTS: LibraryResponse['counts'] = {
   total: 0,
 };
 const SORTS = [
-  { value: 'recent', label: 'Cambios recientes' },
-  { value: 'added', label: 'Agregados recientemente' },
+  { value: 'recent', label: 'Último cambio' },
+  { value: 'added', label: 'Agregados' },
   { value: 'name', label: 'Nombre' },
   { value: 'release', label: 'Lanzamiento' },
 ] as const;
@@ -90,12 +93,20 @@ export class LibraryComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
+  private readonly cards = viewChildren(GameCardComponent);
+  private readonly results = viewChild.required<ElementRef<HTMLElement>>('results');
+  private readonly more = viewChild<ElementRef<HTMLButtonElement>>('moreButton');
+  private readonly retryControl = viewChild<ElementRef<HTMLButtonElement>>('retryButton');
+  private readonly searchField = viewChild.required<ElementRef<HTMLInputElement>>('searchField');
+  private readonly mobileStatus = viewChild.required<ElementRef<HTMLSelectElement>>('mobileStatus');
   private readonly queries = new Subject<{ filters: Filters; delay: number }>();
   private readonly pages = new Subject<PageRequest>();
   private readonly known = new Map<number, LibraryEntryDto>();
   private page = 0;
   private dirtyPagination = false;
   private failedPage: PageRequest = { page: 1, rebuild: false };
+  private pagination?: { origin: HTMLButtonElement | null };
   private preview: DialogRef<void, GameDetailComponent> | null = null;
   private confirmation: DialogRef<boolean, ConfirmLibraryRemovalComponent> | null = null;
   protected readonly username = signal<string | null>(null);
@@ -112,6 +123,7 @@ export class LibraryComponent implements OnInit {
   protected readonly sorts = SORTS;
   protected readonly filters = signal<Filters>({ status: '', q: '', sort: 'recent' });
   protected readonly search = new FormControl('', { nonNullable: true });
+  protected readonly statusFilter = new FormControl<LibraryStatus | ''>('', { nonNullable: true });
   protected readonly sort = new FormControl<LibrarySort>('recent', { nonNullable: true });
   protected readonly items = signal<LibraryEntryDto[]>([]);
   protected readonly counts = signal<LibraryResponse['counts']>({ ...EMPTY_COUNTS });
@@ -121,11 +133,12 @@ export class LibraryComponent implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
   protected readonly notice = signal('');
+  protected readonly pageNotice = signal('');
   protected readonly retryable = signal(false);
   protected readonly invalidQuery = signal(false);
   protected readonly saving = signal<number | null>(null);
   protected readonly cooldown = createRateLimitCooldown();
-  protected readonly aspectRatio = GAME_CARD_ASPECT_RATIO;
+  protected readonly aspectRatio = CATALOG_ART_ASPECT_RATIO;
   protected readonly skeletons = Array.from({ length: 8 }, (_, index) => index);
 
   constructor() {
@@ -140,9 +153,12 @@ export class LibraryComponent implements OnInit {
       .pipe(
         switchMap(({ filters, delay }) => {
           this.filters.set(filters);
+          this.statusFilter.setValue(filters.status, { emitEvent: false });
           this.page = 0;
           this.dirtyPagination = false;
           this.failedPage = { page: 1, rebuild: false };
+          this.pagination = undefined;
+          this.pageNotice.set('');
           this.known.clear();
           this.items.set([]);
           if (this.username()) this.counts.set({ ...EMPTY_COUNTS });
@@ -166,13 +182,16 @@ export class LibraryComponent implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(({ response, replace }) => {
-        this.items.set(this.unique([...(replace ? [] : this.items()), ...response.items]));
+        const previous = this.items();
+        const items = this.unique([...(replace ? [] : previous), ...response.items]);
+        this.items.set(items);
         this.counts.set(response.counts);
         this.page = response.page;
         this.dirtyPagination = false;
         this.hasMore.set(response.hasMore);
         this.loaded.set(true);
         for (const entry of response.items) this.known.set(entry.gameId, entry);
+        if (response.page > 1 && this.pagination) this.completePagination(previous, items);
       });
 
     let initialized = false;
@@ -198,6 +217,9 @@ export class LibraryComponent implements OnInit {
     this.sort.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((sort) => this.setFilters({ ...this.filters(), sort }, 0));
+    this.statusFilter.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((status) => this.chooseTab(status));
     this.library.changes$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((change) => {
       if (!this.username()) this.applyChange(change);
     });
@@ -227,6 +249,7 @@ export class LibraryComponent implements OnInit {
     const query: LibraryQuery = {
       ...filters,
       status: filters.status || undefined,
+      deferMetadata: true,
       pageSize: PAGE_SIZE,
     };
     const username = this.username();
@@ -301,6 +324,17 @@ export class LibraryComponent implements OnInit {
     this.setFilters({ ...this.filters(), status }, 0);
   }
 
+  protected clearStatus(): void {
+    this.chooseTab('');
+    this.focusTab();
+  }
+
+  protected clearSearch(): void {
+    this.search.setValue('', { emitEvent: false });
+    this.setFilters({ ...this.filters(), q: '' }, 0);
+    this.searchField().nativeElement.focus();
+  }
+
   protected tabKey(event: KeyboardEvent, index: number): void {
     if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
@@ -324,12 +358,46 @@ export class LibraryComponent implements OnInit {
       this.saving() !== null
     )
       return;
+    this.beginPagination(this.more()?.nativeElement);
     this.pages.next({ page: this.page + 1, rebuild: this.dirtyPagination });
   }
 
   protected retry(): void {
-    if (!this.loading() && this.retryable() && !this.cooldown.remaining())
-      this.pages.next(this.failedPage);
+    if (this.loading() || !this.retryable() || this.cooldown.remaining()) return;
+    if (this.failedPage.page > 1) this.beginPagination(this.retryControl()?.nativeElement);
+    this.pages.next(this.failedPage);
+  }
+
+  private beginPagination(button: HTMLButtonElement | undefined): void {
+    this.pagination = { origin: button && this.document.activeElement === button ? button : null };
+    this.pageNotice.set('');
+  }
+
+  private completePagination(previous: LibraryEntryDto[], items: LibraryEntryDto[]): void {
+    const origin = this.pagination?.origin;
+    this.pagination = undefined;
+    const loadedIds = new Set(previous.map((entry) => entry.gameId));
+    const added = items.filter((entry) => !loadedIds.has(entry.gameId));
+    this.pageNotice.set(
+      added.length === 1
+        ? 'Se cargó 1 juego más.'
+        : added.length > 1
+          ? `Se cargaron ${added.length} juegos más.`
+          : '',
+    );
+    if (!origin) return;
+    afterNextRender(
+      () => {
+        const focused = this.document.activeElement;
+        if (this.items() !== items || (focused !== origin && focused !== this.document.body))
+          return;
+        const firstNewCard = this.cards()[items.findIndex((entry) => entry === added[0])];
+        if (firstNewCard) firstNewCard.focus();
+        else if (this.hasMore()) this.more()?.nativeElement.focus();
+        else this.results().nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   private reload(): void {
@@ -361,12 +429,7 @@ export class LibraryComponent implements OnInit {
             const card = this.element.nativeElement.querySelector<HTMLButtonElement>(
               `[data-library-game-id="${entry.gameId}"] [data-game-card]`,
             );
-            (
-              card ??
-              this.element.nativeElement.querySelector<HTMLButtonElement>(
-                '[role="tab"][aria-selected="true"]',
-              )
-            )?.focus();
+            (card ?? this.activeFilterControl())?.focus();
           },
           { injector: this.injector },
         );
@@ -388,7 +451,6 @@ export class LibraryComponent implements OnInit {
         this.mutate(
           entry,
           this.library.changeStatus(entry.gameId, action.value, localCalendarDate()),
-          'Estado actualizado',
           action.origin,
         );
       return;
@@ -409,13 +471,7 @@ export class LibraryComponent implements OnInit {
     );
     this.confirmation.closed.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((confirmed) => {
       this.confirmation = null;
-      if (confirmed)
-        this.mutate(
-          entry,
-          this.library.remove(entry.gameId),
-          'Quitado de tu biblioteca',
-          action.origin,
-        );
+      if (confirmed) this.mutate(entry, this.library.remove(entry.gameId), action.origin);
       else if (!action.origin.isConnected) this.focusTab();
     });
   }
@@ -423,7 +479,6 @@ export class LibraryComponent implements OnInit {
   private mutate(
     entry: LibraryEntryDto,
     operation: Observable<LibraryEntryDto | void>,
-    message: string,
     origin: HTMLButtonElement,
   ): void {
     if (this.saving() !== null) return;
@@ -436,16 +491,16 @@ export class LibraryComponent implements OnInit {
         finalize(() => this.saving.set(null)),
       )
       .subscribe({
-        next: () => {
-          this.notice.set(message);
+        next: (updated) => {
+          this.notice.set(
+            updated
+              ? `Movido a «${this.state(updated.status).label}».`
+              : 'Quitado de tu biblioteca',
+          );
           afterNextRender(
             () => {
               const target =
-                origin.isConnected && !this.loading()
-                  ? origin
-                  : this.element.nativeElement.querySelector<HTMLButtonElement>(
-                      '[role="tab"][aria-selected="true"]',
-                    );
+                origin.isConnected && !this.loading() ? origin : this.activeFilterControl();
               target?.focus();
             },
             { injector: this.injector },
@@ -521,12 +576,13 @@ export class LibraryComponent implements OnInit {
     return a.status === b.status && a.q === b.q && a.sort === b.sort;
   }
   private focusTab(): void {
-    afterNextRender(
-      () =>
-        this.element.nativeElement
-          .querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')
-          ?.focus(),
-      { injector: this.injector },
-    );
+    afterNextRender(() => this.activeFilterControl()?.focus(), { injector: this.injector });
+  }
+
+  private activeFilterControl(): HTMLElement | null {
+    const select = this.mobileStatus().nativeElement;
+    return select.getClientRects().length
+      ? select
+      : this.element.nativeElement.querySelector('[role="tab"][aria-selected="true"]');
   }
 }

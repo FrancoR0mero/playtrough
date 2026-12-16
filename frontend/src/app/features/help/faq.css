@@ -1,0 +1,84 @@
+.faq-page {
+  max-width: 58rem;
+  padding-block: clamp(2rem, 5vw, 4rem);
+}
+
+.faq-page header p {
+  margin-top: 0.75rem;
+  color: var(--muted);
+}
+
+.faq-topics {
+  margin-block: 1.25rem 2rem;
+}
+
+.faq-topics ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.faq-page section {
+  scroll-margin-top: 1rem;
+  margin-top: 2rem;
+}
+
+.faq-page h2 {
+  margin-bottom: 0.75rem;
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+
+.faq-questions {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.faq-questions details + details {
+  border-top: 1px solid var(--line);
+}
+
+.faq-questions summary {
+  min-height: 44px;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.faq-questions summary::marker {
+  color: #c9b5ff;
+}
+
+.faq-questions summary:hover {
+  background: var(--surface-raised);
+}
+
+.faq-questions summary:focus-visible {
+  outline-offset: -3px;
+}
+
+.faq-answer {
+  max-width: 70ch;
+  padding: 0 1rem 0.75rem;
+  color: var(--text);
+  line-height: 1.6;
+}
+
+.faq-answer img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-block: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.faq-page a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #c9b5ff;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}

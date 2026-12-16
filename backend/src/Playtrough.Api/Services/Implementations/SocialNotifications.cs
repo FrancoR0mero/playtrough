@@ -33,6 +33,7 @@ internal sealed class SocialNotifications(AppDbContext db, TimelineEntryAccess t
     internal static IQueryable<TimelineEntryComment> VisibleComments(AppDbContext db, TimelineEntryAccess timeline, int user)
         => from comment in db.TimelineEntryComments.AsNoTracking()
            join entry in timeline.VisibleTo(user).Where(entry => !entry.IsHidden) on comment.EntryId equals entry.Id
+           where !comment.HiddenByModeration
            select comment;
 
     internal async Task PublishAsync(Guid eventId, IDomainEvent change, CancellationToken ct)

@@ -1,0 +1,102 @@
+<section class="page-container report-page" aria-labelledby="activity-title">
+  <header class="report-header">
+    <app-report-breadcrumb />
+    <nav class="report-links" aria-label="Navegación de reportes">
+      <a routerLink="/library/statistics" class="back-link"
+        >Volver a estadísticas de tu biblioteca</a
+      >
+    </nav>
+    <h1 id="activity-title" class="page-heading text-white">Tu actividad y rachas</h1>
+  </header>
+  <app-report-period-filter [period]="period" />
+  @let visibleResult = period.result();
+  <app-report-load-state
+    [loading]="period.loading()"
+    message="Cargando actividad…"
+    [error]="period.requestError()"
+    [previousScope]="visibleResult ? rangeLabel(visibleResult) : ''"
+    (retry)="period.reload()"
+  />
+
+  <div [attr.aria-busy]="period.loading()">
+    @if (visibleResult; as result) {
+      <app-report-download
+        [path]="period.path"
+        [paused]="period.loading() || !!period.requestError()"
+        [scope]="rangeLabel(result)"
+        [filters]="{ from: result.from, to: result.to }"
+      />
+      <section class="report-sheet" aria-labelledby="monthly-title">
+        <div class="report-meta">
+          <dl class="streaks">
+            <div>
+              <dt>Días activos</dt>
+              <dd>{{ result.activeDays }}</dd>
+            </div>
+            <div>
+              <dt>Racha al cierre</dt>
+              <dd>{{ result.endingStreak }} {{ result.endingStreak === 1 ? 'día' : 'días' }}</dd>
+            </div>
+            <div>
+              <dt>Racha más larga</dt>
+              <dd>{{ result.longestStreak }} {{ result.longestStreak === 1 ? 'día' : 'días' }}</dd>
+            </div>
+          </dl>
+        </div>
+        <div class="report-body">
+          <h2 id="monthly-title">Actividad mensual</h2>
+          <p class="period">
+            <time [attr.datetime]="result.from">{{ dayLabel(result.from) }}</time> al
+            <time [attr.datetime]="result.to">{{ dayLabel(result.to) }}</time>
+          </p>
+          <p class="note">
+            Una racha suma días seguidos con un alta o cambio de estado en la biblioteca, o una
+            reseña publicada.
+          </p>
+          @if (result.activeDays) {
+            <p class="note">
+              El gráfico compara los cambios de biblioteca con las reseñas publicadas por mes. Las
+              barras rayadas representan las reseñas.
+            </p>
+            <div class="chart activity-chart">
+              <canvas
+                baseChart
+                [type]="'bar'"
+                [data]="chartData()"
+                [options]="chartOptions"
+                aria-hidden="true"
+              ></canvas>
+            </div>
+          } @else {
+            <p role="status" class="message">No se registró actividad en este período.</p>
+          }
+          <details class="data-table">
+            <summary>Ver datos en tabla</summary>
+            <table>
+              <caption class="sr-only">
+                Actividad mensual
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Mes</th>
+                  <th scope="col">Cambios de biblioteca</th>
+                  <th scope="col">Reseñas publicadas</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (month of result.months; track month.month) {
+                  <tr>
+                    <th scope="row">{{ monthLabel(month.month) }}</th>
+                    <td>{{ month.libraryChanges }}</td>
+                    <td>{{ month.reviewsPublished }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </details>
+        </div>
+      </section>
+      <app-activity-comparison [from]="result.from" [to]="result.to" />
+    }
+  </div>
+</section>

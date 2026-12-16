@@ -247,14 +247,18 @@ public class RateLimitingEndpointsTests
     }
 
     [Fact]
-    public async Task CorsPreflight_RemainsAvailableAfterRateBudgetIsExhausted()
+    public async Task Cors_ExposesRetryAfterAndAllowsPreflightAfterRateBudgetIsExhausted()
     {
         using var factory = new LoginApiFactory();
         using var limited = WithLimits(factory, settings => settings.Global.PermitLimit = 1);
         using var client = limited.CreateClient();
         await AssertStatusAsync(client, "/api/admin/users", HttpStatusCode.Unauthorized);
-        using var rejected = await SendAsync(client, "/api/admin/users");
+        using var limitedRequest = new HttpRequestMessage(HttpMethod.Get, "/api/admin/users");
+        limitedRequest.Headers.Add("Origin", "http://localhost:4200");
+        using var rejected = await client.SendAsync(limitedRequest);
         await AssertRateLimitedAsync(rejected);
+        Assert.Contains("Retry-After", rejected.Headers.GetValues("Access-Control-Expose-Headers")
+            .SelectMany(value => value.Split(',', StringSplitOptions.TrimEntries)));
 
         using var request = new HttpRequestMessage(HttpMethod.Options, "/api/admin/users");
         request.Headers.Add("Origin", "http://localhost:4200");

@@ -1,0 +1,121 @@
+<section class="page-container report-page" aria-labelledby="game-trends-title">
+  <header class="report-header">
+    <app-report-breadcrumb />
+    <h1 id="game-trends-title" class="page-heading text-white">Juegos en tendencia</h1>
+    <p class="note">
+      Los 10 juegos que más personas agregaron a sus bibliotecas públicas. Cada persona cuenta una
+      vez por juego y período.
+    </p>
+  </header>
+  <app-report-period-filter [period]="period" />
+  @let visibleResult = period.result();
+  <app-report-load-state
+    [loading]="period.loading()"
+    message="Cargando juegos en tendencia…"
+    [error]="period.requestError()"
+    [previousScope]="visibleResult ? rangeLabel(visibleResult) : ''"
+    (retry)="period.reload()"
+  />
+
+  <div [attr.aria-busy]="period.loading()">
+    @if (visibleResult; as result) {
+      <app-report-download
+        [path]="period.path"
+        [paused]="period.loading() || !!period.requestError()"
+        [scope]="rangeLabel(result)"
+        [filters]="{ from: result.from, to: result.to }"
+      />
+      <section class="report-sheet report-body game-trends" aria-labelledby="most-added-title">
+        <h2 id="most-added-title">Juegos más agregados</h2>
+        <p class="period">
+          Seleccionado del
+          <time [attr.datetime]="result.from">{{ dateLabel(result.from) }}</time> al
+          <time [attr.datetime]="result.to">{{ dateLabel(result.to) }}</time
+          >.
+        </p>
+        <p class="period">
+          Anterior del
+          <time [attr.datetime]="result.previousFrom">{{ dateLabel(result.previousFrom) }}</time> al
+          <time [attr.datetime]="result.previousTo">{{ dateLabel(result.previousTo) }}</time
+          >.
+        </p>
+        @if (result.games.length) {
+          <p class="note trend-summary">
+            {{ result.games[0].game }} encabeza el ranking con
+            {{ countLabel(result.games[0].currentAdds) }}
+            {{ result.games[0].currentAdds === 1 ? 'persona' : 'personas' }}.
+          </p>
+          <div
+            class="data-table"
+            appReportTableScroll
+            #scroll="reportTableScroll"
+            role="region"
+            aria-label="Ranking de juegos más agregados"
+          >
+            <table>
+              <caption class="sr-only">
+                Personas que agregaron cada juego por período
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Juego</th>
+                  <th scope="col" aria-sort="descending">Actual</th>
+                  <th scope="col">Variación</th>
+                  <th scope="col">Anterior</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of result.games; track row.gameId; let position = $index) {
+                  <tr>
+                    <th scope="row">
+                      <span class="trend-position">#{{ position + 1 }}</span>
+                      <span class="trend-title">{{ row.game }}</span>
+                      <div class="trend-actions">
+                        <button
+                          #preview
+                          type="button"
+                          (click)="openGame(row, preview)"
+                          [attr.aria-label]="'Ver ficha de ' + row.game"
+                        >
+                          Ver ficha
+                        </button>
+                        <a
+                          [routerLink]="['/games/local', row.gameId, 'reviews']"
+                          [attr.aria-label]="'Ver reseñas de ' + row.game"
+                          >Reseñas</a
+                        >
+                      </div>
+                    </th>
+                    <td>{{ countLabel(row.currentAdds) }}</td>
+                    <td>{{ changeLabel(row.currentAdds - row.previousAdds) }}</td>
+                    <td>{{ countLabel(row.previousAdds) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (scroll.hasOverflow()) {
+            <p class="note table-scroll-hint">Desplazá la tabla para ver las demás columnas.</p>
+          }
+          <details #trendChart class="data-table" (toggle)="chartOpen.set(trendChart.open)">
+            <summary>Ver gráfico comparativo</summary>
+            @if (chartOpen()) {
+              <p class="note">Las barras rayadas corresponden al período anterior.</p>
+              <div class="chart" [style.height.px]="80 + result.games.length * 40">
+                <canvas
+                  baseChart
+                  [type]="'bar'"
+                  [data]="chartData()"
+                  [options]="chartOptions"
+                  aria-hidden="true"
+                ></canvas>
+              </div>
+            }
+          </details>
+        } @else {
+          <p class="message" role="status">No se registraron juegos agregados en este período.</p>
+        }
+      </section>
+    }
+  </div>
+</section>

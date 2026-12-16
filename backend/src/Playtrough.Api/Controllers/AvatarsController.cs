@@ -3,6 +3,8 @@ using System.IdentityModel.Tokens.Jwt;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
+using Playtrough.Api.Data;
 using Playtrough.Api.Models;
 using Playtrough.Api.RateLimiting;
 using Playtrough.Api.Services.Contracts;
@@ -49,17 +51,19 @@ public sealed class AvatarsController(IAvatarService avatars) : ControllerBase
 }
 
 [ApiController, Route("api/avatars"), Tags("Users")]
-public sealed class AvatarFilesController(IAvatarStorage storage) : ControllerBase
+public sealed class AvatarFilesController(IAvatarStorage storage, AppDbContext db) : ControllerBase
 {
     /// <summary>Obtener únicamente un avatar procesado por su clave aleatoria pública.</summary>
     [HttpGet("{fileName}"), AllowAnonymous, Produces("image/webp")]
     [ProducesResponseType(typeof(Stream), 200)]
     [ProducesResponseType(404)]
-    public IActionResult Get(string fileName)
+    public async Task<IActionResult> Get(string fileName, CancellationToken ct)
     {
+        if (!await db.Users.AsNoTracking().AnyAsync(user => user.AvatarFileName == fileName && !user.HiddenByModeration, ct))
+            return NotFound();
         var stream = storage.OpenRead(fileName);
         if (stream is null) return NotFound();
-        Response.Headers.CacheControl = "public, max-age=3600";
+        Response.Headers.CacheControl = "no-cache";
         return File(stream, "image/webp");
     }
 }

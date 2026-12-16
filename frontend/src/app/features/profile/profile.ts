@@ -5,12 +5,15 @@ import {
   DestroyRef,
   ElementRef,
   afterNextRender,
+  effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ReportContentComponent } from '../reports/report-content';
 import { Observable, Subject, Subscription, auditTime, finalize } from 'rxjs';
 import { FriendshipButtonComponent } from '../friends/friendship-button';
 import { FriendsPreviewComponent } from '../friends/friends-preview';
@@ -19,6 +22,7 @@ import { RelationshipDto } from '../friends/models/friend';
 import { AuthService } from '../auth/services/auth';
 import { createRateLimitCooldown } from '../auth/rate-limit-cooldown';
 import { UserAvatarComponent } from '../../shared/components/user-avatar/user-avatar';
+import { PremiumBadgeComponent } from '../../shared/components/premium-badge/premium-badge';
 import { MyProfileDto, ProfileDto } from './models/user';
 import { UsersService } from './services/users';
 import { profileError } from './profile-error';
@@ -32,8 +36,10 @@ import { TIMELINE_TEXT } from '../timeline/timeline-text';
 @Component({
   selector: 'app-profile',
   imports: [
+    ReportContentComponent,
     RouterLink,
     UserAvatarComponent,
+    PremiumBadgeComponent,
     FriendshipButtonComponent,
     FriendsPreviewComponent,
     ProfileRestrictionComponent,
@@ -41,6 +47,7 @@ import { TIMELINE_TEXT } from '../timeline/timeline-text';
     TimelineComponent,
   ],
   templateUrl: './profile.html',
+  styleUrls: ['../../shared/components/premium-badge/premium-themes.css', './profile.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProfileComponent {
@@ -55,6 +62,8 @@ export class ProfileComponent {
   private socialRequest?: Subscription;
   private readonly socialRefresh = new Subject<void>();
   private readonly title = viewChild<ElementRef<HTMLHeadingElement>>('title');
+  private readonly editButton = viewChild<ElementRef<HTMLButtonElement>>('editButton');
+  private readonly appearanceRequested = signal(false);
   private request?: Subscription;
   private editor?: DialogRef<ProfileEditResult, ProfileEditComponent>;
   protected readonly own = signal(true);
@@ -71,9 +80,28 @@ export class ProfileComponent {
 
   constructor() {
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
-      const tab = params.get('tab') === 'timeline' ? 'timeline' : 'profile';
+      const editAppearance = params.get('edit') === 'appearance';
+      this.appearanceRequested.set(editAppearance);
+      const tab = !editAppearance && params.get('tab') === 'timeline' ? 'timeline' : 'profile';
       this.tab.set(tab);
       if (tab === 'timeline') this.timelineVisited.set(true);
+    });
+    effect(() => {
+      if (!this.appearanceRequested() || !this.own()) return;
+      const profile = this.profile();
+      const button = this.editButton()?.nativeElement;
+      if (!profile || !('id' in profile) || !button) return;
+      untracked(() => {
+        this.appearanceRequested.set(false);
+        if (profile.premiumTheme) this.edit(button, true);
+        else this.warning.set('La personalización del perfil requiere Premium vigente.');
+        void this.router.navigate([], {
+          relativeTo: this.route,
+          queryParams: { edit: null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        });
+      });
     });
     visibleSocialRefresh()
       .pipe(takeUntilDestroyed())
@@ -228,7 +256,7 @@ export class ProfileComponent {
     });
   }
 
-  protected edit(origin: HTMLButtonElement): void {
+  protected edit(origin: HTMLButtonElement, focusAppearance = false): void {
     const profile = this.profile();
     if (!this.own() || !profile || !('id' in profile) || this.editor) return;
     this.editor = this.dialogs.open<ProfileEditResult, MyProfileDto, ProfileEditComponent>(
@@ -238,7 +266,7 @@ export class ProfileComponent {
         ariaLabelledBy: 'profile-edit-title',
         ariaModal: true,
         backdropClass: 'cdk-overlay-dark-backdrop',
-        autoFocus: 'first-tabbable',
+        autoFocus: focusAppearance ? '[data-selected-theme]' : 'first-tabbable',
         restoreFocus: origin,
         width: 'calc(100vw - 2rem)',
         maxWidth: '36rem',

@@ -30,6 +30,7 @@ public sealed class LibraryListRequest : IValidatableObject
     [FromQuery(Name = "status")] public string? Status { get; init; }
     [FromQuery(Name = "q")] public string? Q { get; init; }
     [FromQuery(Name = "sort")] public string? Sort { get; init; } = "recent";
+    [FromQuery(Name = "deferMetadata")] public bool DeferMetadata { get; init; }
     [FromQuery(Name = "page"), Range(1, int.MaxValue)] public int Page { get; init; } = 1;
     [FromQuery(Name = "pageSize"), Range(1, 40)] public int PageSize { get; init; } = 20;
 

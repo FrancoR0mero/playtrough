@@ -85,10 +85,11 @@ describe('Block user button', () => {
   it('confirms the target username and restores focus on cancel', async () => {
     const f = setup();
     f.click('Bloquear usuario');
-    expect(f.root.textContent).toContain('Se bloqueará al usuario bea. ¿Está seguro?');
+    expect(f.root.textContent).toContain('¿Bloquear a bea?');
+    expect(f.root.textContent).toContain('se eliminará la amistad');
     expect(f.blocks.block).not.toHaveBeenCalled();
     await f.fixture.whenStable();
-    expect(document.activeElement?.getAttribute('data-action')).toBe('confirm-block');
+    expect(document.activeElement?.getAttribute('data-action')).toBe('cancel-block');
     f.click('Cancelar');
     await f.fixture.whenStable();
     expect(document.activeElement?.getAttribute('data-action')).toBe('block-user');

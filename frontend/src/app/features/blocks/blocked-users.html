@@ -40,8 +40,9 @@
           <button
             #unblockButton
             type="button"
-            (click)="confirming.set(row.user.username)"
+            (click)="confirmUnblock(row.user.username)"
             [disabled]="loading() || busy() !== null || cooldown.remaining() > 0"
+            [attr.aria-expanded]="confirming() === row.user.username"
             [attr.aria-label]="'Desbloquear a ' + row.user.username"
             class="ui-button min-h-11 border border-slate-600 px-4 py-2 text-white disabled:opacity-50"
           >
@@ -50,11 +51,14 @@
         </div>
         @if (confirming() === row.user.username) {
           <div
+            #confirmation
             role="group"
+            tabindex="-1"
+            aria-describedby="unblock-consequences"
             [attr.aria-label]="'Confirmar desbloqueo de ' + row.user.username"
             class="mt-4"
           >
-            <p class="max-w-2xl text-sm leading-relaxed text-slate-300">
+            <p id="unblock-consequences" class="max-w-2xl text-sm leading-relaxed text-slate-300">
               ¿Desbloquear a {{ row.user.username }}? Si esa persona también te bloqueó, el acceso
               seguirá restringido.
             </p>

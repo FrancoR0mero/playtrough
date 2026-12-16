@@ -36,6 +36,7 @@ export function createAuthMock() {
       >(),
     clearSession: vi.fn(),
     restoreSession: vi.fn(),
+    requiredTermsVersion: signal<string | null>(null),
     updateCurrentAvatar: vi.fn(),
     currentUser,
     isAuthenticated,

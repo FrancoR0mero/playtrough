@@ -41,6 +41,7 @@ export class RegisterError extends Error {
   constructor(
     readonly fieldErrors: Record<string, string>,
     readonly formError: string | null,
+    readonly code: string | null = null,
   ) {
     super(formError ?? 'Registration failed');
     this.name = 'RegisterError';
@@ -95,6 +96,19 @@ export class AuthService {
 
   readonly currentUser = computed(() => this.session()?.user ?? null);
   readonly isAuthenticated = computed(() => this.session() !== null);
+  readonly requiredTermsVersion = computed(() => this.session()?.requiredTermsVersion ?? null);
+
+  setRequiredTermsVersion(version: string | null): void {
+    const current = this.session();
+    if (!current) return;
+    const updated = { ...current, requiredTermsVersion: version };
+    try {
+      this.storage.save(updated);
+    } catch {
+      // The current session remains usable if browser storage is unavailable.
+    }
+    this.setSession(updated);
+  }
 
   /** Keep the current account name in sync after a persisted profile update. */
   updateCurrentUsername(userId: number, username: string): void {
@@ -299,6 +313,14 @@ export class AuthService {
     return this.http.post<AuthMessage>(`${environment.apiUrl}/auth/resend-confirmation`, payload);
   }
 
+  correctPendingEmail(email: string, newEmail: string, password: string): Observable<AuthMessage> {
+    return this.http.post<AuthMessage>(`${environment.apiUrl}/auth/correct-pending-email`, {
+      email,
+      newEmail: newEmail.trim(),
+      password,
+    });
+  }
+
   resetPassword(
     email: string,
     token: string,
@@ -340,6 +362,15 @@ export class AuthService {
     if (error.status === 401) return new LoginError({}, 'Credenciales incorrectas');
     const problemDetails = error.error as ProblemDetails | null;
     const code = problemDetails?.code ?? problemDetails?.extensions?.code;
+    if (error.status === 403 && code === 'account_suspended') {
+      const { reason, endsAt } = error.error as { reason?: unknown; endsAt?: unknown };
+      const end = typeof endsAt === 'string' ? new Date(endsAt) : null;
+      const date = end && Number.isFinite(end.getTime())
+        ? ' Hasta el ' + new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeStyle: 'short' }).format(end) + '.'
+        : '';
+      return new LoginError({}, 'Tu cuenta está suspendida temporalmente.' + date +
+        (typeof reason === 'string' ? ' Motivo: ' + reason : ''), code);
+    }
     if (error.status === 403 && code === 'email_not_confirmed')
       return new LoginError({}, 'Tenés que confirmar tu email antes de entrar', code);
     if (error.status === 423)
@@ -371,6 +402,9 @@ export class AuthService {
 
   private toRegisterError(error: HttpErrorResponse): RegisterError {
     if (error.status === 400) {
+      const problem = error.error as ProblemDetails | null;
+      if ((problem?.code ?? problem?.extensions?.code) === 'terms_required')
+        return new RegisterError({}, 'Revisá y aceptá los Términos y Condiciones vigentes.', 'terms_required');
       return new RegisterError(
         this.mapValidationErrors(error.error as ValidationProblemDetails),
         null,

@@ -1,0 +1,25 @@
+.theme-sample {
+  position: relative;
+  display: flex;
+  height: 3.25rem;
+  align-items: flex-end;
+  padding: 0.45rem 0.65rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: var(--surface);
+}
+
+.theme-sample-cover {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 57%;
+}
+
+.theme-sample-avatar {
+  position: relative;
+  width: 1.6rem;
+  height: 1.6rem;
+  background: #4b465b;
+  box-shadow: 0 0 0 2px var(--premium-accent, transparent);
+}

@@ -14,6 +14,12 @@
       >Volver al perfil</a
     >
   } @else {
+    <a
+      routerLink="/people"
+      class="mt-3 inline-flex min-h-11 items-center text-slate-300 underline hover:text-white"
+    >
+      Buscar personas
+    </a>
     <div role="tablist" aria-label="Amistades" class="mt-7 flex gap-1 border-b border-white/10">
       @for (item of tabs; track item.id; let index = $index) {
         <button
@@ -78,13 +84,13 @@
       [attr.aria-busy]="loading() || searching()"
     >
       @for (row of items(); track row.user.username) {
-        <li>
+        <li #friendRow>
           <app-friend-row [user]="row.user" [since]="since(row)">
             @if (!username()) {
               <app-friendship-button
                 [username]="row.user.username"
                 [relationship]="relationship(row)"
-                (relationshipChanged)="reconciled(row, $event)"
+                (relationshipChanged)="reconciled(row, $event, friendRow)"
               />
             }
           </app-friend-row>
@@ -113,14 +119,6 @@
           <p>No encontramos amigos con ese nombre.</p>
         } @else {
           <p>Todavía no tenés amigos</p>
-          <p class="mt-2 text-sm text-slate-400">
-            Buscá personas con quienes compartir tu próxima partida.
-          </p>
-          <a
-            routerLink="/people"
-            class="mt-3 inline-flex min-h-11 items-center text-white underline"
-            >Buscar personas</a
-          >
         }
       </div>
     }
