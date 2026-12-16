@@ -1,4 +1,4 @@
-<div class="auth-layout" [class.auth-login]="isLogin()">
+<div class="auth-layout">
   <aside class="auth-story" aria-label="Acerca de Playtrough">
     <h2>Hay mundos por descubrir.<br /><span>Este es tu lugar.</span></h2>
     <p class="auth-story-copy">
@@ -20,18 +20,32 @@
       </svg>
     </div>
     <h1 class="mb-3 text-3xl font-semibold tracking-tight text-white">
-      {{ isLogin() ? 'Iniciar sesión' : registeredEmail() ? 'Revisá tu correo' : 'Crear cuenta' }}
-    </h1>
-
-    <p class="mb-7 text-sm leading-relaxed text-slate-400">
       {{
         isLogin()
-          ? 'Volvé a tu espacio y continuá tu recorrido.'
-          : registeredEmail()
-            ? 'Estás a un paso de comenzar.'
-            : 'Creá tu cuenta y empezá tu recorrido.'
+          ? 'Iniciar sesión'
+          : correctingEmail()
+            ? 'Corregir correo'
+            : registeredEmail()
+              ? 'Revisá tu correo'
+              : 'Crear cuenta'
       }}
-    </p>
+    </h1>
+
+    @if (correctingEmail()) {
+      <p class="mb-7 text-sm leading-relaxed text-slate-400">
+        Ingresá la dirección correcta y la contraseña de tu registro.
+      </p>
+    } @else if (isLogin() || !registeredEmail()) {
+      <p class="auth-switch mb-5 flex flex-wrap items-center gap-x-2 text-sm text-slate-300">
+        {{ isLogin() ? '¿No tenés cuenta?' : '¿Ya tenés cuenta?' }}
+        <a
+          [routerLink]="isLogin() ? '/auth/register' : '/auth/login'"
+          [queryParams]="returnUrl() ? { returnUrl: returnUrl() } : {}"
+          class="rounded text-indigo-300 focus-visible:outline-2 focus-visible:outline-accent"
+          >{{ isLogin() ? 'Crear cuenta' : 'Iniciar sesión' }}</a
+        >
+      </p>
+    }
     @if (isLogin()) {
       @if (passwordUpdated()) {
         <p
@@ -118,7 +132,8 @@
         </div>
         <button
           type="submit"
-          [disabled]="loginForm.invalid || submitting() || rateLimit().remaining() > 0"
+          aria-labelledby="login-submit-label"
+          [disabled]="submitting() || rateLimit().remaining() > 0"
           class="ui-button flex w-full items-center justify-center gap-2 rounded-md bg-accent px-4 py-2 font-semibold text-white transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
         >
           @if (submitting()) {
@@ -127,7 +142,7 @@
               class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white motion-reduce:animate-none"
             ></span>
           }
-          <span role="status">{{
+          <span id="login-submit-label" role="status">{{
             submitting()
               ? 'Ingresando…'
               : rateLimit().remaining() > 0
@@ -142,12 +157,80 @@
         >¿Olvidaste tu contraseña?</a
       >
     } @else if (registeredEmail(); as email) {
-      <p role="status" class="mb-6 text-slate-200">
-        Te enviamos un link de confirmación a
-        <strong class="break-all text-white">{{ email }}</strong
-        >. Abrilo para activar tu cuenta. Revisá también la carpeta de spam.
-      </p>
-      <app-resend-confirmation [email]="email" [editable]="false" buttonLabel="Reenviar correo" />
+      @if (correctingEmail()) {
+        <form
+          [formGroup]="correctionForm"
+          (ngSubmit)="submitEmailCorrection()"
+          class="space-y-4"
+          [attr.aria-busy]="submitting()"
+        >
+          <div>
+            <label for="corrected-email" class="block">Correo correcto</label>
+            <input
+              id="corrected-email"
+              type="email"
+              formControlName="newEmail"
+              autocomplete="email"
+              required
+              [readOnly]="submitting()"
+              class="ui-input w-full rounded-md border border-slate-600 bg-transparent px-3 py-2 text-white"
+            />
+          </div>
+          <div>
+            <label for="correction-password" class="block">Contraseña de tu registro</label>
+            <input
+              id="correction-password"
+              type="password"
+              formControlName="currentPassword"
+              autocomplete="current-password"
+              required
+              [readOnly]="submitting()"
+              class="ui-input w-full rounded-md border border-slate-600 bg-transparent px-3 py-2 text-white"
+            />
+          </div>
+          @if (correctionRateLimit.message() ?? correctionError(); as message) {
+            <p role="alert" class="text-sm text-red-400">{{ message }}</p>
+          }
+          <button
+            type="submit"
+            [disabled]="
+              correctionForm.invalid || submitting() || correctionRateLimit.remaining() > 0
+            "
+            class="ui-button w-full rounded-md bg-accent px-4 py-2 font-semibold text-white disabled:opacity-50"
+          >
+            {{
+              submitting()
+                ? 'Guardando…'
+                : correctionRateLimit.remaining() > 0
+                  ? 'Reintentar en ' + correctionRateLimit.remaining() + ' s'
+                  : 'Guardar correo y enviar enlace'
+            }}
+          </button>
+          <button
+            type="button"
+            class="ui-button min-h-11 text-indigo-300 underline"
+            [disabled]="submitting()"
+            (click)="toggleEmailCorrection(false)"
+          >
+            Cancelar
+          </button>
+        </form>
+      } @else {
+        <p role="status" class="mb-6 text-slate-200">
+          Te enviamos un enlace de confirmación a
+          <strong class="break-all text-white">{{ email }}</strong
+          >. Abrilo para activar tu cuenta. Revisá también la carpeta de spam.
+        </p>
+        <app-resend-confirmation [email]="email" [editable]="false" buttonLabel="Reenviar correo" />
+        <button
+          id="correct-email"
+          type="button"
+          class="ui-button mt-4 min-h-11 text-indigo-300 underline"
+          (click)="toggleEmailCorrection(true)"
+        >
+          Corregir correo
+        </button>
+      }
       <a
         routerLink="/auth/login"
         [queryParams]="returnUrl() ? { returnUrl: returnUrl() } : {}"
@@ -156,13 +239,22 @@
         Ir a iniciar sesión
       </a>
     } @else {
-      <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate class="space-y-5">
+      <form
+        [formGroup]="form"
+        (ngSubmit)="onSubmit()"
+        novalidate
+        class="space-y-5"
+        [attr.aria-busy]="submitting()"
+      >
         <div>
           <label for="email" class="mb-1 block text-sm font-medium text-slate-200">Email</label>
           <input
             id="email"
             type="email"
             formControlName="email"
+            required
+            [readOnly]="submitting()"
+            (input)="clearFieldError('email')"
             [attr.aria-invalid]="fieldError('email') ? 'true' : null"
             [attr.aria-describedby]="fieldError('email') ? 'register-email-error' : null"
             autocomplete="email"
@@ -184,6 +276,9 @@
             id="username"
             type="text"
             formControlName="username"
+            required
+            [readOnly]="submitting()"
+            (input)="clearFieldError('username')"
             [attr.aria-invalid]="fieldError('username') ? 'true' : null"
             [attr.aria-describedby]="fieldError('username') ? 'register-username-error' : null"
             autocomplete="username"
@@ -201,20 +296,36 @@
           <label for="password" class="mb-1 block text-sm font-medium text-slate-200">
             Contraseña
           </label>
-          <input
-            id="password"
-            [attr.aria-invalid]="fieldError('password') ? 'true' : null"
-            [attr.aria-describedby]="
-              fieldError('password')
-                ? 'register-password-rules register-password-error'
-                : 'register-password-rules'
-            "
-            type="password"
-            formControlName="password"
-            autocomplete="new-password"
-            placeholder="••••••••"
-            class="ui-input w-full rounded-md border border-slate-600 bg-transparent px-3 py-2 text-white outline-none transition focus:border-accent"
-          />
+          <div
+            class="password-field flex rounded-md border border-slate-600 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/50"
+          >
+            <input
+              id="password"
+              [attr.aria-invalid]="fieldError('password') ? 'true' : null"
+              [attr.aria-describedby]="
+                fieldError('password')
+                  ? 'register-password-rules register-password-error'
+                  : 'register-password-rules'
+              "
+              [type]="showPassword() ? 'text' : 'password'"
+              formControlName="password"
+              autocomplete="new-password"
+              required
+              [readOnly]="submitting()"
+              (input)="clearFieldError('password')"
+              class="ui-input min-w-0 flex-1 rounded-md bg-transparent px-3 py-2 text-white outline-none"
+            />
+            <button
+              type="button"
+              (click)="showPassword.set(!showPassword())"
+              [attr.aria-pressed]="showPassword()"
+              aria-controls="password"
+              [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+              class="ui-button rounded-md px-3 text-sm text-slate-200 hover:text-white focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              {{ showPassword() ? 'Ocultar' : 'Mostrar' }}
+            </button>
+          </div>
           @if (fieldError('password'); as passwordError) {
             <p id="register-password-error" role="alert" class="mt-1 text-sm text-red-400">
               {{ passwordError }}
@@ -225,9 +336,43 @@
           </p>
         </div>
 
+        @let version = registrationTermsVersion();
+        @let missingConsent = version && submitAttempted() && !canRegisterWithTerms();
+        <div class="rounded-md border border-slate-600 px-3 py-2 text-sm text-slate-200">
+          <label for="accept-terms" class="flex min-h-11 cursor-pointer items-center gap-3">
+            <input
+              id="accept-terms"
+              type="checkbox"
+              required
+              class="h-4 w-4 shrink-0 accent-accent disabled:cursor-not-allowed"
+              [disabled]="!version || submitting()"
+              [checked]="!!version && acceptedTerms() === version"
+              [attr.aria-invalid]="missingConsent ? 'true' : null"
+              [attr.aria-describedby]="missingConsent ? 'register-terms-error' : null"
+              (change)="acceptedTerms.set($any($event.target).checked ? version : null)"
+            />
+            Leí y acepto los Términos y Condiciones (obligatorio)
+          </label>
+        </div>
+        @if (missingConsent) {
+          <p id="register-terms-error" role="alert" class="text-sm text-red-400">
+            Aceptá los Términos y Condiciones para crear tu cuenta.
+          </p>
+        }
+        @if (terms.isLoading()) {
+          <p role="status" class="text-sm text-slate-300">Cargando los términos del registro…</p>
+        } @else if (!version) {
+          <p role="alert" class="text-sm text-red-400">
+            No pudimos cargar los términos del registro.
+          </p>
+          <button type="button" class="ui-button px-3 underline" (click)="terms.reload()">
+            Reintentar
+          </button>
+        }
+
         <button
           type="submit"
-          [disabled]="form.invalid || submitting() || rateLimit().remaining() > 0"
+          [disabled]="submitting() || rateLimit().remaining() > 0 || !version"
           class="ui-button w-full rounded-md bg-accent px-4 py-2 font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {{
@@ -266,17 +411,17 @@
         <app-resend-confirmation [email]="confirmationEmail()" [editable]="!confirmationEmail()" />
       </div>
     }
-    @if (isLogin() || !registeredEmail()) {
-      <p class="auth-switch mt-6 text-center text-sm text-slate-300">
-        {{ isLogin() ? '¿No tenés cuenta?' : '¿Ya tenés cuenta?' }}
-        <a
-          [routerLink]="isLogin() ? '/auth/register' : '/auth/login'"
-          [queryParams]="returnUrl() ? { returnUrl: returnUrl() } : {}"
-          class="ml-1 rounded text-indigo-300 underline underline-offset-4 hover:text-indigo-200 focus-visible:outline-2 focus-visible:outline-accent"
-        >
-          {{ isLogin() ? 'Crear cuenta' : 'Iniciar sesión' }}
-        </a>
-      </p>
-    }
+    <nav
+      aria-label="Información y ayuda"
+      class="mt-5 flex flex-wrap justify-center gap-x-4 text-sm"
+    >
+      <a class="py-2" routerLink="/terminos-y-condiciones" target="_blank" rel="noopener"
+        >Términos y Condiciones</a
+      >
+      <a class="py-2" routerLink="/politica-de-privacidad" target="_blank" rel="noopener"
+        >Política de Privacidad</a
+      >
+      <a class="py-2" routerLink="/preguntas-frecuentes">Preguntas frecuentes</a>
+    </nav>
   </section>
 </div>

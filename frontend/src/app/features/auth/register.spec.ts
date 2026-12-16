@@ -6,6 +6,7 @@ import type { RegisterResponse } from './models/register';
 import { RegisterComponent } from './register';
 import { AuthService, RegisterError } from './services/auth';
 import { TokenStorageService } from './services/token-storage';
+import { TermsService } from './services/terms';
 
 describe('Registration form', () => {
   let fixture: ComponentFixture<RegisterComponent>;
@@ -29,7 +30,11 @@ describe('Registration form', () => {
     vi.useRealTimers();
   });
 
-  async function render(returnUrl: string | null = null) {
+  async function render(
+    returnUrl: string | null = null,
+    version: string | null = null,
+    registrationVersion?: string,
+  ) {
     const params = convertToParamMap(returnUrl ? { returnUrl } : {});
     TestBed.configureTestingModule({
       imports: [RegisterComponent],
@@ -37,6 +42,10 @@ describe('Registration form', () => {
         provideRouter([]),
         { provide: AuthService, useValue: auth },
         { provide: TokenStorageService, useValue: storage },
+        {
+          provide: TermsService,
+          useValue: { read: () => of({ version, registrationVersion }) },
+        },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -67,10 +76,15 @@ describe('Registration form', () => {
       .dispatchEvent(new Event('submit', { cancelable: true }));
     fixture.detectChanges();
   }
+  function acceptTerms() {
+    fixture.nativeElement.querySelector('#accept-terms').click();
+    fixture.detectChanges();
+  }
   function register() {
     input('email', 'ana@example.com');
     input('username', 'ana');
     input('password', 'Str0ngPass123');
+    acceptTerms();
     submit();
     response.next({
       id: 1,
@@ -82,6 +96,30 @@ describe('Registration form', () => {
     response.complete();
     fixture.detectChanges();
   }
+
+  it.each([
+    { version: null, registrationVersion: 'draft-1', expected: 'draft-1' },
+    { version: 'v2', registrationVersion: 'v2', expected: 'v2' },
+    { version: null, registrationVersion: undefined, expected: 'draft-1' },
+  ])(
+    'pide una aceptación explícita con versión publicada $version y de registro $registrationVersion',
+    async ({ version, registrationVersion, expected }) => {
+      await render(null, version, registrationVersion);
+      input('email', 'ana@example.com');
+      input('username', 'ana');
+      input('password', 'Str0ngPass123');
+      const checkbox: HTMLInputElement =
+        fixture.nativeElement.querySelector('input[type="checkbox"]');
+      expect(checkbox.checked).toBe(false);
+      submit();
+      expect(auth.register).not.toHaveBeenCalled();
+      acceptTerms();
+      submit();
+      expect(auth.register).toHaveBeenCalledWith(
+        expect.objectContaining({ acceptedTermsVersion: expected }),
+      );
+    },
+  );
 
   it.each([null, '/library?tab=playing'])(
     'Register_WithSuccess_ShowsEmailWithoutSessionOrNavigationAndPreservesLoginReturnUrl: %s',
@@ -140,6 +178,7 @@ describe('Registration form', () => {
     input('email', 'ana@example.com');
     input('username', 'ana');
     input('password', 'Str0ngPass123');
+    acceptTerms();
     submit();
     // Act
     response.error(new RegisterError({}, 'El email ya está registrado.'));

@@ -145,7 +145,7 @@ describe('Library section inside the game detail modal', () => {
       fixture.detectChanges();
       expect(element('[data-library-status]')?.textContent).toBe(label);
       expect(element('[role="status"]')?.textContent).toContain('Agregado a tu biblioteca');
-      expect(button('save-library').disabled).toBe(false);
+      expect(button('save-library').disabled).toBe(true);
       expect(changed).toHaveBeenCalledExactlyOnceWith({ type: 'added', gameId: 17, entry });
     },
   );
@@ -197,14 +197,28 @@ describe('Library section inside the game detail modal', () => {
     });
   });
 
-  it('allows submitting the current status to update its date', () => {
+  it('requires another status before editing the date or saving', () => {
     existing();
-    click('toggle-date');
-    chooseDate('2026-10-27');
+    expect(button('toggle-date').disabled).toBe(true);
+    expect(button('save-library').disabled).toBe(true);
     click('save-library');
-    const request = http.expectOne(`${url}/17/status`);
-    expect(request.request.body).toEqual({ status: 'playing', occurredOn: '2026-10-27' });
-    request.flush(ENTRY);
+    http.expectNone(`${url}/17/status`);
+  });
+
+  it('shows the earliest date and associates an earlier date error with the input', () => {
+    existing();
+    click('choose-backlog');
+    click('toggle-date');
+    expect(element('input[type="date"]')?.getAttribute('min')).toBe(ENTRY.statusChangedOn);
+    chooseDate('2026-10-26');
+    click('save-library');
+    expect(element('#library-date-error')?.textContent).toContain('27/10/2026');
+    expect(element('input[type="date"]')?.getAttribute('aria-invalid')).toBe('true');
+    expect(element('input[type="date"]')?.getAttribute('aria-describedby')).toContain(
+      'library-date-error',
+    );
+    expect(document.activeElement).toBe(element('input[type="date"]'));
+    http.expectNone(`${url}/17/status`);
   });
 
   it('confirms removal inline, cancel makes no request, then removes and announces success', () => {
@@ -267,8 +281,10 @@ describe('Library section inside the game detail modal', () => {
 
   it.each(['status', 'remove'])('returns to absence after not_in_library during %s', (action) => {
     existing();
-    if (action === 'status') click('save-library');
-    else {
+    if (action === 'status') {
+      click('choose-backlog');
+      click('save-library');
+    } else {
       click('remove-library');
       click('confirm-remove');
     }
@@ -297,6 +313,7 @@ describe('Library section inside the game detail modal', () => {
 
   it('keeps a failed conflict reload retryable and can resolve absence', () => {
     existing();
+    click('choose-backlog');
     click('save-library');
     fail(http.expectOne(`${url}/17/status`), 'concurrent_modification', 409);
     http.expectOne(`${url}/games/17`).error(new ProgressEvent('error'));
@@ -309,6 +326,7 @@ describe('Library section inside the game detail modal', () => {
 
   it('shows a generic network failure on a mutation without a success event', () => {
     existing();
+    click('choose-backlog');
     click('save-library');
     http.expectOne(`${url}/17/status`).error(new ProgressEvent('error'));
     fixture.detectChanges();
@@ -328,6 +346,7 @@ describe('Library section inside the game detail modal', () => {
     existing();
     const operation = new Subject<LibraryEntryDto>();
     vi.spyOn(service, 'changeStatus').mockReturnValueOnce(operation);
+    click('choose-backlog');
     click('save-library');
     operation.error(
       new RateLimitError(
@@ -346,7 +365,7 @@ describe('Library section inside the game detail modal', () => {
     expect(button('save-library').disabled).toBe(false);
     http.expectNone(`${url}/17/status`);
     click('save-library');
-    http.expectOne(`${url}/17/status`).flush(ENTRY);
+    http.expectOne(`${url}/17/status`).flush({ ...ENTRY, status: 'backlog' });
     fixture.detectChanges();
     expect(element('[role="alert"]')).toBeNull();
   });
@@ -397,7 +416,10 @@ describe('Library section inside the game detail modal', () => {
       if (action === 'add') {
         missing();
         click('choose-playing');
-      } else existing();
+      } else {
+        existing();
+        if (action === 'save') click('choose-backlog');
+      }
       if (action !== 'remove') click('save-library');
       else {
         click('remove-library');

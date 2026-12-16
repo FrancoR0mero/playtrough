@@ -13,7 +13,7 @@ public sealed class ProfileExceptionMiddleware(RequestDelegate next)
             {
                 "user_not_found" => 404,
                 "avatar_too_large" => 413,
-                "profile_restricted" or "history_restricted" => 403,
+                "profile_restricted" or "history_restricted" or "premium_required" => 403,
                 "username_taken" or "username_change_too_soon" or "concurrent_modification" => 409,
                 _ => 400,
             };

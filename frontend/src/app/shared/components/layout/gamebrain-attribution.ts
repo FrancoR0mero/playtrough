@@ -9,7 +9,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
         href="https://gamebrain.co/api"
         target="_blank"
         rel="noopener noreferrer"
-        class="rounded text-slate-300 underline underline-offset-4 hover:text-white"
+        class="whitespace-nowrap rounded text-slate-300 underline underline-offset-4 hover:text-white"
         >Video Games API</a
       >
     </p>

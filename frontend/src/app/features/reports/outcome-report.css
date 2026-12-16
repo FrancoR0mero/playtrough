@@ -1,0 +1,64 @@
+.outcome-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.85rem 1.1rem;
+  padding-block: 0.9rem;
+}
+
+.outcome-totals dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.outcome-totals dd {
+  font-size: 1.4rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.outcome-totals dd.note,
+.funnel small {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.funnel {
+  display: grid;
+  gap: 0.8rem;
+  margin-block: 1rem 0.35rem;
+}
+
+.funnel li > div:first-child {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.funnel strong {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.funnel-track {
+  height: 0.55rem;
+  margin-top: 0.3rem;
+  border-radius: 0.3rem;
+  background: var(--surface-raised);
+}
+
+.funnel-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #a78bfa;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.table-scroll table {
+  min-width: 19rem;
+}

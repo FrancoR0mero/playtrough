@@ -18,6 +18,12 @@ export class UsersService {
     return this.http.get<MyProfileDto>(`${this.url}/me`);
   }
 
+  closeAccount(password: string) {
+    return this.http.post<{ premiumCancellationPending: boolean }>(`${this.url}/me/close`, {
+      password,
+    });
+  }
+
   getPrivacy() {
     return this.http.get<PrivacyDto>(`${this.url}/me/privacy`);
   }

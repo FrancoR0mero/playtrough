@@ -21,7 +21,8 @@ public sealed class RateLimitIdentityMiddleware(RequestDelegate next, IOptions<R
         if (settings.Value.Enabled &&
             (policy is null || policy is RateLimitPolicies.Catalog or RateLimitPolicies.ReviewsWrite or RateLimitPolicies.ProfileWrite
                 or RateLimitPolicies.FriendsWrite or RateLimitPolicies.UserSearch or RateLimitPolicies.TimelineRead
-                or RateLimitPolicies.TimelineWrite or RateLimitPolicies.ReactionsWrite or RateLimitPolicies.CommentsWrite) &&
+                or RateLimitPolicies.TimelineWrite or RateLimitPolicies.ReactionsWrite or RateLimitPolicies.CommentsWrite
+                or RateLimitPolicies.ReportsWrite) &&
             endpoint?.Metadata.GetMetadata<DisableRateLimitingAttribute>() is null)
         {
             // Never read an unvalidated token's subject. The real JWT handler validates

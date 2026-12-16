@@ -55,7 +55,7 @@ public sealed class FriendService(AppDbContext db, ILookupNormalizer normalizer,
             throw;
         }
         await events.PublishAsync(new FriendRequestSent(request.Id, senderId, receiver.Id, request.CreatedAt), CancellationToken.None);
-        return new(request.Id, "pending", new(receiver.UserName!, AvatarUrls.FromFile(receiver.AvatarFileName)), request.CreatedAt);
+        return new(request.Id, "pending", new(receiver.UserName!, receiver.HiddenByModeration ? null : AvatarUrls.FromFile(receiver.AvatarFileName)), request.CreatedAt);
     }
 
     public async Task<AcceptedFriendDto> AcceptAsync(int userId, int requestId, CancellationToken ct = default)
@@ -70,7 +70,7 @@ public sealed class FriendService(AppDbContext db, ILookupNormalizer normalizer,
                 await EnsureNotBlockedAsync(request.SenderId, request.ReceiverId, true, ct);
                 var sender = await db.Users.AsNoTracking().SingleAsync(u => u.Id == request.SenderId, ct);
                 if (request.Status == FriendRequestStatus.Accepted)
-                    return (new AcceptedFriendDto(new(sender.UserName!, AvatarUrls.FromFile(sender.AvatarFileName)), request.RespondedAt!.Value), (FriendRequestAccepted?)null);
+                    return (new AcceptedFriendDto(new(sender.UserName!, sender.HiddenByModeration ? null : AvatarUrls.FromFile(sender.AvatarFileName)), request.RespondedAt!.Value), (FriendRequestAccepted?)null);
                 if (request.Status != FriendRequestStatus.Pending) throw new FriendException("request_not_pending");
                 var now = time.GetUtcNow().UtcDateTime;
                 await db.FriendRequests.Where(r => r.Id == requestId).ExecuteUpdateAsync(update =>
@@ -79,7 +79,7 @@ public sealed class FriendService(AppDbContext db, ILookupNormalizer normalizer,
                 db.Friendships.Add(new Friendship { UserLowId = low, UserHighId = high, CreatedAt = now });
                 var accepted = new FriendRequestAccepted(requestId, request.SenderId, userId, now);
                 await OutboxEvents.SaveAsync(db, requestId, accepted, now, ct);
-                return (new AcceptedFriendDto(new(sender.UserName!, AvatarUrls.FromFile(sender.AvatarFileName)), now),
+                return (new AcceptedFriendDto(new(sender.UserName!, sender.HiddenByModeration ? null : AvatarUrls.FromFile(sender.AvatarFileName)), now),
                     (FriendRequestAccepted?)accepted);
             }, ct);
         }
@@ -91,7 +91,7 @@ public sealed class FriendService(AppDbContext db, ILookupNormalizer normalizer,
             if (current.Status != FriendRequestStatus.Accepted ||
                 !await db.Friendships.AnyAsync(f => f.UserLowId == low && f.UserHighId == high, ct)) throw;
             var sender = await db.Users.AsNoTracking().SingleAsync(u => u.Id == current.SenderId, ct);
-            return new(new(sender.UserName!, AvatarUrls.FromFile(sender.AvatarFileName)), current.RespondedAt!.Value);
+            return new(new(sender.UserName!, sender.HiddenByModeration ? null : AvatarUrls.FromFile(sender.AvatarFileName)), current.RespondedAt!.Value);
         }
         if (outcome.Event is { } accepted) await events.PublishAsync(accepted, CancellationToken.None);
         return outcome.Result;
@@ -139,7 +139,7 @@ public sealed class FriendService(AppDbContext db, ILookupNormalizer normalizer,
                     join user in db.Users on (friendship.UserLowId == userId ? friendship.UserHighId : friendship.UserLowId) equals user.Id
                     where user.EmailConfirmed && !db.UserBlocks.Any(b =>
                         b.BlockerId == viewer && b.BlockedId == user.Id || b.BlockerId == user.Id && b.BlockedId == viewer)
-                    select new { user.Id, user.UserName, user.NormalizedUserName, user.AvatarFileName, friendship.CreatedAt };
+                    select new { user.Id, user.UserName, user.NormalizedUserName, AvatarFileName = user.HiddenByModeration ? null : user.AvatarFileName, friendship.CreatedAt };
         if (!string.IsNullOrWhiteSpace(q))
         {
             var pattern = "%" + LikePattern.Escape(normalizer.NormalizeName(q.Trim())) + "%";
@@ -160,7 +160,7 @@ public sealed class FriendService(AppDbContext db, ILookupNormalizer normalizer,
                     where user.EmailConfirmed && !db.UserBlocks.Any(b =>
                         b.BlockerId == userId && b.BlockedId == user.Id || b.BlockerId == user.Id && b.BlockedId == userId)
                     orderby request.CreatedAt descending, request.Id descending
-                    select new { request.Id, user.UserName, user.AvatarFileName, request.CreatedAt };
+                    select new { request.Id, user.UserName, AvatarFileName = user.HiddenByModeration ? null : user.AvatarFileName, request.CreatedAt };
         var rows = await query.Skip(skip).Take(page.PageSize + 1).ToListAsync(ct);
         return new(rows.Take(page.PageSize).Select(row => new FriendRequestDto(row.Id, new(row.UserName!, AvatarUrls.FromFile(row.AvatarFileName)), row.CreatedAt)).ToArray(),
             page.Page, page.PageSize, rows.Count > page.PageSize);

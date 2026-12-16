@@ -43,5 +43,5 @@ internal sealed class ReviewReactionTarget(AppDbContext db, int gameId) : IReact
         return new(ReactionService.Name(result.MyReaction), result.LikeCount, result.DislikeCount);
     }
 
-    private IQueryable<Review> ForGame(long id) => db.Reviews.Where(review => review.Id == id && review.GameId == gameId);
+    private IQueryable<Review> ForGame(long id) => db.Reviews.Where(review => review.Id == id && review.GameId == gameId && !review.HiddenByModeration);
 }

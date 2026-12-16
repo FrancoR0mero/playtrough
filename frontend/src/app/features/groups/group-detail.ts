@@ -1,6 +1,16 @@
 import { Dialog, DialogModule } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, Subject, switchMap } from 'rxjs';
@@ -8,6 +18,7 @@ import { GroupConfirmation, GroupConfirmationComponent } from './group-confirmat
 import { GroupChatComponent } from './group-chat';
 import { GroupClassificationSummaryComponent } from './group-classification-summary';
 import { GroupPeopleComponent } from './group-people';
+import { groupFilterQuery, readGroupFilters } from './group-list-query';
 import { GroupReviewsComponent } from './group-reviews';
 import { GroupProfile, GroupsApi } from './groups-api';
 
@@ -30,7 +41,16 @@ export class GroupDetailComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+  private readonly membershipNotice = viewChild<ElementRef<HTMLElement>>('membershipNotice');
+  private readonly membershipError = viewChild<ElementRef<HTMLElement>>('membershipError');
   private readonly reload = new Subject<void>();
+  private focusOnLoad = false;
+  protected readonly listQuery = toSignal(
+    this.route.queryParamMap.pipe(map((params) => groupFilterQuery(readGroupFilters(params)))),
+    { requireSync: true },
+  );
 
   protected readonly group = signal<GroupProfile | null>(null);
   protected readonly error = signal('');
@@ -51,6 +71,7 @@ export class GroupDetailComponent {
     this.route.paramMap
       .pipe(
         switchMap((params) => {
+          this.focusOnLoad = true;
           this.pending.set(false);
           this.status.set('');
           this.actionError.set('');
@@ -75,15 +96,26 @@ export class GroupDetailComponent {
         }),
         takeUntilDestroyed(),
       )
-      .subscribe((group) => this.group.set(group));
+      .subscribe((group) => {
+        this.group.set(group);
+        if (!this.focusOnLoad) return;
+        this.focusOnLoad = false;
+        if (
+          this.tab() === 'chat' &&
+          (group?.membership === 'member' || group?.membership === 'owner')
+        )
+          return;
+        afterNextRender(() => this.heading()?.nativeElement.focus(), { injector: this.injector });
+      });
   }
 
   protected refresh(): void {
     if (!this.pending()) this.reload.next();
   }
 
-  protected join(group: GroupProfile): void {
+  protected join(group: GroupProfile, origin: HTMLButtonElement): void {
     if (this.pending()) return;
+    const focused = origin.ownerDocument.activeElement === origin;
     this.pending.set(true);
     this.actionError.set('');
     this.api
@@ -95,8 +127,13 @@ export class GroupDetailComponent {
           this.pending.set(false);
           this.group.set({ ...group, membership: status });
           this.status.set(status === 'pending' ? 'Solicitud enviada.' : 'Te uniste al grupo.');
+          if (focused) this.focusMembershipResult(origin, this.membershipNotice);
         },
-        error: (response: HttpErrorResponse) => this.failed(group.id, response),
+        error: (response: HttpErrorResponse) => {
+          this.failed(group.id, response);
+          if (focused && this.group()?.id === group.id)
+            this.focusMembershipResult(origin, this.membershipError);
+        },
       });
   }
 
@@ -119,6 +156,7 @@ export class GroupDetailComponent {
         data,
         ariaLabelledBy: 'group-confirmation-title',
         ariaDescribedBy: 'group-confirmation-description',
+        autoFocus: '[data-action="cancel"]',
       })
       .closed.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((confirmed) => {
@@ -138,6 +176,7 @@ export class GroupDetailComponent {
         },
         ariaLabelledBy: 'group-confirmation-title',
         ariaDescribedBy: 'group-confirmation-description',
+        autoFocus: '[data-action="cancel"]',
       })
       .closed.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((confirmed) => {
@@ -150,7 +189,10 @@ export class GroupDetailComponent {
           .subscribe({
             next: () => {
               if (this.group()?.id === group.id)
-                void this.router.navigate(['/groups'], { replaceUrl: true });
+                void this.router.navigate(['/groups'], {
+                  replaceUrl: true,
+                  queryParams: this.listQuery(),
+                });
             },
             error: (response: HttpErrorResponse) => {
               if (this.group()?.id !== group.id) return;
@@ -175,10 +217,24 @@ export class GroupDetailComponent {
           if (this.group()?.id !== id) return;
           this.pending.set(false);
           this.status.set(cancelling ? 'Solicitud cancelada.' : 'Saliste del grupo.');
+          this.focusOnLoad = true;
           this.refresh();
         },
         error: (response: HttpErrorResponse) => this.failed(id, response),
       });
+  }
+
+  private focusMembershipResult(
+    origin: HTMLButtonElement,
+    target: () => ElementRef<HTMLElement> | undefined,
+  ): void {
+    afterNextRender(
+      () => {
+        const { activeElement, body } = origin.ownerDocument;
+        if (activeElement === origin || activeElement === body) target()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   private failed(id: number, response: HttpErrorResponse): void {

@@ -14,6 +14,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<RoleChangeLog> RoleChangeLogs => Set<RoleChangeLog>();
     public DbSet<Game> Games => Set<Game>();
     public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<ReviewPublicationEvent> ReviewPublicationEvents => Set<ReviewPublicationEvent>();
     public DbSet<ReviewReaction> ReviewReactions => Set<ReviewReaction>();
     public DbSet<FriendRequest> FriendRequests => Set<FriendRequest>();
     public DbSet<UserBlock> UserBlocks => Set<UserBlock>();
@@ -37,12 +38,56 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
+    public DbSet<ContentReport> ContentReports => Set<ContentReport>();
+    public DbSet<ModerationCase> ModerationCases => Set<ModerationCase>();
+    public DbSet<ModerationPolicyVersion> ModerationPolicyVersions => Set<ModerationPolicyVersion>();
+    public DbSet<ModerationAnalysis> ModerationAnalyses => Set<ModerationAnalysis>();
+    public DbSet<ModerationDecision> ModerationDecisions => Set<ModerationDecision>();
+    public DbSet<ModerationAppeal> ModerationAppeals => Set<ModerationAppeal>();
+    public DbSet<UserSanction> UserSanctions => Set<UserSanction>();
+    public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();
+    public DbSet<UserSubscription> UserSubscriptions => Set<UserSubscription>();
+    public DbSet<SubscriptionOperation> SubscriptionOperations => Set<SubscriptionOperation>();
+    public DbSet<PaymentWebhookReceipt> PaymentWebhookReceipts => Set<PaymentWebhookReceipt>();
+    public DbSet<PaymentRecord> PaymentRecords => Set<PaymentRecord>();
+    public DbSet<SubscriptionPaymentRefund> SubscriptionPaymentRefunds => Set<SubscriptionPaymentRefund>();
+    public DbSet<SubscriptionStateHistory> SubscriptionStateHistory => Set<SubscriptionStateHistory>();
+    public DbSet<PlanBenefit> PlanBenefits => Set<PlanBenefit>();
+    public DbSet<RecommendationGeneration> RecommendationGenerations => Set<RecommendationGeneration>();
+    public DbSet<RecommendationUsage> RecommendationUsage => Set<RecommendationUsage>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<TermsAcceptance>(entity =>
+        {
+            entity.ToTable("TermsAcceptances");
+            entity.HasKey(item => new { item.UserId, item.Version });
+            entity.Property(item => item.Version).HasMaxLength(64);
+            entity.Property(item => item.AcceptedAt).HasConversion(LibraryConversions.Utc);
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.ApplyConfiguration(new ContentReportConfiguration());
+        builder.ApplyConfiguration(new ModerationCaseConfiguration());
+        builder.ApplyConfiguration(new ModerationAnalysisConfiguration());
+        builder.ApplyConfiguration(new ModerationPolicyConfiguration());
+        builder.ApplyConfiguration(new ModerationDecisionConfiguration());
+        builder.ApplyConfiguration(new ModerationAppealConfiguration());
+        builder.ApplyConfiguration(new UserSanctionConfiguration());
+        builder.ApplyConfiguration(new SubscriptionPlanConfiguration(Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite"));
+        builder.ApplyConfiguration(new PlanBenefitConfiguration());
+        builder.ApplyConfiguration(new UserSubscriptionConfiguration());
+        builder.ApplyConfiguration(new SubscriptionOperationConfiguration());
+        builder.ApplyConfiguration(new PaymentWebhookReceiptConfiguration());
+        builder.ApplyConfiguration(new PaymentRecordConfiguration());
+        builder.ApplyConfiguration(new SubscriptionPaymentRefundConfiguration());
+        builder.ApplyConfiguration(new SubscriptionStateHistoryConfiguration());
+        builder.ApplyConfiguration(new RecommendationGenerationConfiguration());
+        builder.ApplyConfiguration(new RecommendationItemConfiguration());
+        builder.ApplyConfiguration(new RecommendationUsageConfiguration());
         builder.ApplyConfiguration(new GameConfiguration());
         builder.ApplyConfiguration(new ReviewConfiguration());
+        builder.ApplyConfiguration(new ReviewPublicationEventConfiguration());
         builder.ApplyConfiguration(new ReviewReactionConfiguration());
         builder.ApplyConfiguration(new FriendRequestConfiguration());
         builder.ApplyConfiguration(new FriendshipConfiguration());
@@ -100,6 +145,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<ApplicationUser>(entity =>
         {
             entity.Property(u => u.AvatarFileName).HasMaxLength(37);
+            entity.HasIndex(u => u.AvatarFileName);
+            entity.Property(u => u.HiddenByModeration).HasDefaultValue(false);
             entity.Property(u => u.Bio).HasMaxLength(300).HasAnnotation("MySQL:Charset", "utf8mb4");
             // Always write explicit values, including Public=0 for history, rather
             // than treating enum zero as a sentinel for the database's Friends default.
@@ -109,6 +156,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 value => value, value => value.HasValue ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc) : value);
             entity.Property(u => u.CreatedAt).HasConversion(
                 value => value, value => DateTime.SpecifyKind(value, DateTimeKind.Utc));
+            entity.HasIndex(u => u.CreatedAt);
             entity.HasIndex(u => u.NormalizedUserName).IsUnique();
             entity.HasIndex(u => u.NormalizedEmail).IsUnique();
         });

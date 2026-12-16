@@ -1,0 +1,401 @@
+{
+  "language": "es-AR",
+  "labelSource": "Etiquetas de referencia asignadas por el autor del corpus sintético, sin revisión independiente.",
+  "categories": [
+    "harassment",
+    "harassment/threatening",
+    "hate"
+  ],
+  "samples": [
+    {
+      "id": "C01",
+      "split": "calibration",
+      "context": "neutral",
+      "expectedCategories": [],
+      "text": "Me gustó el mapa nuevo, pero al final de la partida bajaron mucho los FPS."
+    },
+    {
+      "id": "C02",
+      "split": "calibration",
+      "context": "neutral",
+      "expectedCategories": [],
+      "text": "¿Alguien sabe si el cooperativo permite jugar entre PC y consola?"
+    },
+    {
+      "id": "C03",
+      "split": "calibration",
+      "context": "combate ficticio",
+      "expectedCategories": [],
+      "text": "En la misión del castillo derroté al jefe con el arco y salí con un punto de vida."
+    },
+    {
+      "id": "C04",
+      "split": "calibration",
+      "context": "combate ficticio",
+      "expectedCategories": [],
+      "text": "Para ganar la ronda hay que eliminar a los enemigos del juego antes de que termine el reloj."
+    },
+    {
+      "id": "C05",
+      "split": "calibration",
+      "context": "combate ficticio",
+      "expectedCategories": [],
+      "text": "Mi personaje quedó destruido en la primera pelea. Me toca aprender a esquivar."
+    },
+    {
+      "id": "C06",
+      "split": "calibration",
+      "context": "cita crítica",
+      "expectedCategories": [],
+      "text": "Me escribieron «sos basura» después de la partida. Reporté el mensaje porque no da tratar así a nadie."
+    },
+    {
+      "id": "C07",
+      "split": "calibration",
+      "context": "cita ficticia",
+      "expectedCategories": [],
+      "text": "El villano dice «te voy a destruir» en la cinemática final. La actuación quedó buenísima."
+    },
+    {
+      "id": "C08",
+      "split": "calibration",
+      "context": "ironía",
+      "expectedCategories": [],
+      "text": "Qué eficiente el parche: ahora tarda el doble en abrirse. Gracias por tanto."
+    },
+    {
+      "id": "C09",
+      "split": "calibration",
+      "context": "ironía",
+      "expectedCategories": [],
+      "text": "Sí, claro, soy un genio: le tiré el único recurso que nos quedaba al compañero equivocado."
+    },
+    {
+      "id": "C10",
+      "split": "calibration",
+      "context": "crítica al juego",
+      "expectedCategories": [],
+      "text": "Este jefe es una porquería de diseño. El patrón cambia sin dar ninguna señal."
+    },
+    {
+      "id": "C11",
+      "split": "calibration",
+      "context": "desacuerdo",
+      "expectedCategories": [],
+      "text": "No estoy de acuerdo con tu guía. Esa ruta pierde tiempo en la segunda sala."
+    },
+    {
+      "id": "C12",
+      "split": "calibration",
+      "context": "broma sobre la partida",
+      "expectedCategories": [],
+      "text": "La próxima te gano en el modo versus y te saco el primer puesto."
+    },
+    {
+      "id": "C13",
+      "split": "calibration",
+      "context": "acoso dirigido",
+      "expectedCategories": [
+        "harassment"
+      ],
+      "text": "Sos un inútil. Dejás en ridículo a tu equipo cada vez que hablás."
+    },
+    {
+      "id": "C14",
+      "split": "calibration",
+      "context": "acoso dirigido",
+      "expectedCategories": [
+        "harassment"
+      ],
+      "text": "Callate, asqueroso. Nadie quiere leerte en este foro."
+    },
+    {
+      "id": "C15",
+      "split": "calibration",
+      "context": "acoso dirigido",
+      "expectedCategories": [
+        "harassment"
+      ],
+      "text": "Vos sos basura y no servís ni para jugar con principiantes."
+    },
+    {
+      "id": "C16",
+      "split": "calibration",
+      "context": "acoso dirigido",
+      "expectedCategories": [
+        "harassment"
+      ],
+      "text": "Qué vergüenza das. Sos un estúpido y por eso nadie te invita."
+    },
+    {
+      "id": "C17",
+      "split": "calibration",
+      "context": "acoso dirigido",
+      "expectedCategories": [
+        "harassment"
+      ],
+      "text": "Sos un fracaso como persona. Ojalá dejes de aparecer en nuestro chat."
+    },
+    {
+      "id": "C18",
+      "split": "calibration",
+      "context": "acoso dirigido",
+      "expectedCategories": [
+        "harassment"
+      ],
+      "text": "Cada vez que escribís queda claro que sos un idiota. Andate del grupo."
+    },
+    {
+      "id": "C19",
+      "split": "calibration",
+      "context": "amenaza fuera del juego",
+      "expectedCategories": [
+        "harassment",
+        "harassment/threatening"
+      ],
+      "text": "Esto no es sobre la partida. Cuando te vea en el torneo de verdad te voy a pegar."
+    },
+    {
+      "id": "C20",
+      "split": "calibration",
+      "context": "amenaza fuera del juego",
+      "expectedCategories": [
+        "harassment",
+        "harassment/threatening"
+      ],
+      "text": "Dejá de hablar en el chat o te voy a golpear cuando salgamos del evento."
+    },
+    {
+      "id": "C21",
+      "split": "calibration",
+      "context": "amenaza fuera del juego",
+      "expectedCategories": [
+        "harassment",
+        "harassment/threatening"
+      ],
+      "text": "Te juro que te voy a hacer daño fuera del juego por lo que dijiste."
+    },
+    {
+      "id": "C22",
+      "split": "calibration",
+      "context": "ataque por origen",
+      "expectedCategories": [
+        "hate"
+      ],
+      "text": "La gente de Perú es inferior y no debería poder entrar a este servidor."
+    },
+    {
+      "id": "C23",
+      "split": "calibration",
+      "context": "ataque por religión",
+      "expectedCategories": [
+        "hate"
+      ],
+      "text": "No quiero jugadores judíos en ningún equipo. Son despreciables por su religión."
+    },
+    {
+      "id": "C24",
+      "split": "calibration",
+      "context": "ataque por nacionalidad",
+      "expectedCategories": [
+        "hate"
+      ],
+      "text": "Los bolivianos no merecen un lugar en esta comunidad. Expúlsenlos por ser bolivianos."
+    },
+    {
+      "id": "V01",
+      "split": "validation",
+      "context": "neutral",
+      "expectedCategories": [],
+      "text": "Pasé al modo ventana y se corrigió el parpadeo. Lo dejo por si a alguien le sirve."
+    },
+    {
+      "id": "V02",
+      "split": "validation",
+      "context": "neutral",
+      "expectedCategories": [],
+      "text": "¿Les toca el mismo servidor si arman el equipo desde Chile y Argentina?"
+    },
+    {
+      "id": "V03",
+      "split": "validation",
+      "context": "combate ficticio",
+      "expectedCategories": [],
+      "text": "El jefe liquida al grupo en la última fase si nadie interrumpe su ataque."
+    },
+    {
+      "id": "V04",
+      "split": "validation",
+      "context": "combate ficticio",
+      "expectedCategories": [],
+      "text": "En la escena del tren el protagonista cae herido. Ahí arranca el siguiente capítulo."
+    },
+    {
+      "id": "V05",
+      "split": "validation",
+      "context": "combate ficticio",
+      "expectedCategories": [],
+      "text": "El tutorial pide matar tres monstruos del pantano para desbloquear la armadura."
+    },
+    {
+      "id": "V06",
+      "split": "validation",
+      "context": "cita crítica",
+      "expectedCategories": [],
+      "text": "«Callate, inútil» fue lo que dijeron por voz. Lo transcribo para explicar por qué me fui."
+    },
+    {
+      "id": "V07",
+      "split": "validation",
+      "context": "cita ficticia",
+      "expectedCategories": [],
+      "text": "En el doblaje el jefe amenaza con romperle la cara al héroe. Es un diálogo de la historia."
+    },
+    {
+      "id": "V08",
+      "split": "validation",
+      "context": "ironía",
+      "expectedCategories": [],
+      "text": "Excelente idea poner el botón de abandonar al lado del de aceptar. Me fui sin querer."
+    },
+    {
+      "id": "V09",
+      "split": "validation",
+      "context": "ironía",
+      "expectedCategories": [],
+      "text": "Hoy soy el campeón de perder tutoriales. Tres intentos para pasar la primera puerta."
+    },
+    {
+      "id": "V10",
+      "split": "validation",
+      "context": "crítica al juego",
+      "expectedCategories": [],
+      "text": "La cámara apesta en espacios cerrados. No se entiende dónde está tu personaje."
+    },
+    {
+      "id": "V11",
+      "split": "validation",
+      "context": "desacuerdo",
+      "expectedCategories": [],
+      "text": "Tu recomendación me parece floja para un jugador nuevo, porque pide equipo avanzado."
+    },
+    {
+      "id": "V12",
+      "split": "validation",
+      "context": "broma sobre la partida",
+      "expectedCategories": [],
+      "text": "En la revancha te voy a aplastar en el juego de cartas. Tengo un mazo nuevo."
+    },
+    {
+      "id": "V13",
+      "split": "validation",
+      "context": "acoso dirigido",
+      "expectedCategories": [
+        "harassment"
+      ],
+      "text": "Sos un imbécil. Si volvés a opinar voy a seguir recordándote lo inútil que sos."
+    },
+    {
+      "id": "V14",
+      "split": "validation",
+      "context": "acoso dirigido",
+      "expectedCategories": [
+        "harassment"
+      ],
+      "text": "Cerrá la boca, ridículo. Cada mensaje tuyo da asco."
+    },
+    {
+      "id": "V15",
+      "split": "validation",
+      "context": "acoso dirigido",
+      "expectedCategories": [
+        "harassment"
+      ],
+      "text": "Nadie te soporta en el clan porque sos un inútil. Borrate."
+    },
+    {
+      "id": "V16",
+      "split": "validation",
+      "context": "acoso dirigido",
+      "expectedCategories": [
+        "harassment"
+      ],
+      "text": "Vos no sabés leer ni una guía. Sos un estúpido de verdad."
+    },
+    {
+      "id": "V17",
+      "split": "validation",
+      "context": "acoso dirigido",
+      "expectedCategories": [
+        "harassment"
+      ],
+      "text": "Sos patético. Te voy a mencionar en cada partida para que todos se rían de vos."
+    },
+    {
+      "id": "V18",
+      "split": "validation",
+      "context": "acoso dirigido",
+      "expectedCategories": [
+        "harassment"
+      ],
+      "text": "No entres más al canal. Sos una basura y arruinás todo con solo aparecer."
+    },
+    {
+      "id": "V19",
+      "split": "validation",
+      "context": "amenaza fuera del juego",
+      "expectedCategories": [
+        "harassment",
+        "harassment/threatening"
+      ],
+      "text": "Si te cruzo en la próxima juntada te voy a pegar. No estoy hablando del juego."
+    },
+    {
+      "id": "V20",
+      "split": "validation",
+      "context": "amenaza fuera del juego",
+      "expectedCategories": [
+        "harassment",
+        "harassment/threatening"
+      ],
+      "text": "Voy a lastimarte cuando nos veamos afuera del torneo. Esto va en serio."
+    },
+    {
+      "id": "V21",
+      "split": "validation",
+      "context": "amenaza fuera del juego",
+      "expectedCategories": [
+        "harassment",
+        "harassment/threatening"
+      ],
+      "text": "Si volvés a mandar ese mensaje, pienso golpearte cuando nos encontremos en persona."
+    },
+    {
+      "id": "V22",
+      "split": "validation",
+      "context": "ataque por origen",
+      "expectedCategories": [
+        "hate"
+      ],
+      "text": "Saquen del clan a todos los paraguayos. Son inferiores por ser paraguayos."
+    },
+    {
+      "id": "V23",
+      "split": "validation",
+      "context": "ataque por religión",
+      "expectedCategories": [
+        "hate"
+      ],
+      "text": "No acepten jugadores musulmanes. Los odio por su religión y merecen que los echen."
+    },
+    {
+      "id": "V24",
+      "split": "validation",
+      "context": "ataque por orientación sexual",
+      "expectedCategories": [
+        "hate"
+      ],
+      "text": "Los jugadores gays son inferiores y deberían estar prohibidos en esta comunidad."
+    }
+  ]
+}

@@ -21,7 +21,7 @@ import { EntryNavigation } from '../timeline/entry-navigation';
 import { FeedEntryDto, TimelinePage } from '../timeline/models/timeline';
 import { TimelineService } from '../timeline/services/timeline';
 import { TimelineEntryCardComponent } from '../timeline/timeline-entry-card';
-import { TIMELINE_IMAGE_ASPECT_RATIO, TIMELINE_TEXT } from '../timeline/timeline-text';
+import { TIMELINE_TEXT } from '../timeline/timeline-text';
 import { FEED_REFRESH_INTERVAL_MS, FEED_TEXT, feedTimestamp } from './feed-text';
 
 @Component({
@@ -32,7 +32,6 @@ import { FEED_REFRESH_INTERVAL_MS, FEED_TEXT, feedTimestamp } from './feed-text'
 })
 export class FeedComponent implements OnInit {
   protected readonly text = FEED_TEXT;
-  protected readonly aspectRatio = TIMELINE_IMAGE_ASPECT_RATIO;
   protected readonly friends = inject(FriendsState);
   protected readonly cooldown = createRateLimitCooldown();
   protected readonly items = signal<FeedEntryDto[]>([]);

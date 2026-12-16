@@ -129,7 +129,13 @@ public sealed class NotificationCenter(AppDbContext db, TimelineEntryAccess time
             (true, Group, _) => ("Hay actividad en un grupo.", $"/groups/{key}"),
             (_, not null, _) => ("Este aviso ya no tiene detalles disponibles.", null),
             (_, null, var type) when row.ActorId is null && EssentialNotifications.Describe(type) is { } essential =>
-                (essential.Message, null),
+                (essential.Message, type switch
+                {
+                    nameof(ModerationDecisionApplied) or nameof(ModerationContentRestored)
+                        or nameof(ModerationAppealResolved) => "/account/moderation",
+                    nameof(SubscriptionActivated) or nameof(PaymentFailed) or nameof(SubscriptionExpired) => "/subscription",
+                    _ => null,
+                }),
             _ => ("Tenés una notificación.", null),
         };
         return new(row.Id.ToString(CultureInfo.InvariantCulture), row.CreatedAt, row.ReadAt, message, destination);

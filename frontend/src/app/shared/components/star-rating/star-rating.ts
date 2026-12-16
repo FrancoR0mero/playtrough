@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   forwardRef,
   inject,
@@ -23,8 +24,13 @@ export class StarRatingComponent implements ControlValueAccessor {
   readonly value = input<number | null>(null);
   readonly size = input(24);
   readonly label = input('Puntuación');
+  readonly showValue = input(false);
   protected readonly stars = [1, 2, 3, 4, 5];
   protected readonly selected = signal<number | null>(null);
+  protected readonly score = computed(() => {
+    const value = this.mode() === 'input' ? this.selected() : this.value();
+    return value === null ? null : this.clamp(value).toLocaleString('es-AR');
+  });
   protected readonly disabled = signal(false);
   protected readonly preview = signal<number | null>(null);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -32,10 +38,8 @@ export class StarRatingComponent implements ControlValueAccessor {
   private onTouched: () => void = () => undefined;
 
   protected accessibleValue(): string {
-    const value = this.value();
-    return value === null
-      ? 'Sin puntuación'
-      : `Puntuación ${this.clamp(value).toLocaleString('es-AR')} de 5`;
+    const score = this.score();
+    return score === null ? 'Sin puntuación' : `Puntuación ${score} de 5`;
   }
 
   protected tabStop(): number {

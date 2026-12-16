@@ -13,19 +13,23 @@ import { ProfileComponent } from './profile';
 import { DEFAULT_PRIVACY, MY_PROFILE, OTHER_PROFILE } from './profile-test-helpers';
 import { ProfileEditResult } from './profile-edit';
 import { UsersService } from './services/users';
-import { ProfileDto } from './models/user';
+import { MyProfileDto, ProfileDto } from './models/user';
 
 describe('Social profile screen', () => {
-  function setup(username?: string, profile: ProfileDto = OTHER_PROFILE) {
+  function setup(
+    username?: string,
+    profile: ProfileDto = OTHER_PROFILE,
+    options: { editAppearance?: boolean; ownProfile?: MyProfileDto } = {},
+  ) {
     const params = new BehaviorSubject(convertToParamMap(username ? { username } : {}));
     const auth = createAuthMock();
     auth.currentUser.set(createSession().user);
     const users = {
-      getMe: vi.fn().mockReturnValue(of(MY_PROFILE)),
+      getMe: vi.fn().mockReturnValue(of(options.ownProfile ?? MY_PROFILE)),
       getPrivacy: vi.fn().mockReturnValue(of(DEFAULT_PRIVACY)),
       getProfile: vi.fn().mockReturnValue(of(profile)),
     };
-    const closed = new Subject<ProfileEditResult>();
+    const closed = new Subject<ProfileEditResult | undefined>();
     const dialog = { open: vi.fn().mockReturnValue({ closed, close: vi.fn() }) };
     TestBed.configureTestingModule({
       providers: [
@@ -39,7 +43,9 @@ describe('Social profile screen', () => {
           provide: ActivatedRoute,
           useValue: {
             paramMap: params,
-            queryParamMap: of(convertToParamMap({})),
+            queryParamMap: of(
+              convertToParamMap(options.editAppearance ? { edit: 'appearance' } : {}),
+            ),
             snapshot: { paramMap: params.value },
           },
         },
@@ -104,6 +110,19 @@ describe('Social profile screen', () => {
     expect(f.root.querySelector('app-friends-preview')).not.toBeNull();
   });
 
+  it.each(['classic', 'glacial'] as const)(
+    'shows the badge and the %s theme on a visible profile',
+    (premiumTheme) => {
+      const f = setup('jugador', { ...OTHER_PROFILE, premiumTheme });
+      f.fixture.detectChanges();
+      expect(f.root.querySelector('[aria-label="Suscripción Premium"]')).not.toBeNull();
+      expect(f.root.querySelector('.profile-header')?.getAttribute('data-premium-theme')).toBe(
+        premiumTheme,
+      );
+      expect(!!f.root.querySelector('.profile-cover')).toBe(premiumTheme !== 'classic');
+    },
+  );
+
   it.each([
     ['private', 'Este perfil es privado'],
     ['friends_only', 'El contenido de este perfil es solo para amigos'],
@@ -116,6 +135,7 @@ describe('Social profile screen', () => {
         restriction,
         bio: 'BIO SECRETA',
         friendsCount: 987,
+        premiumTheme: 'nebula',
       });
       f.fixture.detectChanges();
       expect(f.root.querySelector('h1')!.textContent).toContain('jugador');
@@ -126,12 +146,12 @@ describe('Social profile screen', () => {
       expect(f.root.textContent).not.toContain('BIO SECRETA');
       expect(f.root.textContent).not.toContain('987');
       expect(f.root.textContent).not.toContain('Se unió');
+      expect(f.root.querySelector('app-premium-badge')).toBeNull();
+      expect(f.root.querySelector('.profile-cover')).toBeNull();
       expect(f.root.querySelector('app-friends-preview')).toBeNull();
       expect(f.root.querySelector('app-profile-privacy')).toBeNull();
       expect(f.root.querySelector('[data-action="privacy-settings"]')).toBeNull();
-      expect(f.root.querySelector('[data-action="view-library"]')?.getAttribute('href')).toBe(
-        '/profile/jugador/library',
-      );
+      expect(f.root.querySelector('[data-action="view-library"]')).toBeNull();
       expect(f.root.querySelector('a[href="/profile/jugador/friends"]')).toBeNull();
     },
   );
@@ -305,6 +325,40 @@ describe('Social profile screen', () => {
     expect(f.root.textContent).toContain('nuevo');
     expect(f.root.textContent).toContain('Aviso');
     expect(f.navigate).toHaveBeenCalledWith(['/profile'], { replaceUrl: true });
+  });
+
+  it('opens the existing editor at the selected theme when arriving from Mi suscripción', async () => {
+    const profile: MyProfileDto = { ...MY_PROFILE, premiumTheme: 'solar' };
+    const f = setup(undefined, undefined, { editAppearance: true, ownProfile: profile });
+    f.fixture.detectChanges();
+    await f.fixture.whenStable();
+    expect(f.dialog.open).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.objectContaining({
+        data: profile,
+        autoFocus: '[data-selected-theme]',
+        restoreFocus: f.root.querySelector('[data-action="edit-profile"]'),
+      }),
+    );
+    expect(f.navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({
+        queryParams: { edit: null },
+        replaceUrl: true,
+      }),
+    );
+    f.closed.next(undefined);
+    f.fixture.detectChanges();
+    expect(f.dialog.open).toHaveBeenCalledOnce();
+  });
+
+  it('does not open the editor if Premium expired before reaching the profile', async () => {
+    const f = setup(undefined, undefined, { editAppearance: true });
+    f.fixture.detectChanges();
+    await f.fixture.whenStable();
+    f.fixture.detectChanges();
+    expect(f.dialog.open).not.toHaveBeenCalled();
+    expect(f.root.textContent).toContain('La personalización del perfil requiere Premium vigente.');
   });
   it.each(['missing', 'network', 'rate', 'loading'])(
     'renders the %s state and retry behavior',

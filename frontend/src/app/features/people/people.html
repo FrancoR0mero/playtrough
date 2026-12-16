@@ -3,7 +3,19 @@
   <p class="mt-4 max-w-xl text-sm leading-relaxed text-slate-400">
     Encontrá jugadores y compartí tu próxima partida.
   </p>
-  <p role="status" aria-live="polite" aria-atomic="true" class="mt-6 text-sm text-slate-400">
+  <app-people-search class="mt-5 max-w-xl" />
+  @if (loading() || searched() || error()) {
+    <h2 class="mt-4 max-w-3xl break-words text-lg font-semibold text-white">
+      Resultados para «{{ query() }}»
+    </h2>
+  }
+  <p
+    data-people-results-status
+    role="status"
+    aria-live="polite"
+    aria-atomic="true"
+    class="mt-2 text-sm text-slate-400"
+  >
     @if (loading()) {
       {{ items().length ? 'Cargando más personas…' : 'Buscando personas…' }}
     } @else if (searched()) {
@@ -17,7 +29,7 @@
     class="mt-3 max-w-3xl divide-y divide-white/10"
   >
     @for (user of items(); track user.username) {
-      <li>
+      <li #resultRow>
         <app-friend-row [user]="user">
           <app-friendship-button
             [username]="user.username"
@@ -44,7 +56,7 @@
         {{
           searched()
             ? 'Probá con otro nombre o revisá cómo lo escribiste.'
-            : 'Escribí un nombre de usuario en el buscador de arriba para empezar a conectar.'
+            : 'Escribí el nombre de usuario de la persona que querés encontrar.'
         }}
       </p>
     </div>
@@ -54,8 +66,9 @@
       <p>{{ message }}</p>
       @if (!invalidQuery()) {
         <button
+          #retryButton
           type="button"
-          (click)="retry()"
+          (click)="retry(retryButton)"
           [disabled]="loading() || cooldown.remaining() > 0"
           class="ui-button mt-3 min-h-11 border border-slate-600 px-4 py-2 text-white disabled:opacity-50"
         >
@@ -66,8 +79,9 @@
   }
   @if (hasMore() && !error()) {
     <button
+      #moreButton
       type="button"
-      (click)="more()"
+      (click)="more(moreButton)"
       [disabled]="loading() || cooldown.remaining() > 0"
       class="ui-button mt-5 min-h-11 border border-slate-600 px-5 py-3 text-white disabled:opacity-50"
     >

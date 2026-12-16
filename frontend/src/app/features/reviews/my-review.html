@@ -3,6 +3,8 @@
   @if (cooldown.message() || error()) {
     <div
       role="alert"
+      data-action="review-error"
+      tabindex="-1"
       class="rounded-xl border border-red-500/40 bg-red-950/30 p-4 text-sm text-red-200"
     >
       <p>{{ cooldown.message() || error() }}</p>
@@ -20,6 +22,15 @@
     </div>
   }
   @if (editing()) {
+    @if (initialReview !== undefined) {
+      <h2
+        data-action="review-editor-title"
+        tabindex="-1"
+        class="w-fit text-lg font-semibold text-white"
+      >
+        {{ original().rating === null ? 'Escribir reseña' : 'Editar mi reseña' }}
+      </h2>
+    }
     <form [formGroup]="form" (ngSubmit)="save()" class="space-y-5">
       <div>
         <p class="mb-2 text-sm font-medium">Tu puntuación</p>
@@ -27,6 +38,7 @@
           mode="input"
           formControlName="rating"
           label="Tu puntuación"
+          [showValue]="true"
         />
         @if (form.controls.rating.invalid) {
           <p class="mt-2 text-sm text-slate-300">Elegí una puntuación</p>
@@ -121,7 +133,7 @@
       </div>
     } @else if (loaded()) {
       @if (mine(); as review) {
-        <app-star-rating [value]="review.rating" />
+        <app-star-rating [value]="review.rating" [showValue]="true" />
         <p class="text-sm text-slate-400">
           <time [attr.datetime]="review.editedAt ?? review.createdAt">{{
             date(review.editedAt ?? review.createdAt)

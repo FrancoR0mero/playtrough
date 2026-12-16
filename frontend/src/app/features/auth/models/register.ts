@@ -3,6 +3,7 @@ export interface RegisterRequest {
   email: string;
   username: string;
   password: string;
+  acceptedTermsVersion?: string;
 }
 
 /** Public user representation returned after a successful registration (201). */

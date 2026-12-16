@@ -4,18 +4,20 @@
       type="button"
       data-action="back"
       (click)="back()"
-      class="ui-button mb-6 min-h-11 rounded-md border border-slate-600 px-4 text-sm text-white"
+      class="mb-3 min-h-11 text-sm text-violet-300 hover:underline"
     >
       Volver
     </button>
     <header class="flex items-start gap-4 sm:gap-6">
       @if (detail(); as game) {
-        <div class="h-24 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-900 sm:h-32 sm:w-28">
-          <app-game-image [src]="game.coverUrl" />
-        </div>
+        @if (game.coverUrl) {
+          <div class="aspect-video w-20 shrink-0 overflow-hidden rounded-lg bg-slate-900 sm:w-28">
+            <app-game-image [src]="game.coverUrl" [compact]="true" />
+          </div>
+        }
       }
       <div class="min-w-0">
-        <h1 #title id="reviews-title" tabindex="-1" class="page-heading break-words text-white">
+        <h1 #title id="reviews-title" tabindex="-1" class="page-heading wrap-anywhere text-white">
           {{ detail() ? 'Reseñas de ' + detail()!.name : 'Reseñas del juego' }}
         </h1>
         @if (detail()) {
@@ -86,47 +88,87 @@
             </button>
           </div>
         }
-        @if (mine(); as review) {
+        <p role="status" class="text-sm text-emerald-200" [class.mt-4]="editorNotice()">
+          {{ editorNotice() }}
+        </p>
+        <ng-template #writeAction>
+          <button
+            #editorTrigger
+            type="button"
+            data-action="write-review"
+            (click)="openEditor()"
+            class="ui-button mt-3 min-h-11 bg-accent px-4 text-white"
+          >
+            Escribir reseña
+          </button>
+        </ng-template>
+        @if (editing()) {
+          <app-my-review
+            class="mt-5 block border-y border-white/10 py-4"
+            [gameId]="detail()!.id"
+            [initialReview]="editorInitial()"
+            (editingChange)="editorChanged($event)"
+          />
+        } @else if (mine(); as review) {
           <section
             data-my-review
             aria-labelledby="my-review-heading"
-            class="mt-8 rounded-xl border border-violet-400/30 bg-violet-400/5 p-5 sm:p-6"
+            class="mt-5 border-y border-white/10 py-3"
           >
-            <h2 id="my-review-heading" class="mb-3 text-lg font-semibold text-white">Mi reseña</h2>
-            <app-review-content [review]="review" textId="own-review-text" />
-            @if (ownReactions(); as counts) {
-              <app-reaction-buttons
-                class="mt-3"
-                [target]="{ type: 'review', id: review.id, gameId: review.gameId }"
-                [summary]="counts"
-                [isOwn]="true"
-                [compact]="true"
-              />
-            } @else if (loadingOwnReactions() || (loading.list() && !listLoaded())) {
-              <p class="mt-3 text-sm text-slate-400" role="status">Cargando reacciones…</p>
-            } @else if (ownReactionsError()) {
-              <p class="mt-3 text-sm text-red-300" role="alert">
-                {{
-                  cooldowns.ownReactions.message() ||
-                    'No pudimos cargar las reacciones de tu reseña.'
-                }}
-              </p>
+            <div class="flex flex-wrap items-center justify-between gap-x-4">
+              <h2 id="my-review-heading" class="text-lg font-semibold text-white">Mi reseña</h2>
               <button
+                #editorTrigger
                 type="button"
-                data-action="retry-own-reactions"
-                (click)="retryOwnReactions()"
-                [disabled]="cooldowns.ownReactions.remaining() > 0"
-                class="min-h-11 text-sm text-violet-300 underline disabled:opacity-50"
+                data-action="edit-review"
+                (click)="openEditor()"
+                class="min-h-11 text-sm font-medium text-violet-300 hover:underline"
               >
-                Reintentar reacciones
+                Editar mi reseña
               </button>
-            } @else {
-              <p class="mt-3 text-sm text-slate-400">Reacciones no disponibles</p>
-            }
-            <p class="mt-4 text-sm text-slate-400">Podés editarla desde la ficha del juego</p>
+            </div>
+            <details>
+              <summary
+                class="min-h-11 w-fit cursor-pointer py-3 text-sm text-slate-300 hover:text-white"
+              >
+                Ver mi reseña
+              </summary>
+              <app-review-content [review]="review" textId="own-review-text" />
+              @if (ownReactions(); as counts) {
+                <app-reaction-buttons
+                  class="mt-3"
+                  [target]="{ type: 'review', id: review.id, gameId: review.gameId }"
+                  [summary]="counts"
+                  [isOwn]="true"
+                  [compact]="true"
+                />
+              } @else if (loadingOwnReactions() || (loading.list() && !listLoaded())) {
+                <p class="mt-3 text-sm text-slate-400" role="status">Cargando reacciones…</p>
+              } @else if (ownReactionsError()) {
+                <p class="mt-3 text-sm text-red-300" role="alert">
+                  {{
+                    cooldowns.ownReactions.message() ||
+                      'No pudimos cargar las reacciones de tu reseña.'
+                  }}
+                </p>
+                <button
+                  type="button"
+                  data-action="retry-own-reactions"
+                  (click)="retryOwnReactions()"
+                  [disabled]="cooldowns.ownReactions.remaining() > 0"
+                  class="min-h-11 text-sm text-violet-300 underline disabled:opacity-50"
+                >
+                  Reintentar reacciones
+                </button>
+              } @else {
+                <p class="mt-3 text-sm text-slate-400">Reacciones no disponibles</p>
+              }
+            </details>
           </section>
+        } @else if (!loading.mine() && !errors.mine() && (!listLoaded() || summary().count > 0)) {
+          <ng-container [ngTemplateOutlet]="writeAction" />
         }
-        <div class="mt-10 flex flex-wrap items-center justify-between gap-3">
+        <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
           <h2 #listTitle tabindex="-1" class="text-xl font-semibold text-white">
             Reseñas de jugadores
           </h2>
@@ -144,7 +186,11 @@
           </div>
         </div>
         <div aria-live="polite" role="status" class="sr-only">
-          {{ loading.list() ? 'Cargando reseñas…' : listLoaded() ? 'Reseñas cargadas' : '' }}
+          {{
+            loading.list()
+              ? 'Cargando reseñas…'
+              : pageNotice() || (listLoaded() ? 'Reseñas cargadas' : '')
+          }}
         </div>
         @if (reactionNotice()) {
           <p role="alert" class="mt-4 text-sm text-amber-200">{{ reactionNotice() }}</p>
@@ -154,14 +200,27 @@
           aria-label="Reseñas de jugadores"
           [attr.aria-busy]="loading.list()"
         >
-          @for (review of items(); track review.id) {
-            <li #row class="py-6" [attr.data-review-id]="review.id">
+          @for (review of playerItems(); track review.id) {
+            <li
+              #row
+              tabindex="-1"
+              class="py-6"
+              [attr.data-review-id]="review.id"
+              [attr.data-premium-theme]="review.author.premiumTheme ?? null"
+            >
               <a
                 [routerLink]="['/profile', review.author.username]"
-                class="mr-5 mb-3 inline-flex min-h-11 max-w-full items-center gap-3 font-semibold text-white hover:underline"
+                class="mr-5 mb-3 inline-flex min-h-11 max-w-full flex-wrap items-center gap-x-3 gap-y-1 font-semibold text-white hover:underline"
               >
-                <app-user-avatar [username]="review.author.username" size="sm" />
-                <span class="min-w-0 break-words">{{ review.author.username }}</span>
+                <app-user-avatar
+                  [class.premium-avatar]="review.author.premiumTheme"
+                  [username]="review.author.username"
+                  size="sm"
+                />
+                <span class="premium-author min-w-0 break-words">{{ review.author.username }}</span>
+                @if (review.author.premiumTheme) {
+                  <app-premium-badge />
+                }
               </a>
               <app-review-content [review]="review" [textId]="'review-text-' + review.id" />
               <app-reaction-buttons
@@ -172,6 +231,9 @@
                 [compact]="true"
                 (unavailable)="reviewUnavailable(review.id, row)"
               />
+              @if (!review.isMine) {
+                <app-report-content contentType="review" [targetId]="review.id" />
+              }
             </li>
           }
         </ul>
@@ -193,9 +255,10 @@
           >
             <p>{{ cooldowns.list.message() || errors.list() }}</p>
             <button
+              #retry
               type="button"
               data-action="retry-list"
-              (click)="retryList()"
+              (click)="retryList(retry)"
               [disabled]="loading.list() || cooldowns.list.remaining() > 0"
               class="ui-button mt-4 min-h-11 border border-red-300/50 px-4 disabled:opacity-50"
             >
@@ -203,19 +266,15 @@
             </button>
           </div>
         }
-        @if (listLoaded() && !items().length && !loading.list() && !errors.list()) {
+        @if (
+          listLoaded() && !playerItems().length && !loading.list() && !errors.list() && !hasMore()
+        ) {
           <div data-empty class="py-8 text-sm leading-relaxed text-slate-400">
             @if (summary().count === 0) {
               <p class="text-base text-white">Todavía no hay reseñas de este juego</p>
-              <p class="mt-2">
-                Abrí la ficha del juego desde el catálogo para escribir la primera.
-              </p>
-              <a
-                routerLink="/games"
-                [queryParams]="{ q: detail()!.name }"
-                class="ui-button mt-4 inline-flex min-h-11 items-center text-violet-300 underline"
-                >Buscar el juego</a
-              >
+              @if (!editing() && !loading.mine() && !errors.mine()) {
+                <ng-container [ngTemplateOutlet]="writeAction" />
+              }
             } @else {
               <p>No hay reseñas de otros jugadores disponibles para vos.</p>
             }
@@ -223,9 +282,10 @@
         }
         @if (hasMore() && !errors.list()) {
           <button
+            #more
             type="button"
             data-action="load-more"
-            (click)="loadMore()"
+            (click)="loadMore(more)"
             [disabled]="loading.list() || cooldowns.list.remaining() > 0"
             class="ui-button mt-5 min-h-11 w-full border border-slate-600 px-5 text-sm text-white disabled:opacity-50"
           >

@@ -73,6 +73,11 @@ describe('Admin roles screen', () => {
   }
 
   function choose(role: AppRole = 'Moderator', id = 2): void {
+    const entry = fixture.nativeElement.querySelector(
+      `#change-role-${id}`,
+    ) as HTMLButtonElement | null;
+    entry?.click();
+    fixture.detectChanges();
     const select = roleSelect(id);
     select.focus();
     select.value = role;

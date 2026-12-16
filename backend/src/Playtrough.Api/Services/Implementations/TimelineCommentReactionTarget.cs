@@ -12,7 +12,7 @@ public sealed class TimelineCommentReactionTarget(AppDbContext db, TimelineEntry
 
     public async Task<int> LockAndResolveOwnerAsync(long id, int actor, CancellationToken ct)
     {
-        var comments = db.TimelineEntryComments.Where(comment => comment.Id == id);
+        var comments = db.TimelineEntryComments.Where(comment => comment.Id == id && !comment.HiddenByModeration);
         // Lock the comment before reading its reaction. Entry and comment deletes
         // also have to acquire this row before they can cascade to its reactions.
         await comments.ExecuteUpdateAsync(setters => setters.SetProperty(comment => comment.LikeCount, comment => comment.LikeCount), ct);

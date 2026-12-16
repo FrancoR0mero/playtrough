@@ -1,0 +1,44 @@
+<form class="dialog-card p-5 text-slate-200 sm:p-7" (submit)="$event.preventDefault(); send()">
+  <h2 id="report-content-title" class="text-xl font-semibold text-white">{{ title }}</h2>
+  @if (sent()) {
+    <p role="status" class="mt-4 text-sm text-slate-200">Recibimos tu reporte.</p>
+  } @else {
+    <div class="mt-5">
+      <label for="report-reason" class="mb-2 block text-sm font-medium">Motivo</label>
+      <select
+        #reasonInput
+        id="report-reason"
+        [disabled]="busy()"
+        (change)="reason.set(reasonInput.value)"
+        class="ui-input w-full border text-white"
+      >
+        <option value="">Elegí un motivo</option>
+        <option value="harassment">Acoso o insultos</option>
+        <option value="hate">Discriminación u odio</option>
+        <option value="spam">Spam</option>
+        <option value="other">Otro</option>
+      </select>
+    </div>
+    @if (error()) {
+      <p class="mt-3 text-sm text-red-200" role="alert">{{ error() }}</p>
+    }
+  }
+  <div class="mt-6 flex flex-wrap justify-end gap-3">
+    <button
+      type="button"
+      (click)="dialog.close()"
+      class="ui-button border border-slate-600 px-4 text-white"
+    >
+      {{ sent() ? 'Cerrar' : 'Cancelar' }}
+    </button>
+    @if (!sent()) {
+      <button
+        type="submit"
+        [disabled]="busy() || !reason()"
+        class="ui-button bg-accent px-4 text-white disabled:opacity-50"
+      >
+        {{ busy() ? 'Enviando…' : 'Enviar reporte' }}
+      </button>
+    }
+  </div>
+</form>

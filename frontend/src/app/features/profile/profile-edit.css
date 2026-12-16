@@ -1,0 +1,73 @@
+:host {
+  display: block;
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+
+.premium-picker {
+  min-width: 0;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.theme-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.theme-option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--control-border);
+  border-radius: 0.65rem;
+  color: var(--text);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.theme-option input {
+  accent-color: var(--premium-accent, var(--focus-ring));
+}
+
+.theme-option:has(input:checked) {
+  border-color: var(--premium-accent, var(--focus-ring));
+  background: var(--surface-raised);
+}
+
+.theme-preview {
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.theme-preview-identity {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 1rem 0.85rem 0.55rem;
+}
+
+.theme-preview-cover {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 2rem;
+  border-radius: 0.75rem 0.75rem 0 0;
+}
+
+.theme-preview-message {
+  width: fit-content;
+  margin: 0.2rem 0.85rem 0.8rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--premium-accent, var(--control-border));
+  border-radius: 0.7rem;
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 0.875rem;
+}

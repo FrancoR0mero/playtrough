@@ -1,0 +1,29 @@
+.subscription-chart {
+  height: 10rem;
+}
+
+.report-body .streaks {
+  margin-block: 0.85rem;
+}
+
+.currency-table {
+  overflow-x: auto;
+}
+
+.currency-table :is(th, td) {
+  overflow-wrap: normal;
+}
+
+.currency-table tbody :is(th, td) {
+  white-space: nowrap;
+}
+
+.currency-table td:last-child {
+  font-weight: 650;
+}
+
+@media (max-width: 460px) {
+  .currency-table :is(th, td) {
+    font-size: 0.75rem;
+  }
+}

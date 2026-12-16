@@ -15,6 +15,8 @@ export function reviewErrorMessage(error: unknown): string {
       return 'El texto debe tener hasta 2.000 caracteres.';
     case 'game_not_found':
       return 'No encontramos este juego';
+    case 'review_moderated':
+      return 'Tu reseña está oculta por moderación.';
     case 'concurrent_modification':
       return 'Tu reseña cambió en otra sesión. Podés reintentar para guardar lo que escribiste.';
     default:

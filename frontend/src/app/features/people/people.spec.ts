@@ -87,7 +87,9 @@ describe('People search', () => {
       [],
       expect.objectContaining({ queryParams: { q: 'be' }, replaceUrl: true }),
     );
-    expect(root().querySelector('[role="status"]')!.textContent).toContain('1 persona encontrada');
+    expect(root().querySelector('[data-people-results-status]')!.textContent).toContain(
+      '1 persona encontrada',
+    );
     expect(root().querySelector('app-user-avatar')).not.toBeNull();
     expect(root().querySelector('a[href="/profile/bea"]')).not.toBeNull();
   });
@@ -128,6 +130,9 @@ describe('People search', () => {
     type('be');
     tick();
     results([BEA], 1, true);
+    [...root().querySelectorAll('button')]
+      .find((button) => button.textContent?.trim() === 'Cargar más')!
+      .focus();
     click('Cargar más');
     const second = request('be', 2);
     click('Cargar más');
@@ -143,9 +148,10 @@ describe('People search', () => {
     });
     fixture.detectChanges();
     expect(root().querySelectorAll('app-friend-row')).toHaveLength(2);
-    expect(root().querySelector('[role="status"]')!.textContent).toContain(
+    expect(root().querySelector('[data-people-results-status]')!.textContent).toContain(
       '2 personas encontradas',
     );
+    expect(document.activeElement?.getAttribute('href')).toBe('/profile/benja');
   });
   it('sends and cancels friendship requests from a compact result without losing the row', () => {
     type('be');
@@ -207,9 +213,9 @@ describe('People search', () => {
     type('cami');
     tick(400);
     http.expectNone(url);
-    expect(root().querySelector('button')!.disabled).toBe(true);
+    expect(root().querySelector<HTMLButtonElement>('#people-error button')!.disabled).toBe(true);
     tick(1600);
-    expect(root().querySelector('button')!.disabled).toBe(false);
+    expect(root().querySelector<HTMLButtonElement>('#people-error button')!.disabled).toBe(false);
     click('Reintentar');
     results([], 1, false, 'cami');
   });

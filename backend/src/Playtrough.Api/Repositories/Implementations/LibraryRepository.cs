@@ -85,9 +85,8 @@ public sealed class LibraryRepository(AppDbContext db, TimelineWriter timeline, 
     private async Task ExpireMetadataAsync(CancellationToken ct)
     {
         var now = (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime;
-        var expired = await db.Games.Where(game => game.MetadataExpiresAt <= now).ToListAsync(ct);
-        foreach (var game in expired) GameMetadata.Expire(game, now);
-        if (expired.Count > 0) await db.SaveChangesAsync(ct);
+        var expired = await db.Games.AsNoTracking().Where(game => game.MetadataExpiresAt <= now).ToListAsync(ct);
+        foreach (var game in expired) await GameMetadata.ExpireStoredAsync(db, game, now, ct);
     }
 
     public async Task<bool> TryAddAsync(LibraryEntry entry, LibraryEvent change, CancellationToken ct = default)

@@ -13,11 +13,12 @@
       {{ editing() ? 'Volver' : 'Cerrar' }}
     </button>
   </div>
-  <div class="relative h-44 shrink-0 overflow-hidden sm:h-60 sm:rounded-t-2xl">
+  <div class="relative h-40 shrink-0 overflow-hidden sm:h-60 sm:rounded-t-2xl">
     <app-game-image
       class="absolute inset-0"
-      [src]="detail() ? detail()!.coverUrlLarge : game.coverUrl"
-      [fallbackSrc]="detail()?.coverUrl ?? null"
+      [src]="detail()?.coverUrlLarge ?? null"
+      [fallbackSources]="[detail()?.coverUrl, game.coverUrl]"
+      [priority]="true"
     />
     <div
       aria-hidden="true"
@@ -29,7 +30,7 @@
         tabindex="-1"
         id="game-detail-title"
         [title]="detail()?.name ?? game.name"
-        class="line-clamp-2 break-words text-2xl font-semibold text-white sm:line-clamp-3 sm:text-4xl"
+        class="line-clamp-2 wrap-anywhere text-2xl font-semibold text-white sm:line-clamp-3 sm:text-4xl"
       >
         {{ editing() ? 'Tu reseña de ' : '' }}{{ detail()?.name ?? game.name }}
       </h2>
@@ -41,15 +42,22 @@
 
   @if (detail()) {
     @if (detail()?.metadataUnavailable) {
-      <p role="status" class="px-5 pt-5 text-sm text-slate-300 sm:px-8">La ficha no está actualizada por ahora. Tu biblioteca y tus reseñas siguen disponibles.</p>
+      <p role="status" class="px-5 pt-5 text-sm text-slate-300 sm:px-8">
+        La ficha no está actualizada por ahora. Tu biblioteca y tus reseñas siguen disponibles.
+      </p>
     }
-    <div data-rating-summary class="px-5 pt-5 sm:px-8" [hidden]="editing()">
+    <div
+      data-rating-summary
+      class="flex-wrap items-center gap-x-4 gap-y-2 px-5 pt-4 sm:px-8 sm:pt-5"
+      [hidden]="editing()"
+      [class.flex]="!editing()"
+    >
       <app-rating-summary [summary]="rating()" />
       <button
         type="button"
         data-action="view-reviews"
         (click)="viewReviews()"
-        class="ui-button mt-3 min-h-11 rounded-md border border-slate-600 px-4 text-sm text-white"
+        class="ui-button min-h-11 rounded-md border border-slate-600 px-4 text-sm text-white"
       >
         Ver reseñas{{ rating().count ? ' (' + rating().count + ')' : '' }}
       </button>
@@ -60,14 +68,7 @@
     [attr.aria-busy]="loading()"
     [style.display]="editing() ? 'none' : null"
   >
-    @if (detail(); as gameDetail) {
-      <app-library-entry
-        class="game-detail-library"
-        [gameId]="gameDetail.id"
-        [gameName]="gameDetail.name"
-      />
-    }
-    <div class="game-detail-information space-y-6">
+    <div class="game-detail-overview space-y-4">
       <p role="status" aria-live="polite" class="sr-only">
         {{
           loading() ? 'Cargando detalle del juego…' : detail() ? 'Detalle del juego cargado' : ''
@@ -105,64 +106,27 @@
         </div>
       }
       @if (detail(); as gameDetail) {
-        @if (releaseDate(); as date) {
-          <section aria-labelledby="game-release-heading">
-            <h3 id="game-release-heading" class="text-sm font-medium text-slate-400">
-              Lanzamiento
-            </h3>
-            <time class="mt-2 block text-sm" [attr.datetime]="gameDetail.releaseDate">{{
-              date
-            }}</time>
-          </section>
-        }
         @if (gameDetail.platforms.length) {
           <section aria-labelledby="game-platforms-heading">
             <h3 id="game-platforms-heading" class="text-sm font-medium text-slate-400">
               Plataformas
             </h3>
-            <ul class="mt-3 flex flex-wrap gap-2">
+            <ul class="mt-2 flex flex-wrap gap-x-3 gap-y-1">
               @for (platform of gameDetail.platforms; track $index) {
-                <li class="rounded-full border border-slate-600 bg-slate-800 px-3 py-1 text-sm">
+                <li class="text-sm text-slate-200">
                   {{ platform }}
                 </li>
               }
             </ul>
           </section>
         }
-        @if (gameDetail.genres.length) {
-          <section aria-labelledby="game-genres-heading">
-            <h3 id="game-genres-heading" class="text-sm font-medium text-slate-400">Géneros</h3>
-            <ul class="mt-3 flex flex-wrap gap-2">
-              @for (genre of gameDetail.genres; track $index) {
-                <li
-                  class="rounded-full border border-violet-400/25 bg-violet-400/10 px-3 py-1 text-sm text-violet-200"
-                >
-                  {{ genre }}
-                </li>
-              }
-            </ul>
-          </section>
-        }
-        @if (gameDetail.developers.length) {
-          <section aria-labelledby="game-developers-heading">
-            <h3 id="game-developers-heading" class="text-sm font-medium text-slate-400">
-              Desarrolladoras
-            </h3>
-            <ul class="mt-2 space-y-1 text-sm">
-              @for (developer of gameDetail.developers; track $index) {
-                <li>{{ developer }}</li>
-              }
-            </ul>
-          </section>
-        }
         @if (summary()) {
           <section aria-labelledby="game-summary-heading">
-            <h3 id="game-summary-heading" class="text-sm font-medium text-slate-400">
+            <h3 id="game-summary-heading" class="text-base font-semibold text-white">
               Acerca del juego
             </h3>
-            <!-- Keep template indentation out of the pre-wrapped plain text. -->
             <!-- prettier-ignore -->
-            <p id="game-summary" class="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-300">{{ visibleSummary() }}</p>
+            <p id="game-summary" class="mt-2 max-w-[68ch] whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed text-slate-300">{{ visibleSummary() }}</p>
             @if (isLongSummary()) {
               <button
                 type="button"
@@ -170,7 +134,7 @@
                 (click)="expanded.set(!expanded())"
                 aria-controls="game-summary"
                 [attr.aria-expanded]="expanded()"
-                class="ui-button mt-3 rounded px-2 py-2 text-violet-300 underline underline-offset-4"
+                class="min-h-11 text-sm text-violet-300 underline underline-offset-4"
               >
                 {{ expanded() ? 'Ver menos' : 'Ver más' }}
               </button>
@@ -179,6 +143,54 @@
         }
       }
     </div>
+    @if (detail(); as gameDetail) {
+      <app-library-entry
+        class="game-detail-library"
+        [gameId]="gameDetail.id"
+        [gameName]="gameDetail.name"
+        [collapsible]="true"
+      />
+      @if (releaseDate() || gameDetail.genres.length || gameDetail.developers.length) {
+        <div class="game-detail-information space-y-5">
+          @if (releaseDate(); as date) {
+            <section aria-labelledby="game-release-heading">
+              <h3 id="game-release-heading" class="text-sm font-medium text-slate-400">
+                Lanzamiento
+              </h3>
+              <time class="mt-2 block text-sm" [attr.datetime]="gameDetail.releaseDate">{{
+                date
+              }}</time>
+            </section>
+          }
+          @if (gameDetail.genres.length) {
+            <section aria-labelledby="game-genres-heading">
+              <h3 id="game-genres-heading" class="text-sm font-medium text-slate-400">Géneros</h3>
+              <ul class="mt-3 flex flex-wrap gap-2">
+                @for (genre of gameDetail.genres; track $index) {
+                  <li
+                    class="rounded-full border border-violet-400/25 bg-violet-400/10 px-3 py-1 text-sm text-violet-200"
+                  >
+                    {{ genre }}
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+          @if (gameDetail.developers.length) {
+            <section aria-labelledby="game-developers-heading">
+              <h3 id="game-developers-heading" class="text-sm font-medium text-slate-400">
+                Desarrolladoras
+              </h3>
+              <ul class="mt-2 space-y-1 text-sm">
+                @for (developer of gameDetail.developers; track $index) {
+                  <li>{{ developer }}</li>
+                }
+              </ul>
+            </section>
+          }
+        </div>
+      }
+    }
   </div>
   @if (detail(); as gameDetail) {
     <app-my-review

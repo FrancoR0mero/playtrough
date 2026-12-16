@@ -198,10 +198,12 @@ describe('Game detail modal content', () => {
     expect(element('#game-summary b, #game-summary img, #game-summary script')).toBeNull();
   });
 
-  it('falls back from the large image to the normal image and then to a placeholder on errors', () => {
+  it('falls back through the normal and card images before showing a placeholder', () => {
     flush();
     failImage();
     expect(element('img')!.getAttribute('src')).toBe(DETAIL.coverUrl);
+    failImage();
+    expect(element('img')!.getAttribute('src')).toBe(GAME.coverUrl);
     failImage();
     expect(element('img')).toBeNull();
     expect(element('[data-placeholder]')).not.toBeNull();
@@ -212,14 +214,16 @@ describe('Game detail modal content', () => {
     expect(element('img')!.getAttribute('src')).toBe(DETAIL.coverUrl);
   });
 
-  it('shows the placeholder when both detail images are missing', () => {
+  it('keeps the card image when both detail images are missing', () => {
     flush({ ...DETAIL, coverUrl: null, coverUrlLarge: null });
-    expect(element('img')).toBeNull();
-    expect(element('[data-placeholder]')).not.toBeNull();
+    expect(element('img')!.getAttribute('src')).toBe(GAME.coverUrl);
+    expect(element('[data-placeholder]')).toBeNull();
   });
 
   it('does not loop when large and normal images have the same failing URL', () => {
     flush({ ...DETAIL, coverUrl: DETAIL.coverUrlLarge });
+    failImage();
+    expect(element('img')!.getAttribute('src')).toBe(GAME.coverUrl);
     failImage();
     expect(element('img')).toBeNull();
     expect(element('[data-placeholder]')).not.toBeNull();

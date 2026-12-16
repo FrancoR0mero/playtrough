@@ -81,7 +81,9 @@ describe('Personal library screen', () => {
     return fixture.nativeElement.querySelector(selector);
   }
   function button(action: string): HTMLButtonElement {
-    return element<HTMLButtonElement>(`[data-action="${action}"]`)!;
+    const selector = `[data-action="${action}"]`;
+    return (element<HTMLButtonElement>(selector) ??
+      document.querySelector<HTMLButtonElement>(`[role="menu"] ${selector}`))!;
   }
   function click(action: string): void {
     button(action).click();
@@ -107,7 +109,7 @@ describe('Personal library screen', () => {
   }
   function choose(status: string, index = 0): void {
     openMenu(index);
-    element<HTMLButtonElement>(`[role="menu"] [data-status="${status}"]`)!.click();
+    document.querySelector<HTMLButtonElement>(`[role="menu"] [data-status="${status}"]`)!.click();
     fixture.detectChanges();
   }
 
@@ -154,6 +156,7 @@ describe('Personal library screen', () => {
     fixture.detectChanges();
     expect(element<HTMLInputElement>('#library-search')?.value).toBe('Portal');
     expect(element<HTMLSelectElement>('#library-sort')?.value).toBe('name');
+    expect(element<HTMLSelectElement>('#library-status')?.value).toBe('beaten');
     expect(tab('beaten').getAttribute('aria-selected')).toBe('true');
     tab('backlog').click();
     fixture.detectChanges();
@@ -267,6 +270,7 @@ describe('Personal library screen', () => {
   it('loads more once, deduplicates by local ID and hides the button on the last page', () => {
     start();
     flush([LIBRARY_GAMES[0]], { hasMore: true });
+    button('load-more').focus();
     click('load-more');
     button('load-more').click();
     const pending = request();
@@ -275,7 +279,23 @@ describe('Personal library screen', () => {
     fixture.detectChanges();
     expect(cards()).toHaveLength(2);
     expect(button('load-more')).toBeNull();
+    expect(document.activeElement).toBe(cards()[1]);
+    expect(element('[data-library-results]')?.textContent).toContain('Se cargó 1 juego más.');
     noRequest();
+  });
+
+  it('clears only the state filter from a search without matches', () => {
+    start({ q: 'Portal', status: 'completed' });
+    flush([]);
+    expect(element('[data-library-results]')?.textContent).toContain('para «Portal»');
+    expect(fixture.nativeElement.textContent).toContain(
+      'Los contadores por estado corresponden a toda la biblioteca.',
+    );
+    click('clear-status-filter');
+    const pending = request();
+    expect(pending.request.params.get('q')).toBe('Portal');
+    expect(pending.request.params.has('status')).toBe(false);
+    pending.flush(EMPTY_LIBRARY);
   });
 
   it.each([
@@ -361,7 +381,7 @@ describe('Personal library screen', () => {
     expect(tab('playing').textContent).toContain('0');
     expect(tab(status).textContent).toContain('1');
     expect(tab('all').textContent).toContain('2');
-    expect(element('[data-action-notice]')?.textContent).toContain('Estado actualizado');
+    expect(element('[data-action-notice]')?.textContent).toContain('Movido a');
     noRequest();
   });
 
@@ -637,6 +657,8 @@ describe('Personal library screen', () => {
     fixture.detectChanges();
     http.expectOne(`${url}/games/17`).flush(LIBRARY_GAMES[0]);
     await fixture.whenStable();
+    (document.querySelector('[data-action="choose-completed"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
     (document.querySelector('[data-action="save-library"]') as HTMLButtonElement).click();
     http
       .expectOne(`${url}/17/status`)

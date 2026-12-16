@@ -49,7 +49,7 @@ export class EntryDetailComponent implements OnInit {
   );
   private request?: Subscription;
   private id = 0;
-  private focusOnLoad = false;
+  private focusOnLoad: EntryOrigin['link'] | null = null;
   protected readonly entry = signal<FeedEntryDto | null>(null);
   protected readonly count = signal(0);
   protected readonly loading = signal(false);
@@ -66,7 +66,13 @@ export class EntryDetailComponent implements OnInit {
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       const raw = params.get('id') ?? '';
       this.id = /^\d+$/.test(raw) && Number.isSafeInteger(Number(raw)) ? Number(raw) : 0;
-      this.focusOnLoad = this.route.snapshot.queryParamMap.get('comment') === '1';
+      const { queryParamMap, fragment } = this.route.snapshot;
+      this.focusOnLoad =
+        queryParamMap.get('comment') === '1'
+          ? 'compose'
+          : fragment === 'entry-comments-title'
+            ? 'comments'
+            : null;
       this.load();
     });
     this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
@@ -107,9 +113,16 @@ export class EntryDetailComponent implements OnInit {
           this.count.set(entry.commentCount);
           this.entry.set(entry);
           this.loading.set(false);
-          if (this.focusOnLoad) {
-            this.focusOnLoad = false;
-            afterNextRender(() => this.focusComposer(), { injector: this.injector });
+          const target = this.focusOnLoad;
+          if (target) {
+            this.focusOnLoad = null;
+            afterNextRender(
+              () => {
+                if (target === 'compose') this.focusComposer();
+                else this.comments()?.focusHeading();
+              },
+              { injector: this.injector },
+            );
           }
         },
         error: (error: unknown) => {

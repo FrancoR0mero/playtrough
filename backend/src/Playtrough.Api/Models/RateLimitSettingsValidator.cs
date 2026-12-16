@@ -21,6 +21,7 @@ public sealed class RateLimitSettingsValidator : IValidateOptions<RateLimitSetti
             (nameof(settings.TimelineWrite), settings.TimelineWrite),
             (nameof(settings.ReactionsWrite), settings.ReactionsWrite),
             (nameof(settings.CommentsWrite), settings.CommentsWrite),
+            (nameof(settings.ReportsWrite), settings.ReportsWrite),
         })
         {
             if (policy is null)

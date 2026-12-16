@@ -1,0 +1,121 @@
+.report-header .note {
+  max-width: 72ch;
+  margin-top: 0.5rem;
+}
+
+.review-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: 0.85rem;
+  padding-block: 0.6rem 0.8rem;
+}
+
+.review-totals dt,
+.review-meta {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.review-totals dd {
+  font-size: 1.4rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.review-table {
+  overflow-x: auto;
+}
+
+.review-table thead th:not(:first-child) {
+  white-space: nowrap;
+}
+
+.review-table :is(td, th)[aria-sort='descending'],
+.review-table .selected-count {
+  color: #e0d3ff;
+  font-weight: 650;
+}
+
+.review-table a {
+  color: #e0d3ff;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.review-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.review-identity-text {
+  min-width: 0;
+}
+
+.review-position {
+  margin-right: 0.3rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.review-cover {
+  width: 2.5rem;
+  aspect-ratio: 2 / 3;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border-radius: 0.35rem;
+  background: var(--surface-raised);
+}
+
+.community-review-table :is(th, td):not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.community-review-table .review-meta a {
+  color: inherit;
+}
+
+@media (max-width: 34rem) {
+  .community-review-table table {
+    font-size: 0.75rem;
+  }
+
+  .review-cover {
+    width: 2rem;
+  }
+
+  .review-identity {
+    gap: 0.4rem;
+  }
+
+  .community-review-table .review-meta {
+    font-size: 0.75rem;
+  }
+}
+
+.review-meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.65rem;
+  margin-block: 0.2rem 0.35rem;
+}
+
+.rank-track {
+  display: block;
+  width: min(90%, 18rem);
+  height: 0.3rem;
+  overflow: hidden;
+  border-radius: 0.3rem;
+  background: var(--surface-raised);
+}
+
+.rank-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #a78bfa;
+}

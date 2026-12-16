@@ -3,9 +3,12 @@ import {
   Component,
   computed,
   DestroyRef,
+  ElementRef,
+  afterNextRender,
   inject,
   OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -23,6 +26,8 @@ const categoryLabels: Record<string, { title: string; description: string }> = {
   moderation: { title: 'Moderación', description: 'Decisiones y respuestas a tus apelaciones.' },
 };
 
+type PreferenceSave = { state: 'saving' | 'saved' } | { state: 'error'; enabled: boolean };
+
 @Component({
   selector: 'app-notification-preferences',
   imports: [RouterLink],
@@ -32,14 +37,17 @@ const categoryLabels: Record<string, { title: string; description: string }> = {
 export class NotificationPreferencesComponent implements OnInit {
   private readonly api = inject(NotificationsApi);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private readonly items = signal<NotificationPreference[]>([]);
   protected readonly optional = computed(() => this.items().filter((option) => option.editable));
   protected readonly essential = computed(() => this.items().filter((option) => !option.editable));
   protected readonly loading = signal(false);
   protected readonly loadError = signal(false);
-  protected readonly saveError = signal(false);
-  protected readonly saving = signal(false);
-  protected readonly feedback = signal('');
+  protected readonly saves = signal<ReadonlyMap<string, PreferenceSave>>(new Map());
+
+  constructor() {
+    afterNextRender(() => this.heading()?.nativeElement.focus());
+  }
 
   ngOnInit(): void {
     this.load();
@@ -66,34 +74,44 @@ export class NotificationPreferencesComponent implements OnInit {
   }
 
   protected change(option: NotificationPreference, input: HTMLInputElement): void {
-    const enabled = input.checked;
-    if (!option.editable || this.saving() || option.enabled === enabled) {
-      input.checked = option.enabled;
+    const current = this.items().find((item) => item.category === option.category);
+    if (!current) return;
+    if (this.saves().get(option.category)?.state === 'saving') {
+      input.checked = current.enabled;
       return;
     }
-    this.saving.set(true);
-    this.saveError.set(false);
-    this.feedback.set('');
+    this.save(current, input.checked, input);
+  }
+
+  protected retry(option: NotificationPreference, input: HTMLInputElement): void {
+    const failed = this.saves().get(option.category);
+    if (failed?.state !== 'error') return;
+    input.focus({ preventScroll: true });
+    this.save(option, failed.enabled, input);
+  }
+
+  private save(option: NotificationPreference, enabled: boolean, input: HTMLInputElement): void {
+    if (!option.editable || option.enabled === enabled) return;
+    this.setSave(option.category, { state: 'saving' });
     this.replace({ ...option, enabled });
     this.api
       .setPreference(option.category, enabled)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.saving.set(false)),
-      )
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (saved) => {
           this.replace(saved);
-          this.feedback.set(
-            `Avisos de ${this.label(saved.category).title.toLowerCase()} ${saved.enabled ? 'activados' : 'desactivados'}.`,
-          );
+          this.setSave(saved.category, { state: 'saved' });
         },
         error: () => {
           input.checked = option.enabled;
           this.replace(option);
-          this.saveError.set(true);
+          this.setSave(option.category, { state: 'error', enabled });
         },
       });
+  }
+
+  private setSave(category: string, save: PreferenceSave): void {
+    this.saves.update((items) => new Map(items).set(category, save));
   }
 
   private replace(preference: NotificationPreference): void {

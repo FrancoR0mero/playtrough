@@ -6,14 +6,14 @@ using Playtrough.Api.Services.Implementations;
 
 namespace Playtrough.Api.Hubs;
 
-public sealed class ChatHistoryService(AppDbContext db, GroupAccess access)
+public sealed class ChatHistoryService(AppDbContext db, GroupAccess access, TimeProvider clock)
 {
     public async Task<ChatHistoryPageDto?> ListAsync(int groupId, int viewer, long? before, long? after,
         long? through, int limit, CancellationToken ct)
     {
         var visible = from message in db.GroupMessages.AsNoTracking()
                       join author in PrivacyService.UnblockedUsers(db, viewer) on message.AuthorId equals author.Id
-                      where message.GroupId == groupId
+                      where message.GroupId == groupId && !message.HiddenByModeration
                       select new { Message = message, author.UserName };
         var eligible = visible;
         if (before is { } older) eligible = eligible.Where(row => row.Message.Id < older);
@@ -39,7 +39,11 @@ public sealed class ChatHistoryService(AppDbContext db, GroupAccess access)
 
         var present = result.Where(row => row.Message is not null);
         var ordered = after is null ? present.OrderByDescending(row => row.Message.Id) : present.OrderBy(row => row.Message.Id);
-        var items = ordered.Take(limit).Select(row => ChatMessageService.ToDto(row.Message, row.UserName!, row.Delivered)).ToArray();
+        var selected = ordered.Take(limit).ToArray();
+        var themes = await EntitlementService.ReadPremiumThemesAsync(db, clock,
+            selected.Where(row => row.Message.RemovedAt is null).Select(row => row.Message.AuthorId), ct);
+        var items = selected.Select(row => ChatMessageService.ToDto(row.Message, row.UserName!, row.Delivered,
+            themes.GetValueOrDefault(row.Message.AuthorId))).ToArray();
         var next = result.Count > limit ? items[^1].Id : null;
         string? bound = before is not null ? null : after is { } checkpoint
             ? Cursor(through ?? Math.Max(checkpoint, result[0].Latest))
@@ -54,19 +58,24 @@ public sealed class ChatHistoryService(AppDbContext db, GroupAccess access)
     {
         var visible = from message in db.GroupMessages.AsNoTracking()
                       join author in PrivacyService.UnblockedUsers(db, viewer) on message.AuthorId equals author.Id
-                      where message.GroupId == groupId && ids.Contains(message.Id)
+                      where message.GroupId == groupId && !message.HiddenByModeration && ids.Contains(message.Id)
                       select new { message.GroupId, message.Id, message.RemovedAt, message.AuthorId };
         var result = await (from groupRow in access.MemberGroups(viewer).Where(item => item.Id == groupId)
                             join row in visible on groupRow.Id equals row.GroupId into rows
                             from row in rows.DefaultIfEmpty()
                             select new
                             {
-                                Id = (long?)row.Id, row.RemovedAt,
+                                Id = (long?)row.Id, AuthorId = (int?)row.AuthorId, row.RemovedAt,
                                 Delivered = row.AuthorId == viewer && db.GroupMessageReceipts.Any(receipt => receipt.MessageId == row.Id)
                                     && !db.GroupMessageReceipts.Any(receipt => receipt.MessageId == row.Id && receipt.ReceivedAt == null),
                             }).ToListAsync(ct);
         if (result.Count == 0) return null;
-        return result.Where(row => row.Id.HasValue)
-            .Select(row => new ChatMessageStateDto(Cursor(row.Id!.Value), row.RemovedAt, row.Delivered)).ToArray();
+        var visibleRows = result.Where(row => row.Id.HasValue).ToArray();
+        var themes = await EntitlementService.ReadPremiumThemesAsync(db, clock,
+            visibleRows.Where(row => row.RemovedAt is null).Select(row => row.AuthorId!.Value), ct);
+        return visibleRows.Select(row => new ChatMessageStateDto(Cursor(row.Id!.Value), row.RemovedAt, row.Delivered)
+        {
+            PremiumTheme = row.RemovedAt is null ? themes.GetValueOrDefault(row.AuthorId!.Value) : null,
+        }).ToArray();
     }
 }

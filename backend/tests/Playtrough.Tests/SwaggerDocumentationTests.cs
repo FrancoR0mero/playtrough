@@ -181,7 +181,7 @@ public class SwaggerDocumentationTests
         Assert.Equal("Playtrough API", info.GetProperty("title").GetString());
         Assert.Equal("v1", info.GetProperty("version").GetString());
         Assert.Contains("gamers", info.GetProperty("description").GetString());
-        Assert.Equal(new[] { "Admin", "Auth", "Comments", "Feed", "Friends", "Games", "Groups", "Library", "Notifications", "Reactions", "Reviews", "Timeline", "Users" }, root.GetProperty("tags").EnumerateArray()
+        Assert.Equal(new[] { "Admin", "Auth", "Comments", "Feed", "Friends", "Games", "Groups", "Library", "Notifications", "Reactions", "Recommendations", "Reports", "Reviews", "Subscriptions", "Timeline", "Users" }, root.GetProperty("tags").EnumerateArray()
             .Select(tag => tag.GetProperty("name").GetString()).Order().ToArray());
 
         foreach (var path in root.GetProperty("paths").EnumerateObject())
@@ -190,8 +190,11 @@ public class SwaggerDocumentationTests
             Assert.False(path.Name.StartsWith("/__tests", StringComparison.OrdinalIgnoreCase));
             foreach (var operation in path.Value.EnumerateObject())
             {
-                Assert.False(string.IsNullOrWhiteSpace(operation.Value.GetProperty("summary").GetString()));
+                Assert.True(operation.Value.TryGetProperty("summary", out var summary) &&
+                    !string.IsNullOrWhiteSpace(summary.GetString()), $"Missing summary for {operation.Name} {path.Name}");
                 var expectedTag = path.Name.StartsWith("/api/admin", StringComparison.OrdinalIgnoreCase) ? "Admin" :
+                    (path.Name.StartsWith("/api/reports", StringComparison.OrdinalIgnoreCase) ||
+                     path.Name.StartsWith("/api/moderation/cases", StringComparison.OrdinalIgnoreCase)) ? "Reports" :
                     path.Name.EndsWith("/reaction", StringComparison.OrdinalIgnoreCase) ? "Reactions" :
                     path.Name.Contains("/timeline", StringComparison.OrdinalIgnoreCase) && path.Name.Contains("/comments", StringComparison.OrdinalIgnoreCase) ? "Comments" :
                     path.Name.Contains("/timeline", StringComparison.OrdinalIgnoreCase) ? "Timeline" :
@@ -202,6 +205,12 @@ public class SwaggerDocumentationTests
                     (path.Name.StartsWith("/api/users", StringComparison.OrdinalIgnoreCase) || path.Name.StartsWith("/api/avatars", StringComparison.OrdinalIgnoreCase) || path.Name.StartsWith("/api/blocks", StringComparison.OrdinalIgnoreCase)) ? "Users" :
                     path.Name.StartsWith("/api/friends", StringComparison.OrdinalIgnoreCase) ? "Friends" :
                     path.Name.StartsWith("/api/notifications", StringComparison.OrdinalIgnoreCase) ? "Notifications" :
+                    path.Name.StartsWith("/api/recommendations/", StringComparison.OrdinalIgnoreCase) ? "Recommendations" :
+                    (path.Name.Equals("/api/plans", StringComparison.OrdinalIgnoreCase) ||
+                     path.Name.Equals("/api/payments/me", StringComparison.OrdinalIgnoreCase) ||
+                     path.Name.Equals("/api/webhooks/mercadopago", StringComparison.OrdinalIgnoreCase) ||
+                     path.Name.Equals("/api/subscriptions", StringComparison.OrdinalIgnoreCase) ||
+                     path.Name.StartsWith("/api/subscriptions/", StringComparison.OrdinalIgnoreCase)) ? "Subscriptions" :
                     path.Name.StartsWith("/api/library", StringComparison.OrdinalIgnoreCase) ? "Library" : "Auth";
                 Assert.Equal(expectedTag,
                     Assert.Single(operation.Value.GetProperty("tags").EnumerateArray()).GetString());

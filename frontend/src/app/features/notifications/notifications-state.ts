@@ -27,7 +27,7 @@ export class NotificationsState {
   readonly account = computed(() => this.auth.currentUser()?.id ?? null);
   readonly unreadCount = computed(() => {
     const count = this.count();
-    return count?.account === this.account() ? count.value : 0;
+    return count?.account === this.account() ? count.value : null;
   });
   readonly changes = this.invalidations.pipe(filter((account) => account === this.account()));
 
@@ -94,5 +94,17 @@ export class NotificationsState {
   refresh(): void {
     const account = this.account();
     if (account !== null) this.invalidations.next(account);
+  }
+
+  markOpened(id: string): void {
+    const account = this.account();
+    if (account === null) return;
+    // The destination can replace the center before the read request completes.
+    this.api.read(id).subscribe({
+      next: () => {
+        if (this.account() === account) this.refresh();
+      },
+      error: () => undefined,
+    });
   }
 }

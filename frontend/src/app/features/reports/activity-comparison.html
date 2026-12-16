@@ -1,0 +1,106 @@
+<section class="report-sheet" aria-labelledby="activity-comparison-title">
+  <div class="report-body">
+    <h2 id="activity-comparison-title">Comparación de períodos</h2>
+    @if (!requested()) {
+      <p class="note">
+        Con Premium podés comparar el período seleccionado con el anterior de igual duración.
+      </p>
+      <div class="comparison-actions">
+        <button class="ui-button secondary" type="button" (click)="requested.set(true)">
+          Comparar períodos
+        </button>
+      </div>
+    } @else if (result.isLoading()) {
+      <p role="status" class="message">Comprobando acceso y cargando la comparación…</p>
+    } @else if (statusCode() === 403) {
+      <p role="status" class="message">La comparación requiere Premium vigente.</p>
+      <div class="comparison-actions">
+        <a routerLink="/plans" class="ui-button secondary inline-flex items-center">Ver planes</a>
+        <button class="ui-button secondary" type="button" (click)="revalidate()">
+          Volver a comprobar
+        </button>
+      </div>
+    } @else if (statusCode() === 400) {
+      <p role="alert" class="message error">
+        Elegí fechas más recientes. El período anterior debe comenzar en 1970 o más adelante.
+      </p>
+    } @else if (result.error()) {
+      <p role="alert" class="message error">No pudimos cargar la comparación.</p>
+      <div class="comparison-actions">
+        <button class="ui-button secondary" type="button" (click)="revalidate()">Reintentar</button>
+      </div>
+    } @else if (result.hasValue()) {
+      @let data = result.value();
+      <dl class="comparison-periods">
+        <div>
+          <dt>Período seleccionado</dt>
+          <dd>
+            <time [attr.datetime]="data.current.from">{{ dateLabel(data.current.from) }}</time> al
+            <time [attr.datetime]="data.current.to">{{ dateLabel(data.current.to) }}</time>
+          </dd>
+        </div>
+        <div>
+          <dt>Período anterior</dt>
+          <dd>
+            <time [attr.datetime]="data.previous.from">{{ dateLabel(data.previous.from) }}</time> al
+            <time [attr.datetime]="data.previous.to">{{ dateLabel(data.previous.to) }}</time>
+          </dd>
+        </div>
+      </dl>
+      @if (data.current.activeDays || data.previous.activeDays) {
+        <p class="note">
+          Variación en días activos ·
+          {{ difference(data.current.activeDays, data.previous.activeDays) }} días. Las barras
+          rayadas corresponden al período anterior.
+        </p>
+        <div class="chart comparison-chart">
+          <canvas
+            baseChart
+            [type]="'bar'"
+            [data]="chartData()"
+            [options]="chartOptions"
+            aria-hidden="true"
+          ></canvas>
+        </div>
+      } @else {
+        <p role="status" class="message">
+          No se registró actividad en ninguno de los dos períodos.
+        </p>
+      }
+      <div
+        class="data-table comparison-table"
+        appReportTableScroll
+        #scroll="reportTableScroll"
+        role="region"
+        aria-label="Comparación de actividad"
+      >
+        <table>
+          <caption class="sr-only">
+            Diferencias entre el período seleccionado y el anterior
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Métrica</th>
+              <th scope="col">Seleccionado</th>
+              <th scope="col">Anterior</th>
+              <th scope="col">Variación</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (measure of measures; track measure.key) {
+              <tr>
+                <th scope="row">{{ measure.label }}</th>
+                <td>{{ data.current[measure.key] }}</td>
+                <td>{{ data.previous[measure.key] }}</td>
+                <td>{{ difference(data.current[measure.key], data.previous[measure.key]) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (scroll.hasOverflow()) {
+        <p class="note table-scroll-hint">Desplazá la tabla para ver las demás columnas.</p>
+      }
+    }
+  </div>
+</section>

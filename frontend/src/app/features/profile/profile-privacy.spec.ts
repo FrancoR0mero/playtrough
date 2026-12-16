@@ -61,6 +61,7 @@ describe('Privacy preferences', () => {
     const f = setup();
     f.select('visibility', 'private');
     expect(f.submit().disabled).toBe(false);
+    f.submit().focus();
     f.save();
     expect(f.users.updatePrivacy).toHaveBeenCalledWith({
       visibility: 'private',
@@ -68,6 +69,7 @@ describe('Privacy preferences', () => {
     expect(f.root.querySelector('[role="status"]')!.textContent).toContain(
       'Privacidad actualizada',
     );
+    expect(document.activeElement).toBe(f.root.querySelector('[role="status"]'));
     expect(f.submit().disabled).toBe(true);
     f.select('visibility', 'public');
     f.select('visibility', 'private');
@@ -109,10 +111,12 @@ describe('Privacy preferences', () => {
         ),
       );
       f.select('visibility', 'private');
+      f.submit().focus();
       f.save();
       expect(f.root.querySelector('[role="alert"]')!.textContent).toContain(
-        code === 'network' ? 'Revisá tu conexión' : 'Elegí Público o Privado',
+        code === 'network' ? 'Revisá tu conexión' : 'Elegí Público o Solo mis amigos',
       );
+      expect(document.activeElement).toBe(f.root.querySelector('[role="alert"]'));
       expect(f.root.querySelector<HTMLInputElement>('input[value="private"]')!.checked).toBe(true);
       expect(f.submit().disabled).toBe(false);
       expect(f.root.textContent).not.toContain('Privacidad actualizada');
@@ -126,7 +130,7 @@ describe('Privacy preferences', () => {
     f.save();
     f.save();
     expect(f.users.updatePrivacy).toHaveBeenCalledOnce();
-    expect(f.submit().disabled).toBe(true);
+    expect(f.submit().getAttribute('aria-disabled')).toBe('true');
     expect(f.root.querySelector('fieldset')!.disabled).toBe(true);
   });
   it('allows explicit retry after rate limiting while keeping choices', () => {

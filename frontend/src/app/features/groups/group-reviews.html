@@ -2,7 +2,7 @@
   <h2 id="group-reviews-title" class="text-xl font-semibold text-white">Reseñas del grupo</h2>
   <ul class="mt-3 divide-y divide-white/10" [attr.aria-busy]="loading()">
     @for (review of items(); track review.id) {
-      <li class="py-5">
+      <li class="py-5" [attr.data-premium-theme]="review.premiumTheme ?? null">
         <h3 class="text-lg font-medium text-white">
           <a
             [routerLink]="['/games/local', review.gameId, 'reviews']"
@@ -11,12 +11,20 @@
             >{{ review.gameName }}</a
           >
         </h3>
-        <a
-          [routerLink]="['/profile', review.username]"
-          class="mb-2 inline-block wrap-anywhere text-sm text-indigo-300 hover:underline"
-          >{{ review.username }}</a
-        >
+        <div class="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <a
+            [routerLink]="['/profile', review.username]"
+            class="premium-author min-w-0 wrap-anywhere text-sm text-indigo-300 hover:underline"
+            >{{ review.username }}</a
+          >
+          @if (review.premiumTheme) {
+            <app-premium-badge />
+          }
+        </div>
         <app-review-content [review]="review" [textId]="'group-review-' + review.id" />
+        @if (review.username !== auth.currentUser()?.username) {
+          <app-report-content contentType="review" [targetId]="review.id" />
+        }
       </li>
     }
   </ul>

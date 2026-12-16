@@ -17,10 +17,14 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Playtrough.Api.Data;
 using Playtrough.Api.Models;
+using Playtrough.Api.Moderation;
+using Playtrough.Api.Recommendations;
+using Playtrough.Api.Subscriptions;
 using Playtrough.Api.OpenApi;
 using Playtrough.Api.Repositories.Implementations;
 using Playtrough.Api.Repositories.Interfaces;
 using Playtrough.Api.Services.Implementations;
+using Playtrough.Api.Services.Contracts;
 using Playtrough.Api.Services.Interfaces;
 using Playtrough.Api.Authorization;
 using Playtrough.Api.Controllers;
@@ -56,6 +60,10 @@ if (args.Contains("--backfill-gamebrain", StringComparer.Ordinal))
 }
 
 // Controllers
+builder.Services.AddOptions<TermsSettings>().BindConfiguration("Terms")
+    .Validate(TermsSettings.IsValid, "Published terms require a version, effective date, responsible party, contact, terms and privacy sections.")
+    .ValidateOnStart();
+builder.Services.AddScoped<TermsService>();
 builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
 {
     var defaultResponse = options.InvalidModelStateResponseFactory;
@@ -278,6 +286,15 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
         };
         options.Events = new JwtBearerEvents
         {
+            OnTokenValidated = async context =>
+            {
+                if (JwtHubUserIdProvider.GetUserId(context.Principal) is not { } subject) return;
+                var userId = int.Parse(subject, System.Globalization.CultureInfo.InvariantCulture);
+                var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                if (await db.Users.AnyAsync(user => user.Id == userId && user.ClosedAt != null,
+                    context.HttpContext.RequestAborted))
+                    context.Fail("Account closed.");
+            },
             OnMessageReceived = context =>
             {
                 var request = context.Request;
@@ -326,6 +343,14 @@ builder.Services.AddScoped<IAdminUserRepository, AdminUserRepository>();
 builder.Services.AddScoped<IAdminUserService, AdminUserService>();
 builder.Services.AddScoped<ILibraryRepository, LibraryRepository>();
 builder.Services.AddScoped<ILibraryService, LibraryService>();
+builder.Services.AddScoped<LibraryReports>();
+builder.Services.AddScoped<ActivityReports>();
+builder.Services.AddScoped<UserActivityReports>();
+builder.Services.AddScoped<ModerationMetricsReports>();
+builder.Services.AddScoped<SubscriptionMetricsReports>();
+builder.Services.AddScoped<OutcomeReports>();
+builder.Services.AddScoped<ReviewEngagementReports>();
+builder.Services.AddScoped<GameTrendReports>();
 builder.Services.AddScoped<IReviewService, ReviewService>();
 builder.Services.AddScoped<TimelineWriter>();
 builder.Services.AddScoped<TimelineBackfillService>();
@@ -429,14 +454,18 @@ builder.Services.AddOptions<CorsOptions>().Configure<IOptions<CorsSettings>>((op
         policy.WithOrigins(origins)
             .WithMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
             .WithHeaders("Authorization", "Content-Type", "If-Match")
-            .WithExposedHeaders("ETag");
+            .WithExposedHeaders("ETag", "Retry-After");
     });
     options.AddPolicy("Realtime", policy => policy.WithOrigins(origins)
         .WithMethods("GET", "POST", "DELETE", "OPTIONS")
         .WithHeaders("Authorization", "Content-Type", "X-Requested-With", "X-SignalR-User-Agent"));
 });
 
-builder.Services.AddSignalR();
+builder.Services.AddSignalR(options => options.AddFilter<SanctionHubFilter>());
+builder.Services.AddScoped<SanctionHubFilter>();
+builder.Services.AddSingleton<SanctionConnections>();
+if (!builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddHostedService<SanctionConnectionWorker>();
 builder.Services.AddSingleton<IUserIdProvider, JwtHubUserIdProvider>();
 builder.Services.AddOptions<ChatSettings>().BindConfiguration("Chat")
     .Validate(settings => settings.WindowSeconds is >= 1 and <= 60 && settings.MessagesPerUser > 0
@@ -450,6 +479,29 @@ builder.Services.AddScoped<NotificationStore>();
 builder.Services.AddScoped<NotificationDelivery>();
 builder.Services.AddScoped<NotificationCenter>();
 builder.Services.AddScoped<NotificationPreferences>();
+builder.Services.AddScoped<ContentReportService>();
+builder.Services.AddTextModeration(builder.Configuration);
+builder.Services.AddRecommendations(builder.Configuration);
+if (!builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddHostedService<TextModerationWorker>();
+builder.Services.AddScoped<ModerationQueue>();
+builder.Services.AddScoped<ModerationResolution>();
+builder.Services.AddScoped<ModerationAppeals>();
+builder.Services.AddScoped<SanctionAccess>();
+builder.Services.AddScoped<AccountClosure>();
+builder.Services.AddScoped<IOutboxHandler, AccountClosureEmailHandler>();
+builder.Services.AddScoped<IOutboxHandler, ClosedAccountAvatarHandler>();
+builder.Services.AddScoped<UserSanctions>();
+builder.Services.AddScoped<ModerationAudit>();
+builder.Services.AddScoped<SubscriptionCatalog>();
+builder.Services.AddScoped<AccountSubscriptions>();
+builder.Services.AddScoped<EntitlementService>();
+builder.Services.AddScoped<PaymentHistory>();
+builder.Services.AddSubscriptionCheckout(builder.Configuration, builder.Environment);
+builder.Services.AddScoped<ModerationEvidenceRetention>();
+if (!builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddHostedService<ModerationEvidenceWorker>();
+builder.Services.AddScoped<ContentModerationVisibility>();
 builder.Services.AddScoped<SocialNotifications>();
 builder.Services.AddScoped<IOutboxHandler, SocialNotificationHandler<FriendRequestSent>>();
 builder.Services.AddScoped<IOutboxHandler, SocialNotificationHandler<FriendRequestAccepted>>();
@@ -459,6 +511,10 @@ builder.Services.AddScoped<IOutboxHandler, SocialNotificationHandler<GroupJoinRe
 builder.Services.AddScoped<IOutboxHandler, SocialNotificationHandler<GroupJoinResolved>>();
 builder.Services.AddScoped<IOutboxHandler, SocialNotificationHandler<GroupMemberRemoved>>();
 builder.Services.AddScoped<IOutboxHandler, EssentialNotificationHandler<ModerationDecisionApplied>>();
+builder.Services.AddScoped<IOutboxHandler, EssentialNotificationHandler<ModerationWarningIssued>>();
+builder.Services.AddScoped<IOutboxHandler, EssentialNotificationHandler<AccountSuspensionIssued>>();
+builder.Services.AddScoped<IOutboxHandler, EssentialNotificationHandler<ModerationContentRestored>>();
+builder.Services.AddScoped<IOutboxHandler, ModerationCaseDismissedHandler>();
 builder.Services.AddScoped<IOutboxHandler, EssentialNotificationHandler<ModerationAppealResolved>>();
 builder.Services.AddScoped<IOutboxHandler, EssentialNotificationHandler<SubscriptionActivated>>();
 builder.Services.AddScoped<IOutboxHandler, EssentialNotificationHandler<PaymentFailed>>();
@@ -533,7 +589,9 @@ app.UseMiddleware<RequestBodyLimitMiddleware>();
 app.UseMiddleware<RateLimitIdentityMiddleware>();
 app.UseRateLimiter();
 app.UseAuthentication();
+app.UseMiddleware<AccountSuspensionMiddleware>();
 app.UseAuthorization();
+app.UseMiddleware<TermsAcceptanceMiddleware>();
 app.MapControllers();
 var realtime = app.MapGroup("").RequireCors("Realtime")
     .RequireAuthorization(policy => policy.RequireAuthenticatedUser()

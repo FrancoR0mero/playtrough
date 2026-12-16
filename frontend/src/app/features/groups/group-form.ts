@@ -1,12 +1,18 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { Clipboard } from '@angular/cdk/clipboard';
+import { Dialog, DialogModule } from '@angular/cdk/dialog';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   inject,
   OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -14,21 +20,31 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, Subject, switchMap } from 'rxjs';
 import { normalizePlainText } from '../../shared/plain-text';
 import { GroupTagPickerComponent } from './group-tag-picker';
+import { GroupConfirmation, GroupConfirmationComponent } from './group-confirmation';
+import { groupFilterQuery, readGroupFilters } from './group-list-query';
 import { GroupClassificationCatalog, GroupPrivacy, GroupProfile, GroupsApi } from './groups-api';
 
 @Component({
   selector: 'app-group-form',
-  imports: [ReactiveFormsModule, RouterLink, GroupTagPickerComponent],
+  imports: [ReactiveFormsModule, RouterLink, GroupTagPickerComponent, DialogModule],
   templateUrl: './group-form.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GroupFormComponent implements OnInit {
   private readonly api = inject(GroupsApi);
+  private readonly clipboard = inject(Clipboard);
+  private readonly dialogs = inject(Dialog);
+  private readonly injector = inject(Injector);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly reload = new Subject<void>();
   private readonly group = signal<GroupProfile | null>(null);
+  private readonly section = viewChild<ElementRef<HTMLElement>>('section');
+  protected readonly listQuery = toSignal(
+    this.route.queryParamMap.pipe(map((params) => groupFilterQuery(readGroupFilters(params)))),
+    { requireSync: true },
+  );
 
   protected readonly form = new FormGroup({
     name: new FormControl('', {
@@ -65,15 +81,22 @@ export class GroupFormComponent implements OnInit {
   protected readonly groupLoading = signal(false);
   protected readonly groupError = signal('');
   protected readonly conflict = signal(false);
+  protected readonly draftCopy = signal('');
+  protected readonly copyNotice = signal('');
 
   ngOnInit(): void {
     this.loadCatalog();
+    this.focusField('#group-form-title');
     this.route.paramMap
       .pipe(
         switchMap((params) => {
           const id = params.get('id');
           this.editId.set(id);
           this.saving.set(false);
+          this.conflict.set(false);
+          this.error.set('');
+          this.draftCopy.set('');
+          this.copyNotice.set('');
           if (id === null) {
             this.form.reset();
             return of(null);
@@ -81,18 +104,25 @@ export class GroupFormComponent implements OnInit {
           return this.reload.pipe(
             startWith(undefined),
             switchMap(() => {
-              this.group.set(null);
+              const restoring = this.conflict();
+              if (!restoring) this.group.set(null);
               this.groupLoading.set(true);
               this.groupError.set('');
               this.error.set('');
-              this.conflict.set(false);
               return this.api.get(id).pipe(
                 catchError((response: HttpErrorResponse) => {
-                  this.groupError.set(
-                    response.status === 404
-                      ? 'El grupo no está disponible.'
-                      : 'No pudimos cargar el grupo.',
-                  );
+                  if (restoring) {
+                    this.error.set(
+                      'No pudimos cargar la versión actual. Tu borrador sigue disponible.',
+                    );
+                    this.focusField('#group-save-error');
+                  } else {
+                    this.groupError.set(
+                      response.status === 404
+                        ? 'El grupo no está disponible.'
+                        : 'No pudimos cargar el grupo.',
+                    );
+                  }
                   return of(null);
                 }),
               );
@@ -105,9 +135,15 @@ export class GroupFormComponent implements OnInit {
         this.groupLoading.set(false);
         if (!group) return;
         if (group.membership !== 'owner' || !group.version) {
-          this.groupError.set('Solo el propietario puede editar este grupo.');
+          if (this.conflict()) {
+            this.error.set('Ya no podés editar este grupo. Todavía podés copiar tu borrador.');
+            this.focusField('#group-save-error');
+          } else {
+            this.groupError.set('Solo el propietario puede editar este grupo.');
+          }
           return;
         }
+        const restored = this.conflict();
         this.form.reset({
           name: group.name,
           description: group.description,
@@ -117,11 +153,55 @@ export class GroupFormComponent implements OnInit {
           privacy: group.privacy,
         });
         this.group.set(group);
+        this.conflict.set(false);
+        this.draftCopy.set('');
+        this.copyNotice.set('');
+        if (restored) this.focusField('#group-name');
       });
   }
 
   protected reloadGroup(): void {
     this.reload.next();
+  }
+
+  protected confirmReload(): void {
+    if (!this.conflict() || this.groupLoading()) return;
+    const editId = this.editId();
+    this.dialogs
+      .open<boolean, GroupConfirmation>(GroupConfirmationComponent, {
+        data: {
+          title: '¿Descartar el borrador?',
+          message: 'Al cargar la versión actual se reemplazarán tus cambios en este formulario.',
+          label: 'Descartar y cargar',
+        },
+        ariaLabelledBy: 'group-confirmation-title',
+        ariaDescribedBy: 'group-confirmation-description',
+        autoFocus: '[data-action="cancel"]',
+      })
+      .closed.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((confirmed) => {
+        if (confirmed && this.editId() === editId && this.conflict()) this.reloadGroup();
+      });
+  }
+
+  protected copyDraft(): void {
+    const { name, description, privacy, genreId, subgenreIds, tagIds } = this.form.getRawValue();
+    const catalog = this.catalog();
+    const text = [
+      `Nombre: ${name}`,
+      `Descripción: ${description}`,
+      `Privacidad: ${privacy === 'private' ? 'Privado' : 'Público'}`,
+      `Género: ${catalog?.genres.find((genre) => genre.id === genreId)?.name ?? genreId}`,
+      `Subgéneros: ${subgenreIds.map((id) => catalog?.subgenres.find((item) => item.id === id)?.name ?? id).join(', ')}`,
+      `Etiquetas: ${tagIds.map((id) => catalog?.tags.find((item) => item.id === id)?.name ?? id).join(', ')}`,
+    ].join('\n');
+    if (this.clipboard.copy(text)) {
+      this.copyNotice.set('Borrador copiado.');
+    } else {
+      this.draftCopy.set(text);
+      this.copyNotice.set('Seleccioná y copiá el texto del borrador.');
+      this.focusField('#group-draft-copy');
+    }
   }
 
   protected loadCatalog(): void {
@@ -176,7 +256,10 @@ export class GroupFormComponent implements OnInit {
     };
     this.form.patchValue({ name: draft.name, description: draft.description });
     this.form.markAllAsTouched();
-    if (this.form.invalid || (!subgenreIds.length && !this.keepsExistingGenre())) return;
+    if (this.form.invalid || (!subgenreIds.length && !this.keepsExistingGenre())) {
+      this.focusField('form [aria-invalid="true"], #group-subgenres-invalid input');
+      return;
+    }
 
     this.saving.set(true);
     const request = group?.version
@@ -185,7 +268,10 @@ export class GroupFormComponent implements OnInit {
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (id) => {
         if (this.editId() === editId)
-          void this.router.navigate(['/groups', id], { replaceUrl: group !== null });
+          void this.router.navigate(['/groups', id], {
+            replaceUrl: group !== null,
+            queryParams: this.listQuery(),
+          });
       },
       error: (response: HttpErrorResponse) => {
         if (this.editId() !== editId) return;
@@ -193,8 +279,9 @@ export class GroupFormComponent implements OnInit {
         if (response.status === 412) {
           this.conflict.set(true);
           this.error.set(
-            'El grupo cambió. Si cargás la versión actual, se descartarán tus cambios sin guardar.',
+            'El grupo cambió mientras editabas. Podés copiar tu borrador antes de cargar la versión actual.',
           );
+          this.focusField('#group-save-error');
           return;
         }
         const fields = response.status === 400 ? response.error?.errors : undefined;
@@ -210,7 +297,15 @@ export class GroupFormComponent implements OnInit {
               ? 'No pudimos guardar los cambios. Volvé a intentarlo.'
               : 'No pudimos crear el grupo. Volvé a intentarlo.',
         );
+        this.focusField('#group-save-error');
       },
     });
+  }
+
+  private focusField(selector: string): void {
+    afterNextRender(
+      () => this.section()?.nativeElement.querySelector<HTMLElement>(selector)?.focus(),
+      { injector: this.injector },
+    );
   }
 }

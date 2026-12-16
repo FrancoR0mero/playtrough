@@ -4,6 +4,8 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
+  afterNextRender,
   viewChild,
   computed,
   inject,
@@ -35,6 +37,8 @@ export class FriendshipButtonComponent {
   private readonly friends = inject(FriendsService);
   private readonly users = inject(UsersService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly actions = viewChild<ElementRef<HTMLElement>>('actions');
   protected readonly removeButton = viewChild<ElementRef<HTMLButtonElement>>('removeButton');
   protected readonly state = linkedSignal(() => ({
     ...this.relationship(),
@@ -55,15 +59,19 @@ export class FriendshipButtonComponent {
     this.removeButton()?.nativeElement.focus();
   }
 
-  protected act(action: Exclude<FriendshipChange['action'], 'blocked' | 'unblocked'>): void {
+  protected act(
+    action: Exclude<FriendshipChange['action'], 'blocked' | 'unblocked'>,
+    trigger: HTMLButtonElement,
+  ): void {
     if (this.own() || this.busy() || this.cooldown.remaining()) return;
     const id = this.state().requestId;
     if (['accepted', 'rejected', 'cancelled'].includes(action) && !id) {
-      this.sync();
+      this.sync(trigger);
       return;
     }
     if (action === 'removed' && !this.confirm()) return;
     const username = this.username();
+    const focused = trigger.ownerDocument.activeElement === trigger;
     let request: Observable<RelationshipDto>;
     switch (action) {
       case 'sent':
@@ -94,10 +102,11 @@ export class FriendshipButtonComponent {
         this.needsSync.set(false);
         this.status.set(FRIENDSHIP_MESSAGES[action]);
         this.update(relationship);
+        if (focused) this.restoreActionFocus(trigger);
       },
       error: (error) => {
         this.busy.set(false);
-        this.handleError(error);
+        this.handleError(error, trigger);
       },
     });
   }
@@ -107,8 +116,11 @@ export class FriendshipButtonComponent {
     this.relationshipChanged.emit(relationship);
   }
 
-  protected sync(): void {
+  protected sync(trigger: HTMLButtonElement): void {
     if (this.busy() || this.cooldown.remaining()) return;
+    const focused =
+      trigger.ownerDocument.activeElement === trigger ||
+      trigger.ownerDocument.activeElement === trigger.ownerDocument.body;
     this.busy.set(true);
     this.needsSync.set(true);
     this.users
@@ -121,15 +133,28 @@ export class FriendshipButtonComponent {
         next: (profile) => {
           this.needsSync.set(false);
           this.update(profile.relationship);
+          if (focused) this.restoreActionFocus(trigger);
         },
         error: (error) => {
           if (!this.cooldown.handle(error))
             this.error.set('No pudimos actualizar la amistad. Revisá tu conexión y reintentá.');
+          if (focused) this.restoreActionFocus(trigger);
         },
       });
   }
 
-  private handleError(error: unknown): void {
+  private restoreActionFocus(trigger: HTMLButtonElement): void {
+    afterNextRender(
+      () => {
+        const { activeElement, body } = trigger.ownerDocument;
+        if (activeElement === trigger || activeElement === body)
+          this.actions()?.nativeElement.querySelector('button')?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private handleError(error: unknown, trigger: HTMLButtonElement): void {
     if (this.cooldown.handle(error)) return;
     const problem = profileError(error);
     const messages: Record<string, string> = {
@@ -155,6 +180,7 @@ export class FriendshipButtonComponent {
       const id = body?.extensions?.requestId ?? body?.requestId;
       if (Number.isSafeInteger(id) && id > 0) {
         this.update({ status: 'request_received', requestId: id });
+        if (trigger.ownerDocument.activeElement === trigger) this.restoreActionFocus(trigger);
         return;
       }
     }
@@ -167,6 +193,6 @@ export class FriendshipButtonComponent {
         'request_not_found',
       ].includes(problem.code ?? '')
     )
-      this.sync();
+      this.sync(trigger);
   }
 }

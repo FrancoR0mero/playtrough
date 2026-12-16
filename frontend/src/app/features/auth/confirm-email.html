@@ -1,5 +1,4 @@
 <section class="auth-card auth-card-standalone">
-  <p class="eyebrow mb-3">TU CUENTA, UN PASO MÁS CERCA</p>
   @switch (state()) {
     @case ('loading') {
       <h1 class="mb-4 text-2xl font-semibold text-white">Confirmando tu email</h1>
@@ -60,5 +59,12 @@
         }}
       </button>
     }
+  }
+  @if (state() === 'invalid' || state() === 'retry') {
+    <a
+      routerLink="/auth/login"
+      class="mt-4 rounded text-sm text-indigo-300 focus-visible:outline-2 focus-visible:outline-accent"
+      >Volver a iniciar sesión</a
+    >
   }
 </section>

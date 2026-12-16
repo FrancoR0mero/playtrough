@@ -3,12 +3,15 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   OnInit,
+  afterNextRender,
   computed,
   inject,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
@@ -21,7 +24,8 @@ import {
 } from '@angular/forms';
 import type { RegisterRequest } from './models/register';
 import { AuthService, LoginError, RegisterError } from './services/auth';
-import { authDestination } from './auth-navigation';
+import { authDestination, termsRedirect } from './auth-navigation';
+import { TermsService } from './services/terms';
 import { passwordComplexityValidator } from './password-validation';
 import { ResendConfirmationComponent } from './resend-confirmation';
 import { createRateLimitCooldown } from './rate-limit-cooldown';
@@ -41,6 +45,7 @@ export class RegisterComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -49,6 +54,22 @@ export class RegisterComponent implements OnInit {
   });
 
   protected readonly isLogin = computed(() => this.routeData()['mode'] === 'login');
+  private readonly termsService = inject(TermsService);
+  protected readonly terms = rxResource({
+    params: () => (this.isLogin() ? undefined : true),
+    stream: () => this.termsService.read(),
+  });
+  protected readonly acceptedTerms = signal<string | null>(null);
+  protected readonly registrationTermsVersion = computed(() => {
+    if (this.terms.isLoading() || !this.terms.hasValue()) return null;
+    const document = this.terms.value();
+    // Older APIs returned only the published version, leaving it null for the base document.
+    return document.registrationVersion ?? document.version ?? 'draft-1';
+  });
+  protected readonly canRegisterWithTerms = computed(
+    () =>
+      !!this.registrationTermsVersion() && this.registrationTermsVersion() === this.acceptedTerms(),
+  );
   private readonly loginRateLimit = createRateLimitCooldown();
   private readonly registerRateLimit = createRateLimitCooldown();
   protected readonly rateLimit = computed(() =>
@@ -56,6 +77,13 @@ export class RegisterComponent implements OnInit {
   );
   protected readonly showPassword = signal(false);
   protected readonly registeredEmail = signal<string | null>(null);
+  protected readonly correctingEmail = signal(false);
+  protected readonly correctionError = signal<string | null>(null);
+  protected readonly correctionRateLimit = createRateLimitCooldown();
+  protected readonly correctionForm = this.formBuilder.nonNullable.group({
+    newEmail: ['', [Validators.required, Validators.email]],
+    currentPassword: ['', Validators.required],
+  });
   protected readonly needsConfirmation = signal(false);
   protected readonly confirmationEmail = signal('');
   private readonly queryParams = toSignal(this.route.queryParamMap, {
@@ -83,9 +111,13 @@ export class RegisterComponent implements OnInit {
   }
 
   private redirectAfterLogin(): void {
-    void this.router.navigateByUrl(authDestination(this.router, this.returnUrl()), {
-      replaceUrl: true,
-    });
+    const destination = authDestination(this.router, this.returnUrl());
+    void this.router.navigateByUrl(
+      termsRedirect(this.router, destination, this.auth.requiredTermsVersion()) ?? destination,
+      {
+        replaceUrl: true,
+      },
+    );
   }
 
   protected readonly submitting = signal(false);
@@ -125,10 +157,12 @@ export class RegisterComponent implements OnInit {
     const fields = this.isLogin() ? ['identifier', 'password'] : ['email', 'username', 'password'];
     const form: AbstractControl = this.isLogin() ? this.loginForm : this.form;
     const field = fields.find((name) => form.get(name)?.invalid || this.fieldErrors()[name]);
-    if (field)
-      this.element.nativeElement
-        .querySelector<HTMLInputElement>(`[formControlName="${field}"]`)
-        ?.focus();
+    const target = field
+      ? `[formControlName="${field}"]`
+      : !this.isLogin() && this.registrationTermsVersion() && !this.canRegisterWithTerms()
+        ? '#accept-terms'
+        : null;
+    if (target) this.element.nativeElement.querySelector<HTMLInputElement>(target)?.focus();
   }
 
   protected readonly form = this.formBuilder.nonNullable.group({
@@ -145,6 +179,58 @@ export class RegisterComponent implements OnInit {
     password: ['', [Validators.required, Validators.minLength(8), passwordComplexityValidator]],
   });
 
+  protected toggleEmailCorrection(open: boolean): void {
+    this.correctionForm.reset();
+    this.correctionError.set(null);
+    this.correctingEmail.set(open);
+    afterNextRender(
+      () => {
+        this.element.nativeElement
+          .querySelector<HTMLElement>(open ? '#corrected-email' : '#correct-email')
+          ?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected submitEmailCorrection(): void {
+    const email = this.registeredEmail();
+    if (
+      !email ||
+      this.correctionForm.invalid ||
+      this.submitting() ||
+      this.correctionRateLimit.remaining() > 0
+    )
+      return;
+
+    const { newEmail, currentPassword } = this.correctionForm.getRawValue();
+    this.submitting.set(true);
+    this.correctionError.set(null);
+    this.auth
+      .correctPendingEmail(email, newEmail, currentPassword)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.submitting.set(false)),
+      )
+      .subscribe({
+        next: () => {
+          this.registeredEmail.set(newEmail.trim());
+          this.toggleEmailCorrection(false);
+        },
+        error: (error: unknown) => {
+          if (this.correctionRateLimit.handle(error)) return;
+          const status = error instanceof HttpErrorResponse ? error.status : 0;
+          this.correctionError.set(
+            status === 409
+              ? 'Ese correo ya está en uso. Ingresá otro.'
+              : status === 400
+                ? 'No pudimos verificar el registro pendiente. Revisá tu contraseña o intentá iniciar sesión.'
+                : 'No pudimos corregir el correo. Intentá de nuevo.',
+          );
+        },
+      });
+  }
+
   protected onSubmit(): void {
     if (this.submitting() || this.rateLimit().remaining() > 0) return;
     if (!this.isLogin() && this.registeredEmail()) return;
@@ -158,13 +244,17 @@ export class RegisterComponent implements OnInit {
     this.fieldErrors.set({});
     this.formError.set(null);
 
-    if (this.form.invalid || this.submitting()) {
+    if (this.form.invalid || !this.canRegisterWithTerms()) {
       this.focusFirstError();
       return;
     }
 
     this.submitting.set(true);
-    const payload: RegisterRequest = this.form.getRawValue();
+    const version = this.acceptedTerms();
+    const payload: RegisterRequest = {
+      ...this.form.getRawValue(),
+      ...(version ? { acceptedTermsVersion: version } : {}),
+    };
 
     this.auth
       .register(payload)
@@ -173,6 +263,7 @@ export class RegisterComponent implements OnInit {
         next: (response) => {
           this.submitting.set(false);
           this.registeredEmail.set(response.email);
+          this.showPassword.set(false);
           this.form.controls.password.reset();
         },
         error: (error: unknown) => {
@@ -180,6 +271,10 @@ export class RegisterComponent implements OnInit {
           if (this.registerRateLimit.handle(error)) return;
 
           if (error instanceof RegisterError) {
+            if (error.code === 'terms_required') {
+              this.acceptedTerms.set(null);
+              this.terms.reload();
+            }
             this.fieldErrors.set(error.fieldErrors);
             this.formError.set(error.formError);
             this.focusFirstError();

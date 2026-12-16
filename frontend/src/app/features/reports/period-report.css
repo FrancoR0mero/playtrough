@@ -1,0 +1,58 @@
+.activity-filters {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.filters.activity-filters label:first-child {
+  grid-column: auto;
+}
+.activity-filters .filter-actions {
+  grid-column: 1 / -1;
+}
+.period-presets {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.period-presets button[aria-pressed='true'] {
+  border-color: #bba7f4;
+  background: #a78bfa22;
+  color: #e6daff;
+  font-weight: 650;
+}
+
+.filters input[type='date'] {
+  color-scheme: dark;
+}
+.period {
+  color: var(--muted);
+  font-size: 0.875rem;
+  margin-top: 0.4rem;
+}
+.activity-chart {
+  height: 17rem;
+}
+.streaks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  width: 100%;
+}
+.streaks dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.streaks dd {
+  font-size: 1.4rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.data-table td,
+.data-table thead th:not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-totals {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}

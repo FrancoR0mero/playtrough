@@ -18,7 +18,7 @@ public sealed class EssentialNotificationTests
     [Fact]
     public async Task SimulatedProducersSendAllEssentialNoticesOnlyToTheAffectedAccount()
     {
-        using var context = new GamesApiTestContext();
+        using var context = new GamesApiTestContext(concurrent: true, runOutboxWorker: false);
         using var holder = await context.AuthenticatedClientAsync();
         using var other = await context.AuthenticatedClientAsync();
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(25));
@@ -46,7 +46,8 @@ public sealed class EssentialNotificationTests
 
         var inbox = await Inbox(holder, deadline.Token);
         Assert.Equal(5, inbox.Count);
-        Assert.All(inbox, notice => Assert.Null(notice.Destination));
+        Assert.Equal(2, inbox.Count(notice => notice.Destination == "/account/moderation"));
+        Assert.Equal(3, inbox.Count(notice => notice.Destination == "/subscription"));
         Assert.Equal(new[]
         {
             "No pudimos procesar el pago de tu suscripción.",

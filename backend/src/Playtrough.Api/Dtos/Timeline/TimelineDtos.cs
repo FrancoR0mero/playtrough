@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Playtrough.Api.Dtos.Timeline;
@@ -13,6 +14,8 @@ public record TimelineEntryDto(long Id, string Type, DateOnly OccurredOn, DateTi
     public int DislikeCount { get; init; }
     public int CommentCount { get; init; }
     public string? MyReaction { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PremiumTheme { get; init; }
 }
 public sealed record TimelinePageDto(IReadOnlyList<TimelineEntryDto> Items, string? NextCursor, bool HasMore);
 public sealed record TimelineMonthDto(int Month, int Count);

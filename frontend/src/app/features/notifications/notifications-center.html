@@ -2,11 +2,16 @@
   <div class="mx-auto max-w-3xl">
     <header class="flex flex-wrap items-end justify-between gap-4 border-b border-(--line) pb-5">
       <div>
-        <h1 id="notifications-title" class="text-3xl font-semibold tracking-tight">
+        <h1
+          #heading
+          id="notifications-title"
+          tabindex="-1"
+          class="w-fit text-3xl font-semibold tracking-tight"
+        >
           Notificaciones
         </h1>
         <p class="mt-1 text-sm text-(--muted)" aria-live="polite">
-          {{ unread() === 1 ? '1 sin leer' : unread() + ' sin leer' }}
+          {{ unread() === null ? 'Contador de no leídas no disponible' : unread() + ' sin leer' }}
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
@@ -18,9 +23,10 @@
         </a>
         <button
           type="button"
-          class="ui-button min-h-11 rounded-md border border-(--line) px-4 text-sm hover:bg-(--surface-raised) disabled:opacity-50"
-          [disabled]="loading() || pending() || !cutoff() || unread() === 0"
-          (click)="readAll()"
+          class="ui-button min-h-11 rounded-md border border-(--line) px-4 text-sm hover:bg-(--surface-raised) aria-disabled:opacity-50"
+          #readAllButton
+          [attr.aria-disabled]="loading() || pending() || !cutoff() || unread() === 0"
+          (click)="readAll(readAllButton)"
         >
           Marcar todas como leídas
         </button>
@@ -32,8 +38,20 @@
     }
     @if (error()) {
       <div class="py-5">
-        <p role="alert" class="text-sm text-red-300">No pudimos cargar las notificaciones.</p>
-        <button type="button" class="min-h-11 text-sm text-indigo-300 underline" (click)="retry()">
+        <p role="alert" class="text-sm text-red-300">
+          {{
+            rows().length
+              ? 'No pudimos actualizar las notificaciones. Podés seguir leyendo la lista.'
+              : 'No pudimos cargar las notificaciones.'
+          }}
+        </p>
+        <button
+          #retryButton
+          type="button"
+          class="min-h-11 text-sm text-indigo-300 underline"
+          [attr.aria-disabled]="loading() || refreshing()"
+          (click)="retry(retryButton)"
+        >
           Reintentar
         </button>
       </div>
@@ -42,51 +60,63 @@
     }
     @if (actionError()) {
       <p role="alert" class="py-3 text-sm text-red-300">
-        No pudimos marcar como leída. Volvé a intentarlo.
+        No pudimos actualizar el estado de lectura. Volvé a intentarlo.
       </p>
     }
+    <p
+      #notice
+      tabindex="-1"
+      role="status"
+      [class.sr-only]="!feedback()"
+      class="my-2 w-fit text-sm text-emerald-300"
+    >
+      {{ feedback() }}
+    </p>
     @if (rows().length) {
       <ul class="divide-y divide-(--line) border-b border-(--line)" [attr.aria-busy]="loading()">
-        @for (item of rows(); track item.id) {
-          <li
-            class="grid grid-cols-[0.5rem_1fr] gap-x-3 gap-y-2 px-2 py-4 sm:grid-cols-[0.5rem_1fr_auto] sm:items-center"
-            [class.bg-(--surface)]="item.readAt === null"
-          >
-            <span
-              aria-hidden="true"
-              class="mt-2 h-2 w-2 self-start rounded-full"
-              [class.bg-indigo-400]="item.readAt === null"
-            ></span>
-            <div class="min-w-0">
-              @if (item.destination) {
-                <a
-                  [routerLink]="router.parseUrl(item.destination)"
-                  class="rounded-sm font-semibold text-indigo-200 underline decoration-indigo-400/60 underline-offset-4 hover:decoration-current"
-                >
-                  {{ item.message }}
-                </a>
-              } @else {
-                <p class="font-medium">{{ item.message }}</p>
-              }
-              <p class="mt-1 text-xs text-(--muted)">
-                <time [attr.datetime]="item.createdAt">{{
-                  item.createdAt | date: 'dd/MM/yyyy HH:mm'
-                }}</time>
-                @if (!item.readAt) {
-                  <span class="sr-only">. Sin leer</span>
-                }
-              </p>
-            </div>
-            @if (!item.readAt) {
-              <button
-                type="button"
-                class="col-start-2 min-h-11 justify-self-start rounded-md px-2 text-sm text-indigo-300 hover:bg-(--surface-raised) disabled:opacity-50 sm:col-start-auto"
-                [disabled]="pending() || loading()"
-                (click)="read(item)"
-              >
-                Marcar como leída
-              </button>
+        @for (entry of datedRows(); track entry.item.id) {
+          @let item = entry.item;
+          <li #row tabindex="-1" [attr.data-notification-id]="item.id">
+            @if (entry.startsDay) {
+              <h2 class="py-2 text-sm font-semibold text-(--muted)">
+                {{ item.createdAt | date: 'dd/MM/yyyy' }}
+              </h2>
             }
+            <div
+              class="grid gap-x-3 gap-y-1 px-3 py-3 sm:grid-cols-[1fr_auto] sm:items-center"
+              [class.bg-(--surface)]="item.readAt === null"
+            >
+              <div class="min-w-0">
+                @if (item.destination) {
+                  <a
+                    [routerLink]="router.parseUrl(item.destination)"
+                    (click)="open(item, $event)"
+                    class="rounded-sm font-semibold text-indigo-200 underline decoration-indigo-400/60 underline-offset-4 hover:decoration-current"
+                  >
+                    {{ item.message }}
+                  </a>
+                } @else {
+                  <p class="font-medium">{{ item.message }}</p>
+                }
+                <p class="mt-1 text-xs text-(--muted)">
+                  <time [attr.datetime]="item.createdAt">{{ item.createdAt | date: 'HH:mm' }}</time>
+                  @if (!item.readAt) {
+                    <span class="ml-2 font-medium text-indigo-200">Sin leer</span>
+                  }
+                </p>
+              </div>
+              @if (!item.readAt) {
+                <button
+                  #readButton
+                  type="button"
+                  class="min-h-11 justify-self-start rounded-md px-2 text-sm text-indigo-300 hover:bg-(--surface-raised) aria-disabled:opacity-50"
+                  [attr.aria-disabled]="pending() || loading()"
+                  (click)="read(item, readButton)"
+                >
+                  Marcar como leída
+                </button>
+              }
+            </div>
           </li>
         }
       </ul>
@@ -98,10 +128,11 @@
     }
     @if (nextCursor()) {
       <button
+        #olderButton
         type="button"
-        class="ui-button mt-5 min-h-11 rounded-md border border-(--line) px-4 text-sm hover:bg-(--surface-raised) disabled:opacity-50"
-        [disabled]="loading() || loadingOlder()"
-        (click)="loadOlder()"
+        class="ui-button mt-5 min-h-11 rounded-md border border-(--line) px-4 text-sm hover:bg-(--surface-raised) aria-disabled:opacity-50"
+        [attr.aria-disabled]="loading() || refreshing() || loadingOlder()"
+        (click)="loadOlder(olderButton)"
       >
         {{
           loadingOlder()

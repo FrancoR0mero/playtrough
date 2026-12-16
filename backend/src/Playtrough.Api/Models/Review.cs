@@ -10,6 +10,8 @@ public sealed class Review
     public DateTime CreatedAt { get; set; }
     public DateTime? EditedAt { get; set; }
     public Guid ConcurrencyToken { get; set; }
+    public Guid? ModerationRevision { get; set; }
+    public bool HiddenByModeration { get; set; }
     public int LikeCount { get; set; }
     public int DislikeCount { get; set; }
 }

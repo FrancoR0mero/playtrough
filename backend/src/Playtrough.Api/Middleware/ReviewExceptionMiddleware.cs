@@ -13,7 +13,7 @@ public sealed class ReviewExceptionMiddleware(RequestDelegate next)
             {
                 "game_not_found" or "review_not_found" => StatusCodes.Status404NotFound,
                 "invalid_rating" or "invalid_text" or "invalid_query" => StatusCodes.Status400BadRequest,
-                "concurrent_modification" => StatusCodes.Status409Conflict,
+                "concurrent_modification" or "review_moderated" => StatusCodes.Status409Conflict,
                 _ => StatusCodes.Status500InternalServerError,
             };
             await Results.Problem(statusCode: status, title: "No se pudo completar la operación de reseñas",

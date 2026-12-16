@@ -1,0 +1,43 @@
+<div class="page-container faq-page">
+  <header>
+    <h1 class="page-heading">Preguntas frecuentes</h1>
+    <p>Encontrá ayuda para usar Playtrough y gestionar tu cuenta.</p>
+  </header>
+  <nav aria-label="Temas de ayuda" class="faq-topics">
+    <ul>
+      @for (topic of topics; track topic.id) {
+        <li>
+          <a [href]="'preguntas-frecuentes#' + topic.id">{{ topic.title }}</a>
+        </li>
+      }
+    </ul>
+  </nav>
+
+  @for (topic of topics; track topic.id) {
+    <section [id]="topic.id" [attr.aria-labelledby]="topic.id + '-titulo'">
+      <h2 [id]="topic.id + '-titulo'">{{ topic.title }}</h2>
+      <div class="faq-questions">
+        @for (item of topic.questions; track item.question) {
+          <details>
+            <summary>{{ item.question }}</summary>
+            <div class="faq-answer">
+              <p>{{ item.answer }}</p>
+              @if (item.link; as link) {
+                <a [routerLink]="link.path">{{ link.label }}</a>
+              }
+              @if (item.image; as image) {
+                <img
+                  [src]="image.src"
+                  [alt]="image.alt"
+                  [width]="image.width"
+                  [height]="image.height"
+                  loading="lazy"
+                />
+              }
+            </div>
+          </details>
+        }
+      </div>
+    </section>
+  }
+</div>

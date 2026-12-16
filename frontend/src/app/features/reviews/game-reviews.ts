@@ -1,4 +1,4 @@
-import { Location } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -8,13 +8,16 @@ import {
   Injector,
   OnInit,
   afterNextRender,
+  computed,
   inject,
   signal,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ReportContentComponent } from '../reports/report-content';
 import { EMPTY, Subscription, combineLatest, expand, finalize, find, map } from 'rxjs';
 import { createRateLimitCooldown } from '../auth/rate-limit-cooldown';
 import { GameImageComponent } from '../games/game-image';
@@ -22,11 +25,13 @@ import { GameDetail } from '../games/models/game';
 import { GameCatalogService } from '../games/services/game-catalog';
 import { ReactionButtonsComponent } from '../reactions/reaction-buttons';
 import { MyReviewDto, PublicReviewDto, RatingSummary, ReviewSort } from './models/review';
+import { MyReviewComponent } from './my-review';
 import { RatingSummaryComponent } from './rating-summary';
 import { ReviewContentComponent } from './review-content';
 import { reviewErrorCode } from './review-error';
 import { ReviewService } from './services/review';
 import { UserAvatarComponent } from '../../shared/components/user-avatar/user-avatar';
+import { PremiumBadgeComponent } from '../../shared/components/premium-badge/premium-badge';
 
 type Section = 'detail' | 'mine' | 'list';
 const SORTS = [
@@ -40,15 +45,20 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'app-game-reviews',
   imports: [
+    ReportContentComponent,
     RouterLink,
     ReactiveFormsModule,
     GameImageComponent,
     RatingSummaryComponent,
     ReviewContentComponent,
     UserAvatarComponent,
+    PremiumBadgeComponent,
     ReactionButtonsComponent,
+    MyReviewComponent,
+    NgTemplateOutlet,
   ],
   templateUrl: './game-reviews.html',
+  styleUrl: '../../shared/components/premium-badge/premium-themes.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GameReviewsComponent implements OnInit {
@@ -61,6 +71,9 @@ export class GameReviewsComponent implements OnInit {
   private readonly injector = inject(Injector);
   private readonly title = viewChild<ElementRef<HTMLElement>>('title');
   private readonly listTitle = viewChild<ElementRef<HTMLElement>>('listTitle');
+  private readonly rows = viewChildren<ElementRef<HTMLElement>>('row');
+  private readonly more = viewChild<ElementRef<HTMLButtonElement>>('more');
+  private readonly retry = viewChild<ElementRef<HTMLButtonElement>>('retry');
   // Capture entry history once. Replacing ?sort must not turn a direct entry into a back target.
   private readonly hasPrevious = !!this.router.currentNavigation()?.previousNavigation;
   private detailRequest?: Subscription;
@@ -74,11 +87,18 @@ export class GameReviewsComponent implements OnInit {
   private failedPage = 1;
   protected readonly detail = signal<GameDetail | null>(null);
   protected readonly mine = signal<MyReviewDto | null>(null);
+  protected readonly editing = signal(false);
+  protected readonly editorInitial = signal<MyReviewDto | null>(null);
+  protected readonly editorNotice = signal('');
+  private readonly editorTrigger = viewChild<ElementRef<HTMLButtonElement>>('editorTrigger');
   protected readonly ownReactions = signal<PublicReviewDto | null>(null);
   protected readonly loadingOwnReactions = signal(false);
   protected readonly ownReactionsError = signal(false);
   protected readonly reactionNotice = signal('');
   protected readonly items = signal<PublicReviewDto[]>([]);
+  protected readonly playerItems = computed(() =>
+    this.mine() ? this.items().filter((review) => !review.isMine) : this.items(),
+  );
   protected readonly summary = signal<RatingSummary>({ average: null, count: 0 });
   protected readonly sorts = SORTS;
   protected readonly sort = new FormControl<ReviewSort>('recent', { nonNullable: true });
@@ -98,6 +118,7 @@ export class GameReviewsComponent implements OnInit {
   protected readonly notFound = signal(false);
   protected readonly listLoaded = signal(false);
   protected readonly hasMore = signal(false);
+  protected readonly pageNotice = signal('');
 
   ngOnInit(): void {
     combineLatest([this.route.paramMap, this.route.queryParamMap])
@@ -127,6 +148,11 @@ export class GameReviewsComponent implements OnInit {
       if (change.gameId !== this.detail()?.id) return;
       this.mineRequest?.unsubscribe();
       this.mine.set(change.type === 'deleted' ? null : change.review);
+      if (this.editing() && change.type !== 'deleted') {
+        this.editorNotice.set(
+          change.type === 'created' ? 'Reseña publicada' : 'Reseña actualizada',
+        );
+      }
       if (this.ownReactions()?.id !== this.mine()?.id) this.ownReactions.set(null);
       this.errors.mine.set(null);
       this.summary.set(change.ratingSummary);
@@ -151,6 +177,9 @@ export class GameReviewsComponent implements OnInit {
     this.missingReviews.clear();
     this.detail.set(null);
     this.mine.set(null);
+    this.editing.set(false);
+    this.editorNotice.set('');
+    this.pageNotice.set('');
     this.items.set([]);
     this.listLoaded.set(false);
     this.hasMore.set(false);
@@ -218,11 +247,23 @@ export class GameReviewsComponent implements OnInit {
       });
   }
 
-  protected loadMore(): void {
-    if (this.hasMore()) this.loadPage(this.page + 1);
+  protected loadMore(trigger: HTMLButtonElement): void {
+    if (this.hasMore()) this.loadPage(this.page + 1, trigger);
   }
-  protected retryList(): void {
-    this.loadPage(this.failedPage);
+
+  protected openEditor(): void {
+    this.editorNotice.set('');
+    this.editorInitial.set(this.mine());
+    this.editing.set(true);
+  }
+
+  protected editorChanged(editing: boolean): void {
+    if (editing) return;
+    this.editing.set(false);
+    afterNextRender(() => this.editorTrigger()?.nativeElement.focus(), { injector: this.injector });
+  }
+  protected retryList(trigger: HTMLButtonElement): void {
+    this.loadPage(this.failedPage, trigger);
   }
 
   private resetList(): void {
@@ -234,6 +275,7 @@ export class GameReviewsComponent implements OnInit {
     this.failedPage = 1;
     this.hasMore.set(false);
     this.listLoaded.set(false);
+    this.pageNotice.set('');
     this.errors.list.set(null);
     if (this.cooldowns.list.remaining()) {
       this.errors.list.set('Ya podés reintentar la carga de las reseñas.');
@@ -242,9 +284,12 @@ export class GameReviewsComponent implements OnInit {
     this.loadPage(1);
   }
 
-  private loadPage(page: number): void {
+  private loadPage(page: number, trigger?: HTMLButtonElement): void {
     const game = this.detail();
     if (!game || this.loading.list() || this.cooldowns.list.remaining() || this.notFound()) return;
+    const origin = trigger?.ownerDocument.activeElement === trigger ? trigger : undefined;
+    const previousIds = new Set(this.playerItems().map((item) => item.id));
+    const sort = this.selectedSort;
     this.failedPage = page;
     this.loading.list.set(true);
     this.errors.list.set(null);
@@ -266,9 +311,48 @@ export class GameReviewsComponent implements OnInit {
           this.hasMore.set(response.hasMore);
           this.listLoaded.set(true);
           this.resolveOwnReactions();
+          if (!trigger) return;
+          const added = this.playerItems().filter((item) => !previousIds.has(item.id));
+          this.pageNotice.set(
+            added.length === 1
+              ? 'Se cargó 1 reseña'
+              : added.length
+                ? `Se cargaron ${added.length} reseñas`
+                : 'No se agregaron reseñas a la lista',
+          );
+          this.restoreListFocus(origin, game.id, sort, () => {
+            const index = this.playerItems().findIndex((item) => item.id === added[0]?.id);
+            return this.rows()[index]?.nativeElement ?? this.more()?.nativeElement;
+          });
         },
-        error: (error: unknown) => this.handleError('list', error),
+        error: (error: unknown) => {
+          this.handleError('list', error);
+          this.restoreListFocus(origin, game.id, sort, () => this.retry()?.nativeElement);
+        },
       });
+  }
+
+  private restoreListFocus(
+    origin: HTMLButtonElement | undefined,
+    gameId: number,
+    sort: ReviewSort,
+    target: () => HTMLElement | undefined,
+  ): void {
+    if (!origin) return;
+    afterNextRender(
+      () => {
+        const { activeElement, body } = origin.ownerDocument;
+        if (this.detail()?.id !== gameId || this.selectedSort !== sort) return;
+        if (activeElement === origin || activeElement === body) {
+          const element = target();
+          (element && !element.matches(':disabled')
+            ? element
+            : this.listTitle()?.nativeElement
+          )?.focus();
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   protected retryOwnReactions(): void {

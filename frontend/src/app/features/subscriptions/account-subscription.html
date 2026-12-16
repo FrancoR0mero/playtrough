@@ -1,0 +1,240 @@
+<section class="page-container py-8 sm:py-12" aria-labelledby="subscription-title">
+  <div class="mx-auto max-w-3xl">
+    <header class="mb-7 border-b border-slate-800 pb-6">
+      <nav aria-label="Información sobre la suscripción" class="flex flex-wrap gap-x-5">
+        <a
+          routerLink="/plans"
+          class="inline-flex min-h-11 items-center text-sm text-indigo-300 underline"
+          >Ver planes</a
+        >
+        <a
+          routerLink="/preguntas-frecuentes"
+          class="inline-flex min-h-11 items-center text-sm text-indigo-300 underline"
+          >Preguntas frecuentes</a
+        >
+      </nav>
+      <h1 #heading id="subscription-title" tabindex="-1" class="page-heading w-fit text-white">
+        Mi suscripción
+      </h1>
+    </header>
+
+    <div [attr.aria-busy]="result.isLoading()">
+      @if (result.isLoading() && !account()) {
+        <p role="status" class="text-slate-300">Cargando suscripción…</p>
+      }
+      @if (result.error()) {
+        <p role="alert" class="text-red-200">
+          {{
+            account()
+              ? 'No pudimos actualizar tu suscripción. Mostramos el último estado confirmado.'
+              : 'No pudimos cargar tu suscripción.'
+          }}
+        </p>
+        <button
+          #retry
+          type="button"
+          class="ui-button mt-3 min-h-11 border border-slate-600 px-4"
+          (click)="refresh(retry)"
+        >
+          Reintentar
+        </button>
+      }
+      @if (account(); as account) {
+        <div
+          class="rounded-xl border border-slate-700 bg-slate-900/40 p-5 sm:p-7"
+          [class.mt-4]="result.error()"
+        >
+          <h2 #summary tabindex="-1" class="mb-4 w-fit text-lg font-semibold text-white">
+            Resumen de tu plan
+          </h2>
+          <dl class="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+            <div>
+              <dt class="text-sm text-slate-400">Plan actual</dt>
+              <dd class="mt-1 text-2xl font-semibold text-white">
+                {{ names[account.effectivePlan] }}
+              </dd>
+            </div>
+            <div>
+              <dt class="text-sm text-slate-400">Estado</dt>
+              <dd class="mt-1 font-medium text-white">{{ states[account.status] }}</dd>
+            </div>
+            @if (account.plan; as plan) {
+              @if (plan.price !== null && plan.interval === 'month') {
+                <div>
+                  <dt class="text-sm text-slate-400">Cuota de {{ names[plan.code] }}</dt>
+                  <dd class="mt-1 text-slate-100">
+                    {{ amount(plan.price) }} {{ plan.currency }} por mes
+                  </dd>
+                </div>
+              }
+            }
+            @if (account.nextRenewalAt; as date) {
+              <div>
+                <dt class="text-sm text-slate-400">Próxima renovación</dt>
+                <dd class="mt-1 text-slate-100">
+                  <time [attr.datetime]="date">{{ date | date: 'dd/MM/yyyy HH:mm' }}</time>
+                </dd>
+              </div>
+            } @else if (account.accessEndsAt; as date) {
+              <div>
+                <dt class="text-sm text-slate-400">
+                  {{ account.status === 'expired' ? 'El acceso terminó el' : 'Fin del acceso' }}
+                </dt>
+                <dd class="mt-1 text-slate-100">
+                  <time [attr.datetime]="date">{{ date | date: 'dd/MM/yyyy HH:mm' }}</time>
+                </dd>
+              </div>
+            }
+          </dl>
+          @if (account.status === 'pending') {
+            <p class="mt-5 text-sm text-slate-300">
+              Tu plan se actualiza cuando se confirma el pago.
+            </p>
+            @if (account.canResumeCheckout && account.plan; as plan) {
+              <div class="mt-3">
+                <app-checkout-action
+                  [planVersion]="plan.version"
+                  [monthlyPrice]="monthlyPrice(plan)"
+                  [resume]="true"
+                  label="Continuar pago"
+                />
+              </div>
+            }
+            <button
+              #updatePayment
+              type="button"
+              class="ui-button mt-3 min-h-11 border border-slate-600 px-4 aria-disabled:opacity-60"
+              [attr.aria-disabled]="result.isLoading()"
+              (click)="refresh(updatePayment)"
+            >
+              {{ result.isLoading() ? 'Actualizando estado…' : 'Actualizar estado' }}
+            </button>
+          }
+          @if (account.status === 'pastDue') {
+            <p class="mt-5 text-sm text-slate-300">
+              Mercado Pago rechazó el último intento de cobro. Revisá tu medio de pago en Mercado
+              Pago.
+            </p>
+          }
+          @for (benefit of account.benefits ?? []; track benefit.key) {
+            @if (benefit.isAvailable && benefit.key === 'recommendationsPerDay') {
+              <p class="mt-5 text-sm text-slate-300">
+                {{ benefit.value }} generaciones de recomendaciones por día
+              </p>
+            } @else if (benefit.isAvailable && benefit.key === 'recommendationsUnlimited') {
+              <p class="mt-5 text-sm text-slate-300">
+                Generaciones de recomendaciones sin límite diario
+              </p>
+            } @else if (benefit.isAvailable && benefit.key === 'activityComparison') {
+              <a
+                routerLink="/library/statistics/activity"
+                class="mt-4 inline-flex min-h-11 items-center text-sm text-indigo-300 underline"
+              >
+                Comparar períodos de actividad
+              </a>
+            } @else if (
+              benefit.isAvailable &&
+              benefit.key === 'premiumAppearance' &&
+              account.effectivePlan === 'premium'
+            ) {
+              <div class="mt-5 border-t border-slate-700 pt-4">
+                <h2 class="font-semibold text-white">Personalización Premium</h2>
+                <a
+                  routerLink="/profile"
+                  [queryParams]="{ edit: 'appearance' }"
+                  class="ui-button mt-3 inline-flex min-h-11 items-center border border-indigo-400/60 px-4 text-sm font-semibold text-indigo-200"
+                  >Elegir tema del perfil</a
+                >
+              </div>
+            }
+          }
+          @let cancellationPending =
+            account.cancellationStatus === 'pending' || cancellationOutcome() === 'pending';
+          @let cancellationConfirmed =
+            account.cancellationStatus === 'confirmed' || cancellationOutcome() === 'confirmed';
+          <p
+            #cancellationNotice
+            role="status"
+            tabindex="-1"
+            class="w-fit text-sm text-slate-300"
+            [class.mt-5]="cancellationPending || cancellationConfirmed"
+            [class.sr-only]="!cancellationPending && !cancellationConfirmed"
+          >
+            @if (cancellationPending) {
+              Cancelación pendiente de confirmación por Mercado Pago.
+            } @else if (cancellationConfirmed) {
+              Se confirmó la cancelación de la renovación.
+            }
+          </p>
+          @if (
+            cancellationPending ||
+            cancellationOutcome() === 'confirmed' ||
+            (account.canCancel && !cancellationConfirmed)
+          ) {
+            <section class="mt-6 border-t border-slate-700 pt-5" aria-label="Renovación">
+              @if (cancellationPending || cancellationConfirmed) {
+                <button
+                  #updateCancellation
+                  type="button"
+                  class="ui-button min-h-11 border border-slate-600 px-4 aria-disabled:opacity-60"
+                  [attr.aria-disabled]="result.isLoading()"
+                  (click)="refresh(updateCancellation)"
+                >
+                  {{ result.isLoading() ? 'Actualizando estado…' : 'Actualizar estado' }}
+                </button>
+              } @else if (confirmCancellation()) {
+                <p class="text-sm text-slate-300">
+                  ¿Querés cancelar los próximos cobros?
+                  @if (account.effectivePlan === 'premium') {
+                    @if (account.accessEndsAt; as date) {
+                      Conservás Premium hasta el
+                      <time [attr.datetime]="date">{{ date | date: 'dd/MM/yyyy HH:mm' }}</time
+                      >.
+                    } @else {
+                      Conservás Premium hasta el fin del período pagado.
+                    }
+                  }
+                </p>
+                @if (cancellationError() || account.cancellationStatus === 'rejected') {
+                  <p role="alert" class="mt-2 text-sm text-red-200">
+                    No pudimos confirmar la cancelación. Podés volver a intentarlo.
+                  </p>
+                }
+                <div class="mt-3 flex flex-wrap gap-3">
+                  <button
+                    #confirmButton
+                    type="button"
+                    class="ui-button min-h-11 border border-red-400/60 px-4 text-red-200 aria-disabled:opacity-60"
+                    [attr.aria-disabled]="canceling()"
+                    (click)="cancel(confirmButton)"
+                  >
+                    {{ canceling() ? 'Solicitando cancelación…' : 'Confirmar cancelación' }}
+                  </button>
+                  <button
+                    #keepButton
+                    type="button"
+                    class="ui-button min-h-11 border border-slate-600 px-4"
+                    [disabled]="canceling()"
+                    (click)="keepRenewal()"
+                  >
+                    Conservar renovación
+                  </button>
+                </div>
+              } @else {
+                <button
+                  #cancelButton
+                  type="button"
+                  class="ui-button min-h-11 border border-slate-600 px-4"
+                  (click)="askCancellation()"
+                >
+                  Cancelar renovación
+                </button>
+              }
+            </section>
+          }
+        </div>
+      }
+    </div>
+    <app-payment-history />
+  </div>
+</section>

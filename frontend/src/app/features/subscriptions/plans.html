@@ -1,0 +1,122 @@
+<section class="page-container py-8 sm:py-12" aria-labelledby="plans-title">
+  <div class="mx-auto max-w-4xl">
+    <header class="mb-8 border-b border-slate-800 pb-6">
+      <h1 id="plans-title" class="page-heading text-white">Planes de Playtrough</h1>
+    </header>
+
+    <div [attr.aria-busy]="result.isLoading()">
+      @if (result.isLoading()) {
+        <p role="status" class="text-slate-300">Cargando planes…</p>
+      } @else if (result.error()) {
+        <p role="alert" class="text-red-200">No pudimos cargar los planes.</p>
+        <button
+          type="button"
+          class="ui-button mt-3 min-h-11 border border-slate-600 px-4"
+          (click)="result.reload()"
+        >
+          Reintentar
+        </button>
+      } @else if (plans().length) {
+        <table class="w-full table-fixed border-collapse text-left text-sm">
+          <caption class="sr-only">
+            Comparación de precios y beneficios
+          </caption>
+          <thead>
+            <tr class="border-b border-(--line)">
+              <th scope="col" class="w-2/5 p-2 font-medium text-slate-300 sm:p-4">Beneficio</th>
+              @for (plan of plans(); track plan.code) {
+                <th
+                  scope="col"
+                  class="p-2 align-top sm:p-4"
+                  [class.text-indigo-200]="plan.code === 'premium'"
+                >
+                  <h2 class="text-base font-semibold sm:text-xl">{{ names[plan.code] }}</h2>
+                  <p class="mt-2 break-words font-normal text-slate-300">
+                    @if (plan.price === null) {
+                      Precio por confirmar
+                    } @else if (plan.price === 0 && !plan.interval) {
+                      Gratis
+                    } @else {
+                      <strong class="block text-lg tabular-nums text-white sm:text-2xl">{{
+                        amount(plan.price)
+                      }}</strong>
+                      {{ plan.currency }}{{ plan.interval === 'month' ? ' por mes' : '' }}
+                    }
+                  </p>
+                </th>
+              }
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-(--line)">
+            @for (row of comparison(); track row.label) {
+              <tr>
+                <th scope="row" class="p-2 font-medium text-white sm:p-4">{{ row.label }}</th>
+                @for (value of row.values; track $index) {
+                  <td class="p-2 text-slate-200 sm:p-4">{{ value ?? 'No incluido' }}</td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+        @if (premium(); as plan) {
+          <section aria-label="Contratar Premium" class="mt-4 border-t border-(--line) pt-4">
+            @if (plan.canStartCheckout && auth.isAuthenticated()) {
+              <app-checkout-action
+                [planVersion]="plan.version"
+                [monthlyPrice]="monthlyPrice(plan)"
+              />
+            } @else if (plan.canStartCheckout) {
+              <a
+                class="ui-button inline-flex min-h-11 items-center bg-accent px-4 text-white"
+                routerLink="/auth/login"
+                [queryParams]="{ returnUrl: '/plans' }"
+              >
+                Iniciar sesión para contratar
+              </a>
+            } @else {
+              <p class="text-sm text-slate-300">
+                La contratación está deshabilitada en este entorno.
+              </p>
+            }
+          </section>
+          @if (includes(plan, 'premiumAppearance')) {
+            <details class="mt-5 border-y border-(--line) py-1">
+              <summary class="min-h-11 cursor-pointer py-3 font-semibold text-white">
+                Ver temas Premium
+              </summary>
+              <p class="mt-1 text-sm leading-relaxed text-slate-300">
+                Elegí un tema para tu perfil. El tilde y tu estilo también se ven en chats,
+                publicaciones y reseñas.
+              </p>
+              <ul
+                class="mt-4 mb-4 grid max-w-xl grid-cols-2 gap-3 sm:grid-cols-4"
+                aria-label="Temas disponibles"
+              >
+                @for (theme of themes; track theme.value) {
+                  <li class="min-w-0" [attr.data-premium-theme]="theme.value">
+                    <div class="theme-sample" aria-hidden="true">
+                      @if (theme.value !== 'classic') {
+                        <span class="premium-cover theme-sample-cover"></span>
+                      }
+                      <span class="premium-avatar theme-sample-avatar"></span>
+                    </div>
+                    <span class="mt-1.5 block text-sm text-slate-200">{{ theme.label }}</span>
+                  </li>
+                }
+              </ul>
+            </details>
+          }
+        }
+      } @else if (result.hasValue()) {
+        <p class="text-slate-300">Todavía no hay planes disponibles.</p>
+      }
+    </div>
+
+    <a
+      routerLink="/subscription"
+      class="mt-6 inline-flex min-h-11 items-center text-sm font-medium text-indigo-300 underline"
+    >
+      {{ auth.isAuthenticated() ? 'Ver mi suscripción' : 'Iniciar sesión para ver mi suscripción' }}
+    </a>
+  </div>
+</section>

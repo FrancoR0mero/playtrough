@@ -30,6 +30,7 @@ import { LibraryService } from './services/library';
 export class LibraryEntryComponent implements OnChanges {
   @Input({ required: true }) gameId!: number;
   @Input({ required: true }) gameName = '';
+  @Input() collapsible = false;
   private readonly library = inject(LibraryService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -42,6 +43,7 @@ export class LibraryEntryComponent implements OnChanges {
   protected readonly saving = signal(false);
   protected readonly loaded = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly dateError = signal<string | null>(null);
   protected readonly notice = signal('');
   protected readonly confirmRemoval = signal(false);
   protected readonly showDate = signal(false);
@@ -55,6 +57,7 @@ export class LibraryEntryComponent implements OnChanges {
   protected readonly status = new FormControl<LibraryStatus | null>(null);
   protected readonly date = new FormControl(localCalendarDate(), { nonNullable: true });
   protected readonly formatDate = displayLibraryDate;
+  protected readonly minimumDate = computed(() => this.entry()?.statusChangedOn ?? '1970-01-01');
   protected today = localCalendarDate();
 
   ngOnChanges(): void {
@@ -107,7 +110,8 @@ export class LibraryEntryComponent implements OnChanges {
   }
 
   protected toggleDate(): void {
-    if (this.blocked()) return;
+    if (this.blocked() || !this.hasStatusChange()) return;
+    this.dateError.set(null);
     this.showDate.update((value) => !value);
     if (this.showDate()) {
       this.today = localCalendarDate();
@@ -116,7 +120,16 @@ export class LibraryEntryComponent implements OnChanges {
   }
 
   protected selectStatus(value: LibraryStatus): void {
-    if (!this.blocked()) this.status.setValue(value);
+    if (this.blocked()) return;
+    this.status.setValue(value);
+    if (!this.hasStatusChange()) {
+      this.showDate.set(false);
+      this.dateError.set(null);
+    }
+  }
+
+  protected hasStatusChange(): boolean {
+    return this.status.value !== null && this.status.value !== this.entry()?.status;
   }
 
   protected moveStatus(event: KeyboardEvent, index: number): void {
@@ -136,23 +149,29 @@ export class LibraryEntryComponent implements OnChanges {
   }
 
   protected save(): void {
-    if (this.blocked() || !this.loaded() || !this.status.value) return;
+    const requestedStatus = this.status.value;
+    if (this.blocked() || !this.loaded() || !requestedStatus || !this.hasStatusChange()) return;
     this.notice.set('');
     this.today = localCalendarDate();
-    if (
-      this.showDate() &&
-      (!/^\d{4}-\d{2}-\d{2}$/.test(this.date.value) || this.date.value > this.today)
-    ) {
-      this.error.set('Revisá la fecha');
-      return;
-    }
     const existing = !!this.entry();
     const occurredOn = this.showDate() ? this.date.value : undefined;
+    this.dateError.set(null);
+    if (occurredOn !== undefined) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(occurredOn) || occurredOn > this.today) {
+        this.dateError.set('Revisá la fecha.');
+      } else if (occurredOn < this.minimumDate()) {
+        this.dateError.set(`Elegí una fecha desde el ${this.formatDate(this.minimumDate())}.`);
+      }
+      if (this.dateError()) {
+        this.focus('library-date');
+        return;
+      }
+    }
     this.saving.set(true);
     this.error.set(null);
     const request = existing
-      ? this.library.changeStatus(this.gameId, this.status.value, occurredOn)
-      : this.library.add(this.gameId, this.status.value, occurredOn);
+      ? this.library.changeStatus(this.gameId, requestedStatus, occurredOn)
+      : this.library.add(this.gameId, requestedStatus, occurredOn);
     this.mutation = request
       .pipe(
         takeUntilDestroyed(this.destroyRef),
@@ -162,7 +181,15 @@ export class LibraryEntryComponent implements OnChanges {
         next: (entry) => {
           this.entry.set(entry);
           this.resetForm();
-          this.notice.set(existing ? 'Estado actualizado' : 'Agregado a tu biblioteca');
+          const date = this.formatDate(entry.statusChangedOn);
+          const state = this.currentState()?.label;
+          this.notice.set(
+            entry.status !== requestedStatus || (occurredOn && entry.statusChangedOn !== occurredOn)
+              ? `El juego figura como «${state}» desde el ${date}.`
+              : existing
+                ? `Estado actualizado a «${state}».`
+                : 'Agregado a tu biblioteca',
+          );
         },
         error: (error: unknown) => {
           this.saving.set(false);
@@ -212,6 +239,7 @@ export class LibraryEntryComponent implements OnChanges {
   private resetForm(): void {
     this.status.setValue(this.entry()?.status ?? null);
     this.showDate.set(false);
+    this.dateError.set(null);
     this.today = localCalendarDate();
     this.date.setValue(this.today);
   }
@@ -223,6 +251,15 @@ export class LibraryEntryComponent implements OnChanges {
       return;
     }
     const code = libraryErrorCode(error);
+    if (
+      mutation &&
+      this.showDate() &&
+      (code === 'invalid_date' || code === 'date_before_previous_event')
+    ) {
+      this.dateError.set(libraryErrorMessage(error, mutation));
+      this.focus('library-date');
+      return;
+    }
     this.error.set(libraryErrorMessage(error, mutation));
     if (!mutation) return;
     if (code === 'not_in_library') {
@@ -240,9 +277,7 @@ export class LibraryEntryComponent implements OnChanges {
   private focus(action: string): void {
     afterNextRender(
       () =>
-        this.element.nativeElement
-          .querySelector<HTMLButtonElement>(`[data-action="${action}"]`)
-          ?.focus(),
+        this.element.nativeElement.querySelector<HTMLElement>(`[data-action="${action}"]`)?.focus(),
       { injector: this.injector },
     );
   }

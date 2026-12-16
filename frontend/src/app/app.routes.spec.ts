@@ -92,11 +92,60 @@ describe('Application route access', () => {
     '/profile/jugador/library',
     '/notifications',
     '/notifications/preferences',
+    '/account/sanctions',
+    '/account/moderation',
+    '/subscription',
   ])('protects direct navigation to %s', async (path) => {
     await RouterTestingHarness.create(path);
     const router = TestBed.inject(Router);
     expect(router.url.split('?')[0]).toBe('/auth/login');
     expect(router.parseUrl(router.url).queryParams['returnUrl']).toBe(path);
+  });
+
+  it('opens public plans as a guest', async () => {
+    const harness = await RouterTestingHarness.create('/plans');
+    httpMock.expectOne(`${environment.apiUrl}/plans`).flush([]);
+    harness.detectChanges();
+    expect(TestBed.inject(Router).url).toBe('/plans');
+    expect(harness.routeNativeElement?.textContent).toContain('Planes de Playtrough');
+  });
+
+  it('reads the account state after checkout without activating from the return URL', async () => {
+    storage.save(createSession());
+    const harness = await RouterTestingHarness.create('/subscription?status=approved');
+    httpMock.expectOne(`${environment.apiUrl}/subscriptions/me`).flush({
+      status: 'pending', effectivePlan: 'free', plan: null, nextRenewalAt: null, accessEndsAt: null,
+    });
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.textContent).toContain('Pendiente de confirmación');
+    expect(harness.routeNativeElement?.textContent).toContain('Free');
+  });
+
+  it.each([
+    ['moderation', 'Moderator'],
+    ['moderation/cases/:id', 'Moderator'],
+    ['admin/moderation/decisions', 'Admin'],
+    ['admin/moderation/policy', 'Admin'],
+    ['admin/moderation/analyses', 'Admin'],
+  ])('protects %s with both guards and %s as the minimum role', (path, role) => {
+    const route = routes.find((entry) => entry.path === path);
+    expect(route?.canActivate).toEqual([authGuard, roleGuard]);
+    expect(route?.data?.['minRole']).toBe(role);
+  });
+
+  it.each([
+    ['/moderation', 'User'],
+    ['/moderation/cases/15', 'User'],
+    ['/admin/moderation/decisions', 'Moderator'],
+    ['/admin/moderation/sanctions', 'Moderator'],
+    ['/admin/moderation/policy', 'Moderator'],
+    ['/admin/moderation/analyses', 'Moderator'],
+  ])('denies direct navigation to %s for %s', async (path, role) => {
+    storage.save({ ...createSession(), user: { ...createSession().user, role } });
+    await RouterTestingHarness.create(path);
+    expect(TestBed.inject(Router).url).toBe('/access-denied');
+    httpMock.expectNone((request) => request.url.includes('/moderation/'));
   });
 
   it('protects role administration with both guards and Admin as the minimum role', () => {

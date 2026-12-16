@@ -1,0 +1,46 @@
+<p class="mb-2 text-sm text-slate-300">
+  @if (monthlyPrice(); as price) {
+    <strong class="text-white">{{ price }}</strong
+    >.
+  }
+  El pago continúa en Mercado Pago.
+</p>
+@if (checkoutUrl(); as url) {
+  <a
+    #redirectLink
+    class="ui-button inline-flex min-h-11 items-center bg-accent px-4 text-white"
+    [href]="url"
+  >
+    Ir a Mercado Pago
+  </a>
+} @else {
+  <button
+    #startButton
+    type="button"
+    class="ui-button min-h-11 bg-accent px-4 text-white aria-disabled:opacity-60"
+    [attr.aria-disabled]="busy()"
+    (click)="start(startButton)"
+  >
+    {{ busy() ? 'Preparando pago…' : pending() ? 'Volver a consultar' : label() }}
+  </button>
+}
+<p role="status" class="mt-2 text-sm text-slate-300" [class.sr-only]="!busy() && !pending()">
+  @if (busy()) {
+    Preparando el enlace de pago…
+  } @else if (pending()) {
+    La solicitud está pendiente. Podés volver a consultar en unos segundos.
+  }
+</p>
+@if (pending()) {
+  @if (!resume()) {
+    <a
+      class="mt-1 inline-flex min-h-11 items-center text-sm text-indigo-300 underline"
+      routerLink="/subscription"
+    >
+      Ver mi suscripción
+    </a>
+  }
+}
+@if (error(); as message) {
+  <p class="mt-2 text-sm text-red-200" role="alert">{{ message }}</p>
+}

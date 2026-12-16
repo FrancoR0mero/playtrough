@@ -78,7 +78,7 @@ public sealed class NotificationPreferencesTests
     [Fact]
     public async Task DeliveryHonorsChangesForNewSocialNoticesAndKeepsEssentialNoticesEnabled()
     {
-        using var context = new GamesApiTestContext();
+        using var context = new GamesApiTestContext(concurrent: true, runOutboxWorker: false);
         using var recipient = await context.AuthenticatedClientAsync();
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         using var connection = await ChatLiveTests.Socket.OpenAsync(context, recipient, deadline.Token, NotificationHub.Path);

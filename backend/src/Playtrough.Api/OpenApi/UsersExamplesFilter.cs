@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.OpenApi;
 using Playtrough.Api.Controllers;
 using Playtrough.Api.Dtos.Users;
+using Playtrough.Api.Models;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace Playtrough.Api.OpenApi;
@@ -41,6 +42,9 @@ public sealed class UsersExamplesFilter : ISchemaFilter, IOperationFilter
                 Pattern = "^[a-zA-Z0-9_]{3,20}$", Description = "Opcional. Omitir conserva el username actual." },
             ["bio"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, MaxLength = 300,
                 Description = "Opcional. Omitir conserva la bio; null o texto vacío la elimina. Límite tras saneamiento." },
+            ["premiumTheme"] = new OpenApiSchema { Type = JsonSchemaType.String,
+                Enum = PremiumThemes.Options.Select(theme => (JsonNode)JsonValue.Create(theme)!).ToArray(),
+                Description = "Opcional. Requiere Premium vigente. Omitir conserva el tema guardado." },
         };
     }
 

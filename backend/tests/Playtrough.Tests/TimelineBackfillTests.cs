@@ -22,6 +22,9 @@ public class TimelineBackfillTests
         var original = await db.TimelineEntries.AsNoTracking().SingleAsync();
         await db.TimelineEntries.Where(e => e.Id == original.Id).ExecuteUpdateAsync(u => u.SetProperty(e => e.IsHidden, true));
         var total = TimelineBackfillService.BatchSize + 1;
+        var games = Enumerable.Range(0, total)
+            .Select(i => GamePersistenceTestContext.LocalGame(c.Clock.UtcNow.UtcDateTime, 1000 + i)).ToArray();
+        db.Games.AddRange(games);
         for (var i = 0; i < total; i++)
         {
             db.LibraryEvents.Add(new LibraryEvent
@@ -32,20 +35,18 @@ public class TimelineBackfillTests
                 OccurredOn = DateOnly.FromDateTime(c.Clock.UtcNow.UtcDateTime).AddDays(-8),
                 RecordedAt = c.Clock.UtcNow.UtcDateTime,
             });
-            var game = GamePersistenceTestContext.LocalGame(c.Clock.UtcNow.UtcDateTime, 1000 + i);
-            db.Games.Add(game);
-            await db.SaveChangesAsync();
-            db.Reviews.Add(new Review
-            {
-                UserId = c.UserIds[0], GameId = game.Id, Rating = 3,
-                CreatedAt = c.Clock.UtcNow.AddDays(-30).UtcDateTime, ConcurrencyToken = Guid.NewGuid(),
-            });
         }
         db.LibraryEvents.Add(new LibraryEvent
         {
             UserId = c.UserIds[0], GameId = c.GameId, Type = LibraryEventType.Removed,
             OccurredOn = DateOnly.FromDateTime(c.Clock.UtcNow.UtcDateTime), RecordedAt = c.Clock.UtcNow.UtcDateTime,
         });
+        await db.SaveChangesAsync();
+        db.Reviews.AddRange(games.Select(game => new Review
+        {
+            UserId = c.UserIds[0], GameId = game.Id, Rating = 3,
+            CreatedAt = c.Clock.UtcNow.AddDays(-30).UtcDateTime, ConcurrencyToken = Guid.NewGuid(),
+        }));
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
         var service = Service(db);

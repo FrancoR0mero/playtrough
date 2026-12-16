@@ -40,6 +40,11 @@ span {
   color: #a2a3b5;
   font-size: 0.875rem;
 }
+.score {
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 @media (forced-colors: active) {
   .stars {
     color: CanvasText;

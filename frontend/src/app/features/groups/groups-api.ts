@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import type { ChatMessage } from './group-chat-connection';
+import type { PremiumTheme } from '../../shared/components/premium-badge/premium-themes';
 
 export type GroupPrivacy = 'public' | 'private';
 
@@ -83,6 +84,7 @@ export interface GroupReview {
   text: string | null;
   createdAt: string;
   editedAt: string | null;
+  premiumTheme?: PremiumTheme | null;
 }
 
 export type GroupDecision = 'approve' | 'reject';
@@ -104,6 +106,7 @@ export interface ChatMessageState {
   delivered?: boolean;
   id: string;
   removedAt: string | null;
+  premiumTheme?: PremiumTheme | null;
 }
 
 @Injectable({ providedIn: 'root' })

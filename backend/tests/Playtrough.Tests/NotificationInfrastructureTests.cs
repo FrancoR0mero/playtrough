@@ -18,7 +18,7 @@ public sealed class NotificationInfrastructureTests
     [Fact]
     public async Task PrivateChannelTargetsBothTabsAndCannotBeChangedByTheClient()
     {
-        using var context = new GamesApiTestContext();
+        using var context = new GamesApiTestContext(concurrent: true, runOutboxWorker: false);
         using var recipient = await context.AuthenticatedClientAsync();
         using var other = await context.AuthenticatedClientAsync();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(18));

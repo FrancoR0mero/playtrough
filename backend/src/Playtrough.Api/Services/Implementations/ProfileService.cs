@@ -15,7 +15,8 @@ using Playtrough.Api.Services.Interfaces;
 namespace Playtrough.Api.Services.Implementations;
 
 public sealed class ProfileService(AppDbContext db, UserManager<ApplicationUser> users,
-    IOptions<ProfileSettings> settings, TimeProvider time, IFriendService friends, IPrivacyService privacy, ILibraryService library) : IProfileService
+    IOptions<ProfileSettings> settings, TimeProvider time, IFriendService friends, IPrivacyService privacy,
+    ILibraryService library, EntitlementService entitlements) : IProfileService
 {
     public async Task<MyProfileDto> GetMineAsync(int userId, CancellationToken ct = default)
         => await MineAsync(await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == userId, ct)
@@ -26,10 +27,12 @@ public sealed class ProfileService(AppDbContext db, UserManager<ApplicationUser>
         var user = await FindVisibleAccountAsync(viewerId, username, ct);
         var relationship = await friends.RelationshipAsync(viewerId, user.Id, ct);
         if (!await privacy.CanViewAsync(viewerId, user.Id, PrivacyScope.Profile, ct))
-            return new(user.UserName!, AvatarUrls.FromFile(user.AvatarFileName), null, null, null, relationship, true,
+            return new(user.UserName!, user.HiddenByModeration ? null : AvatarUrls.FromFile(user.AvatarFileName), null, null, null, relationship, true,
                 "private");
         var summary = await friends.SummaryAsync(user.Id, ct);
-        return new(user.UserName!, AvatarUrls.FromFile(user.AvatarFileName), user.Bio, user.CreatedAt, summary.FriendsCount, relationship, false, null);
+        return new(user.UserName!, user.HiddenByModeration ? null : AvatarUrls.FromFile(user.AvatarFileName),
+            user.HiddenByModeration ? null : user.Bio, user.CreatedAt, summary.FriendsCount, relationship, false, null,
+            user.HiddenByModeration, await VisibleThemeAsync(user, ct));
     }
 
     public async Task<FriendsPage<FriendDto>> FriendsAsync(int viewerId, string username, FriendsPageRequest request, CancellationToken ct = default)
@@ -88,8 +91,19 @@ public sealed class ProfileService(AppDbContext db, UserManager<ApplicationUser>
             bio = PlainText.Sanitize(request.Bio.GetString());
             if (bio?.EnumerateRunes().Count() > 300) throw new ProfileException("invalid_bio");
         }
-        if (!changed && bio == user.Bio) return await MineAsync(user, ct);
+        var premiumTheme = user.PremiumTheme;
+        if (request.PremiumTheme.ValueKind != JsonValueKind.Undefined)
+        {
+            if (request.PremiumTheme.ValueKind != JsonValueKind.String ||
+                request.PremiumTheme.GetString() is not { } theme || !PremiumThemes.Options.Contains(theme))
+                throw new ProfileException("invalid_premium_theme");
+            if (!(await entitlements.ResolveAsync(userId, ct)).HasPremiumAppearance)
+                throw new ProfileException("premium_required");
+            premiumTheme = PremiumThemes.ToStorage(theme);
+        }
+        if (!changed && bio == user.Bio && premiumTheme == user.PremiumTheme) return await MineAsync(user, ct);
         user.Bio = bio;
+        user.PremiumTheme = premiumTheme;
         if (changed) user.UsernameChangedAt = time.GetUtcNow().UtcDateTime;
         try
         {
@@ -125,7 +139,12 @@ public sealed class ProfileService(AppDbContext db, UserManager<ApplicationUser>
     private async Task<MyProfileDto> MineAsync(ApplicationUser user, CancellationToken ct)
     {
         var summary = await friends.SummaryAsync(user.Id, ct);
-        return new(user.Id, user.UserName!, user.Email, AvatarUrls.FromFile(user.AvatarFileName), user.Bio, user.CreatedAt,
-            summary.FriendsCount, summary.PendingReceivedCount, AvailableAt(user));
+        return new(user.Id, user.UserName!, user.Email, user.HiddenByModeration ? null : AvatarUrls.FromFile(user.AvatarFileName),
+            user.HiddenByModeration ? null : user.Bio, user.CreatedAt,
+            summary.FriendsCount, summary.PendingReceivedCount, AvailableAt(user), user.HiddenByModeration,
+            await VisibleThemeAsync(user, ct));
     }
+
+    private async Task<string?> VisibleThemeAsync(ApplicationUser user, CancellationToken ct)
+        => (await entitlements.ResolveAsync(user.Id, ct)).VisiblePremiumTheme(user.PremiumTheme);
 }

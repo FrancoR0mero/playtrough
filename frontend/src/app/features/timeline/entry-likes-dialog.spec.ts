@@ -82,7 +82,9 @@ describe('Entry likes dialog', () => {
     expect(f.dialog()).toBeNull();
     expect(f.trigger()).toBeNull();
 
-    f.root.querySelector<HTMLButtonElement>('[data-reaction="like"]')!.click();
+    const like = f.root.querySelector<HTMLButtonElement>('[data-reaction="like"]')!;
+    expect(like.textContent?.trim()).toBe('0');
+    like.click();
     TestBed.tick();
     expect(f.trigger().disabled).toBe(true);
     f.http
@@ -91,6 +93,8 @@ describe('Entry likes dialog', () => {
     TestBed.tick();
     expect(f.trigger().disabled).toBe(false);
     expect(f.trigger().getAttribute('aria-label')).toBe('Ver quiénes dieron Me gusta (1)');
+    expect(like.textContent?.trim()).toBe('1');
+    expect(f.trigger().textContent?.trim()).toBe('Ver Me gusta');
     f.http.expectNone((request) => request.url === url);
   });
 
