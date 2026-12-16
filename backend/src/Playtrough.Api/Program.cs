@@ -454,7 +454,7 @@ builder.Services.AddOptions<CorsOptions>().Configure<IOptions<CorsSettings>>((op
         policy.WithOrigins(origins)
             .WithMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
             .WithHeaders("Authorization", "Content-Type", "If-Match")
-            .WithExposedHeaders("ETag");
+            .WithExposedHeaders("ETag", "Retry-After");
     });
     options.AddPolicy("Realtime", policy => policy.WithOrigins(origins)
         .WithMethods("GET", "POST", "DELETE", "OPTIONS")
