@@ -29,12 +29,6 @@ import { TermsService } from './services/terms';
       text-decoration: underline;
       text-underline-offset: 0.2em;
     }
-    .draft {
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      padding: 0.75rem 1rem;
-      background: var(--surface);
-    }
   `,
   template: `
     <article class="page-container legal-copy" aria-labelledby="legal-title">
@@ -52,14 +46,6 @@ import { TermsService } from './services/terms';
         @let current = document.value();
         @if (current.version) {
           <p>Versión {{ current.version }} · Vigente desde {{ current.effectiveOn }}</p>
-        } @else {
-          <p class="draft">
-            <strong>Borrador informativo.</strong>
-            @if (current.registrationVersion) {
-              Versión {{ current.registrationVersion }}.
-            }
-            El texto definitivo está pendiente de validación.
-          </p>
         }
         @if (privacy) {
           @if (current.responsible) {
