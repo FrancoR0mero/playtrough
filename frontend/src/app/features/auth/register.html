@@ -132,6 +132,7 @@
         </div>
         <button
           type="submit"
+          aria-labelledby="login-submit-label"
           [disabled]="submitting() || rateLimit().remaining() > 0"
           class="ui-button flex w-full items-center justify-center gap-2 rounded-md bg-accent px-4 py-2 font-semibold text-white transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
         >
@@ -141,7 +142,7 @@
               class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white motion-reduce:animate-none"
             ></span>
           }
-          <span role="status">{{
+          <span id="login-submit-label" role="status">{{
             submitting()
               ? 'Ingresando…'
               : rateLimit().remaining() > 0
