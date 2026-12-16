@@ -30,7 +30,7 @@ export class CheckoutAction {
   private intent?: { version: number; key: string };
   readonly planVersion = input.required<number>();
   readonly monthlyPrice = input<string | null>(null);
-  readonly label = input('Contratar en modo de prueba');
+  readonly label = input('Contratar');
   readonly resume = input(false);
   protected readonly busy = signal(false);
   protected readonly pending = signal(false);
