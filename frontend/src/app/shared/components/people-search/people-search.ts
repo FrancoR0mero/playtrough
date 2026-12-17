@@ -29,7 +29,11 @@ import { PeopleSearchState } from './people-search-state';
           />
         </div>
         <button class="ui-button secondary" type="submit" aria-label="Buscar personas">
-          Buscar
+          <span>Buscar</span>
+          <svg class="submit-icon" aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="10.5" cy="10.5" r="6.5" />
+            <path d="m16 16 4 4" />
+          </svg>
         </button>
       </div>
       <p id="header-people-hint" class="search-hint" role="status">
@@ -43,6 +47,7 @@ import { PeopleSearchState } from './people-search-state';
     :host {
       display: block;
       min-width: 0;
+      container-type: var(--people-search-container-type, normal);
     }
     .search-hint {
       min-height: 1rem;
@@ -50,6 +55,9 @@ import { PeopleSearchState } from './people-search-state';
       font-size: 0.75rem;
       line-height: 1rem;
       color: var(--control-error);
+    }
+    .search-hint:empty {
+      display: var(--people-search-empty-hint-display, block);
     }
     .search-controls {
       display: grid;
@@ -67,7 +75,7 @@ import { PeopleSearchState } from './people-search-state';
       border-width: 1px;
       padding-inline-start: 2.2rem;
     }
-    svg {
+    .search-field svg {
       position: absolute;
       left: 0.65rem;
       top: 50%;
@@ -79,6 +87,37 @@ import { PeopleSearchState } from './people-search-state';
       stroke-width: 1.7;
       stroke-linecap: round;
       pointer-events: none;
+    }
+    .submit-icon {
+      display: none;
+      width: 1.1rem;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+    }
+    @container (width < 16rem) {
+      .search-field svg,
+      button span {
+        display: none;
+      }
+      .ui-input {
+        padding-inline-start: 0.65rem;
+      }
+      button {
+        display: grid;
+        width: 44px;
+        place-items: center;
+        padding-inline: 0;
+      }
+      .submit-icon {
+        display: block;
+      }
+    }
+    @container (width >= 16rem) {
+      .ui-input {
+        font-size: 0.875rem;
+      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

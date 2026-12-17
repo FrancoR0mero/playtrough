@@ -8,12 +8,44 @@
     [class.people-directory]="peopleDirectory()"
     [attr.data-shell-disclosure]="auth.isAuthenticated() ? null : 'guest'"
   >
-    <a routerLink="/" (click)="closeMenu()" class="brand">
-      <span class="brand-symbol" aria-hidden="true">P</span>
-      <span>Playtrough<span class="brand-dot" aria-hidden="true">.</span></span>
-    </a>
+    <div class="header-start">
+      <a routerLink="/" (click)="closeMenu()" class="brand">
+        <span class="brand-symbol" aria-hidden="true">P</span>
+        <span>Playtrough<span class="brand-dot" aria-hidden="true">.</span></span>
+      </a>
+      @if (auth.isAuthenticated() && !peopleDirectory()) {
+        <app-people-search />
+      }
+    </div>
 
     @if (auth.isAuthenticated()) {
+      <nav class="desktop-navigation" aria-label="Navegación principal">
+        <ul>
+          @for (item of navigationItems; track item.path) {
+            @if (item.enabled) {
+              <li *appHasRole="item.minRole">
+                <a
+                  [routerLink]="item.path"
+                  routerLinkActive="nav-active"
+                  ariaCurrentWhenActive="page"
+                  (click)="closeMenu()"
+                  class="nav-link"
+                >
+                  {{ item.label }}
+                  @if (item.path === '/friends' && friends.pendingReceived() > 0) {
+                    <span
+                      class="nav-count"
+                      [attr.aria-label]="friends.pendingReceived() + ' solicitudes pendientes'"
+                    >
+                      {{ friends.pendingReceived() > 99 ? '99+' : friends.pendingReceived() }}
+                    </span>
+                  }
+                </a>
+              </li>
+            }
+          }
+        </ul>
+      </nav>
       <div class="header-account">
         <app-recommendation-button />
         <app-notifications-bell />
@@ -67,36 +99,6 @@
           </div>
         }
       </div>
-      @if (!peopleDirectory()) {
-        <app-people-search />
-      }
-      <nav class="desktop-navigation" aria-label="Navegación principal">
-        <ul>
-          @for (item of navigationItems; track item.path) {
-            @if (item.enabled) {
-              <li *appHasRole="item.minRole">
-                <a
-                  [routerLink]="item.path"
-                  routerLinkActive="nav-active"
-                  ariaCurrentWhenActive="page"
-                  (click)="closeMenu()"
-                  class="nav-link"
-                >
-                  {{ item.label }}
-                  @if (item.path === '/friends' && friends.pendingReceived() > 0) {
-                    <span
-                      class="nav-count"
-                      [attr.aria-label]="friends.pendingReceived() + ' solicitudes pendientes'"
-                    >
-                      {{ friends.pendingReceived() > 99 ? '99+' : friends.pendingReceived() }}
-                    </span>
-                  }
-                </a>
-              </li>
-            }
-          }
-        </ul>
-      </nav>
     } @else {
       <button
         #menuToggle
