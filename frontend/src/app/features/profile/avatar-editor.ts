@@ -1,3 +1,4 @@
+import { MagneticActionDirective } from '../../shared/directives/magnetic-action';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -16,7 +17,7 @@ import { UsersService } from './services/users';
 
 @Component({
   selector: 'app-avatar-editor',
-  imports: [UserAvatarComponent],
+  imports: [MagneticActionDirective, UserAvatarComponent],
   templateUrl: './avatar-editor.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

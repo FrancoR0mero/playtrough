@@ -1,3 +1,4 @@
+import { MagneticActionDirective } from '../../shared/directives/magnetic-action';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog, DialogModule } from '@angular/cdk/dialog';
@@ -26,7 +27,13 @@ import { GroupClassificationCatalog, GroupPrivacy, GroupProfile, GroupsApi } fro
 
 @Component({
   selector: 'app-group-form',
-  imports: [ReactiveFormsModule, RouterLink, GroupTagPickerComponent, DialogModule],
+  imports: [
+    MagneticActionDirective,
+    ReactiveFormsModule,
+    RouterLink,
+    GroupTagPickerComponent,
+    DialogModule,
+  ],
   templateUrl: './group-form.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

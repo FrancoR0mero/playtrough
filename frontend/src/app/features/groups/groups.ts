@@ -1,3 +1,4 @@
+import { MagneticActionDirective } from '../../shared/directives/magnetic-action';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -24,6 +25,7 @@ import { GroupClassificationCatalog, GroupFilters, GroupsApi, SocialGroup } from
 @Component({
   selector: 'app-groups',
   imports: [
+    MagneticActionDirective,
     ReactiveFormsModule,
     RouterLink,
     GroupClassificationSummaryComponent,

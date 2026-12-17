@@ -54,12 +54,13 @@
     >
       <app-rating-summary [summary]="rating()" />
       <button
+        appMagneticAction
         type="button"
         data-action="view-reviews"
         (click)="viewReviews()"
         class="ui-button min-h-11 rounded-md border border-slate-600 px-4 text-sm text-white"
       >
-        Ver reseñas{{ rating().count ? ' (' + rating().count + ')' : '' }}
+        <span class="magnetic-action-content">Ver reseñas{{ rating().count ? ' (' + rating().count + ')' : '' }}</span>
       </button>
     </div>
   }

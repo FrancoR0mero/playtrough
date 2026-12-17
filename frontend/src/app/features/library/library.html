@@ -25,17 +25,17 @@
           class="ui-button inline-flex min-h-11 items-center border border-slate-600 px-4 py-2 text-white md:hidden"
           >Reportes</a
         >
+        <a appMagneticAction routerLink="/library/statistics" class="ui-button inline-flex min-h-11 items-center px-3.5">
+          <span class="magnetic-action-content">Estadísticas</span>
+        </a>
         <a
-          routerLink="/library/statistics"
-          class="ui-button inline-flex min-h-11 items-center border border-slate-600 px-4 py-2 text-white"
-          >Estadísticas</a
-        >
-        <a
+          appMagneticAction
           routerLink="/games"
           [queryParams]="{ focus: 'search' }"
-          class="ui-button inline-flex items-center justify-center bg-accent px-4 py-2 text-white"
-          >Agregar juego</a
+          class="ui-button inline-flex min-h-11 items-center px-3.5 magnetic-primary"
         >
+          <span class="magnetic-action-content">Agregar juego</span>
+        </a>
       </div>
     }
   </div>

@@ -62,13 +62,14 @@
         </div>
       </fieldset>
       <button
+        appMagneticAction
         #saveButton
         type="submit"
         [disabled]="(!changed() && !saving()) || cooldown.remaining() > 0"
         [attr.aria-disabled]="saving() || !changed() || cooldown.remaining() > 0"
-        class="ui-button min-h-11 bg-accent px-5 py-3 font-semibold text-white aria-disabled:opacity-50"
+        class="ui-button min-h-11 px-5 py-3 font-semibold text-white aria-disabled:opacity-50 magnetic-primary"
       >
-        {{ saving() ? 'Guardando…' : 'Guardar privacidad' }}
+        <span class="magnetic-action-content">{{ saving() ? 'Guardando…' : 'Guardar privacidad' }}</span>
       </button>
     </form>
   }

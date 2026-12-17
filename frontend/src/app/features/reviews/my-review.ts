@@ -1,3 +1,4 @@
+import { MagneticActionDirective } from '../../shared/directives/magnetic-action';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -25,7 +26,7 @@ import { normalizeReviewText, reviewTextLength } from './review-text';
 
 @Component({
   selector: 'app-my-review',
-  imports: [ReactiveFormsModule, StarRatingComponent],
+  imports: [MagneticActionDirective, ReactiveFormsModule, StarRatingComponent],
   templateUrl: './my-review.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

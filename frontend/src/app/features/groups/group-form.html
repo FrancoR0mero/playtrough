@@ -220,16 +220,19 @@
         }
       }
       <button
+        appMagneticAction
         type="submit"
         [disabled]="catalogLoading() || catalogError() || conflict()"
         [attr.aria-disabled]="saving() || catalogLoading() || catalogError() || conflict()"
-        class="ui-button mt-6 min-h-11 bg-accent px-5 text-white aria-disabled:opacity-60"
+        class="ui-button mt-6 min-h-11 px-5 text-white aria-disabled:opacity-60 magnetic-primary"
       >
-        @if (editId()) {
-          {{ saving() ? 'Guardando cambios…' : 'Guardar cambios' }}
-        } @else {
-          {{ saving() ? 'Creando grupo…' : 'Crear grupo' }}
-        }
+        <span class="magnetic-action-content">
+          @if (editId()) {
+            {{ saving() ? 'Guardando cambios…' : 'Guardar cambios' }}
+          } @else {
+            {{ saving() ? 'Creando grupo…' : 'Crear grupo' }}
+          }
+        </span>
       </button>
     </form>
   }

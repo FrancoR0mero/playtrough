@@ -44,13 +44,14 @@
   @if (selected()) {
     <div class="mt-4 flex flex-wrap gap-3">
       <button
+        appMagneticAction
         type="button"
         data-action="save-avatar"
         (click)="save()"
         [disabled]="disabled() || saving() || cooldown.remaining() > 0"
-        class="ui-button min-h-11 bg-accent px-4 py-2 text-white disabled:opacity-50"
+        class="ui-button min-h-11 px-4 py-2 text-white disabled:opacity-50 magnetic-primary"
       >
-        {{ saving() ? 'Guardando foto…' : 'Guardar foto' }}
+        <span class="magnetic-action-content">{{ saving() ? 'Guardando foto…' : 'Guardar foto' }}</span>
       </button>
       <button
         type="button"

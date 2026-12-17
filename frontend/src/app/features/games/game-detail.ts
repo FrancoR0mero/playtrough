@@ -1,3 +1,4 @@
+import { MagneticActionDirective } from '../../shared/directives/magnetic-action';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -32,6 +33,7 @@ export const GAME_SUMMARY_PREVIEW_LENGTH = 220;
 @Component({
   selector: 'app-game-detail',
   imports: [
+    MagneticActionDirective,
     GameImageComponent,
     GameBrainAttributionComponent,
     LibraryEntryComponent,

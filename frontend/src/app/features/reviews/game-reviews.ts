@@ -1,3 +1,4 @@
+import { MagneticActionDirective } from '../../shared/directives/magnetic-action';
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -45,6 +46,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'app-game-reviews',
   imports: [
+    MagneticActionDirective,
     ReportContentComponent,
     RouterLink,
     ReactiveFormsModule,

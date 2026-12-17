@@ -147,6 +147,54 @@ select {
 .ui-button[aria-busy='true']:disabled {
   cursor: wait;
 }
+.magnetic-action.ui-button {
+  position: relative;
+  isolation: isolate;
+  border-color: transparent;
+  color: white;
+}
+.magnetic-action.ui-button:active:not(:disabled) {
+  transform: none;
+}
+.magnetic-action:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+.magnetic-action::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: inherit;
+  background: linear-gradient(to bottom, #302940, #201b2d);
+  box-shadow: inset 0 1px rgb(255 255 255 / 0.1);
+  pointer-events: none;
+}
+.magnetic-primary::before {
+  background: linear-gradient(to bottom, #6847ca, #4b30a0);
+}
+.magnetic-action:hover:not(:disabled, [aria-disabled='true'])::before {
+  border-color: rgb(255 255 255 / 0.35);
+}
+.magnetic-action-content {
+  display: inline-block;
+  pointer-events: none;
+}
+summary .magnetic-action-content {
+  display: flex;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .magnetic-action::before,
+  .magnetic-action-content {
+    transition: translate 150ms ease-out;
+  }
+  .magnetic-action:hover:not(:focus-visible, :disabled, [aria-disabled='true'])::before,
+  .magnetic-action:hover:not(:focus-visible, :disabled, [aria-disabled='true']) .magnetic-action-content {
+    translate: var(--magnetic-x, 0px) var(--magnetic-y, 0px);
+    transition-duration: 85ms;
+  }
+}
 .ui-input {
   min-height: 48px;
   border-radius: 9px;

@@ -139,13 +139,14 @@
         </div>
         @if (own()) {
           <button
+            appMagneticAction
             #editButton
             type="button"
             data-action="edit-profile"
             (click)="edit(editButton)"
             class="ui-button min-h-11 border border-slate-600 px-5 py-3 text-white"
           >
-            Editar perfil
+            <span class="magnetic-action-content">Editar perfil</span>
           </button>
           <a
             routerLink="/profile/settings/privacy"
