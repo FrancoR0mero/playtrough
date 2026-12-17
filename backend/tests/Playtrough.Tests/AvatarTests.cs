@@ -14,6 +14,7 @@ using Moq;
 using Playtrough.Api.Controllers;
 using Playtrough.Api.Data;
 using Playtrough.Api.Dtos.Friends;
+using Playtrough.Api.Dtos.Groups;
 using Playtrough.Api.Dtos.Users;
 using Playtrough.Api.Models;
 using Playtrough.Api.Services.Contracts;
@@ -27,6 +28,72 @@ namespace Playtrough.Tests;
 public class AvatarTests
 {
     private const string Endpoint = "/api/users/me/avatar";
+
+    [Fact]
+    public async Task GroupPhotosAreVersionedWithTheGroupAndCleanedWhenReplacedOrRemoved()
+    {
+        using var f = new AvatarContext();
+        using var owner = await f.Api.AuthenticatedClientAsync();
+        using var viewer = await f.Api.AuthenticatedClientAsync();
+        using var create = GroupPhotoForm(Picture());
+        using var created = await owner.PostAsync("/api/groups/with-photo", create);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var group = (await created.Content.ReadFromJsonAsync<GroupDto>())!;
+        Assert.NotNull(group.PhotoUrl);
+        var url = $"/api/groups/{group.Id}";
+        using var original = await owner.GetAsync(url);
+        var version = original.Headers.ETag!.Tag;
+        Assert.Equal(group.PhotoUrl, (await viewer.GetFromJsonAsync<GroupProfileDto>(url))!.PhotoUrl);
+        Assert.Equal(group.PhotoUrl, Assert.Single((await viewer.GetFromJsonAsync<GroupPageDto>("/api/groups"))!.Items).PhotoUrl);
+        using var served = await viewer.GetAsync(group.PhotoUrl);
+        Assert.Equal("image/webp", served.Content.Headers.ContentType!.MediaType);
+
+        Assert.Equal(HttpStatusCode.NotFound, await Replace(viewer, version, Picture()));
+        Assert.Equal(HttpStatusCode.BadRequest, await Replace(owner, version, [1, 2, 3]));
+        Assert.Single(Directory.GetFiles(f.Root));
+        Assert.Equal(HttpStatusCode.NoContent, await Replace(owner, version, Picture()));
+        Assert.Equal(HttpStatusCode.PreconditionFailed, await Replace(owner, version, Picture()));
+        Assert.Single(Directory.GetFiles(f.Root));
+        using var updated = await owner.GetAsync(url);
+        var profile = (await updated.Content.ReadFromJsonAsync<GroupProfileDto>())!;
+        Assert.NotNull(profile.PhotoUrl);
+        Assert.NotEqual(group.PhotoUrl, profile.PhotoUrl);
+        using var obsolete = await viewer.GetAsync(group.PhotoUrl);
+        Assert.Equal(HttpStatusCode.NotFound, obsolete.StatusCode);
+
+        using var remove = new HttpRequestMessage(HttpMethod.Put, url)
+        {
+            Content = JsonContent.Create(new { name = "Grupo", description = "Descripción", privacy = "private",
+                genreId = "rpg", subgenreIds = new[] { "jrpg" }, removePhoto = true }),
+        };
+        remove.Headers.IfMatch.Add(updated.Headers.ETag!);
+        using var removed = await owner.SendAsync(remove);
+        Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+        Assert.Null((await viewer.GetFromJsonAsync<GroupProfileDto>(url))!.PhotoUrl);
+        Assert.Empty(Directory.GetFiles(f.Root));
+
+        async Task<HttpStatusCode> Replace(HttpClient client, string etag, byte[] bytes)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Put, url + "/with-photo") { Content = GroupPhotoForm(bytes) };
+            request.Headers.IfMatch.ParseAdd(etag);
+            using var response = await client.SendAsync(request);
+            return response.StatusCode;
+        }
+    }
+
+    private static MultipartFormDataContent GroupPhotoForm(byte[] bytes)
+    {
+        var form = new MultipartFormDataContent();
+        form.Add(new StringContent("Grupo"), "name");
+        form.Add(new StringContent("Descripción"), "description");
+        form.Add(new StringContent("private"), "privacy");
+        form.Add(new StringContent("rpg"), "genreId");
+        form.Add(new StringContent("jrpg"), "subgenreIds");
+        var photo = new ByteArrayContent(bytes);
+        photo.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        form.Add(photo, "photo", "group.png");
+        return form;
+    }
 
     [Theory]
     [InlineData("image/png", "photo.png", SKEncodedImageFormat.Png)]

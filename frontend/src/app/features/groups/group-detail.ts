@@ -21,6 +21,7 @@ import { GroupPeopleComponent } from './group-people';
 import { groupFilterQuery, readGroupFilters } from './group-list-query';
 import { GroupReviewsComponent } from './group-reviews';
 import { GroupProfile, GroupsApi } from './groups-api';
+import { UserAvatarComponent } from '../../shared/components/user-avatar/user-avatar';
 
 @Component({
   selector: 'app-group-detail',
@@ -31,6 +32,7 @@ import { GroupProfile, GroupsApi } from './groups-api';
     GroupReviewsComponent,
     GroupChatComponent,
     GroupClassificationSummaryComponent,
+    UserAvatarComponent,
   ],
   templateUrl: './group-detail.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

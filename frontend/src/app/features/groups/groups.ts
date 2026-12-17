@@ -18,6 +18,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { GroupClassificationSummaryComponent } from './group-classification-summary';
+import { UserAvatarComponent } from '../../shared/components/user-avatar/user-avatar';
 import { groupFilterQuery, readGroupFilters } from './group-list-query';
 import { GroupTagPickerComponent } from './group-tag-picker';
 import { GroupClassificationCatalog, GroupFilters, GroupsApi, SocialGroup } from './groups-api';
@@ -30,6 +31,7 @@ import { GroupClassificationCatalog, GroupFilters, GroupsApi, SocialGroup } from
     RouterLink,
     GroupClassificationSummaryComponent,
     GroupTagPickerComponent,
+    UserAvatarComponent,
   ],
   templateUrl: './groups.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

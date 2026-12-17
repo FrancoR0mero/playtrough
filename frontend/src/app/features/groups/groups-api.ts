@@ -47,6 +47,7 @@ export interface SaveGroup {
 
 export interface SocialGroup extends Pick<SaveGroup, 'name' | 'description' | 'privacy'> {
   id: number;
+  photoUrl?: string | null;
   genre: GroupGenre;
   subgenres: GroupSubgenre[];
   tags: GroupTag[];
@@ -130,8 +131,10 @@ export class GroupsApi {
     return this.http.get<GroupPage<SocialGroup>>(this.url, { params });
   }
 
-  create(group: SaveGroup) {
-    return this.http.post<SocialGroup>(this.url, group);
+  create(group: SaveGroup, photo?: File) {
+    return photo
+      ? this.http.post<SocialGroup>(`${this.url}/with-photo`, this.withPhoto(group, photo))
+      : this.http.post<SocialGroup>(this.url, group);
   }
 
   get(id: string) {
@@ -147,8 +150,25 @@ export class GroupsApi {
       );
   }
 
-  update(id: number, group: SaveGroup, version: string) {
-    return this.http.put<void>(`${this.url}/${id}`, group, { headers: { 'If-Match': version } });
+  update(id: number, group: SaveGroup, version: string, photoChange?: File | 'remove') {
+    const url = `${this.url}/${id}`;
+    const options = { headers: { 'If-Match': version } };
+    if (photoChange && photoChange !== 'remove') {
+      return this.http.put<void>(`${url}/with-photo`, this.withPhoto(group, photoChange), options);
+    }
+    return this.http.put<void>(url, photoChange ? { ...group, removePhoto: true } : group, options);
+  }
+
+  private withPhoto(group: SaveGroup, photo: File): FormData {
+    const form = new FormData();
+    form.set('name', group.name);
+    form.set('description', group.description);
+    form.set('genreId', group.genreId);
+    form.set('privacy', group.privacy);
+    for (const id of group.subgenreIds) form.append('subgenreIds', id);
+    for (const id of group.tagIds) form.append('tagIds', id);
+    form.set('photo', photo);
+    return form;
   }
 
   deleteGroup(id: number, version: string) {
