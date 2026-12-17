@@ -97,13 +97,14 @@
         Cancelar
       </button>
       <button
+        appMagneticAction
         type="submit"
-        class="ui-button min-h-11 bg-accent px-5 py-3 font-semibold text-white disabled:opacity-50"
+        class="ui-button min-h-11 px-5 py-3 font-semibold text-white disabled:opacity-50 magnetic-primary"
         [disabled]="
           avatarBusy() || saving() || form.invalid || !changed() || cooldown.remaining() > 0
         "
       >
-        {{ saving() ? 'Guardando…' : 'Guardar cambios' }}
+        <span class="magnetic-action-content">{{ saving() ? 'Guardando…' : 'Guardar cambios' }}</span>
       </button>
     </div>
   </form>

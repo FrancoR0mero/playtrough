@@ -5,6 +5,7 @@ import { CommentCountDto, CommentCreatedDto, CommentDto, CommentPage } from '../
 import {
   EntryLikeDto,
   FeedEntryDto,
+  FeedPlayingDto,
   TimelineEntryDto,
   TimelinePage,
   TimelinePeriods,
@@ -44,6 +45,9 @@ export class TimelineService {
     return this.http.get<TimelinePage<FeedEntryDto>>(`${this.url}/feed`, {
       params: this.params(query),
     });
+  }
+  getFeedPlaying() {
+    return this.http.get<FeedPlayingDto>(`${this.url}/feed/playing`);
   }
   getEntry(id: number) {
     return this.http.get<FeedEntryDto>(this.entryUrl(id));

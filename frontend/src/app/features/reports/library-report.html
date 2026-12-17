@@ -52,7 +52,9 @@
       />
     </label>
     <div class="filter-actions">
-      <button class="ui-button primary" type="submit">Aplicar filtros</button>
+      <button appMagneticAction class="ui-button border px-3.5 magnetic-primary" type="submit">
+        <span class="magnetic-action-content">Aplicar filtros</span>
+      </button>
       <button class="ui-button secondary" type="button" (click)="clearFilters()">
         Restablecer filtros
       </button>

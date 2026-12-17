@@ -158,6 +158,52 @@
           </div>
         </section>
       }
+      @if (publishedPolicy(); as published) {
+        <section
+          class="mb-6 rounded-lg border border-slate-700 p-4 sm:p-5"
+          aria-labelledby="published-thresholds"
+        >
+          <h2 id="published-thresholds" class="text-lg font-semibold text-white">
+            Umbrales publicados · v{{ published.id }}
+          </h2>
+          <p class="mt-2 text-sm text-slate-300">
+            Cuando un puntaje alcanza el umbral de revisión, el contenido pasa a revisión.
+            @if (published.automaticHideEnabled) {
+              El umbral de ocultamiento permite ocultarlo automáticamente.
+            } @else {
+              Con el ocultamiento automático desactivado, alcanzar su umbral también envía el
+              contenido a revisión.
+            }
+            @if (published.flaggedForReview) {
+              Si el clasificador marca el análisis, también se envía a revisión aunque la categoría
+              no tenga un umbral propio.
+            }
+          </p>
+          <table
+            class="mt-3 w-full table-fixed text-left text-sm"
+            aria-labelledby="published-thresholds"
+          >
+            <thead>
+              <tr class="border-b border-slate-700 text-slate-300">
+                <th scope="col" class="w-[44%] pb-2 pr-2 font-medium">Categoría</th>
+                <th scope="col" class="pb-2 pr-2 font-medium">Revisión</th>
+                <th scope="col" class="wrap-anywhere pb-2 font-medium">Ocultamiento</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800">
+              @for (row of published.rows; track row.category) {
+                <tr>
+                  <th scope="row" class="wrap-anywhere py-2 pr-2 font-medium text-white">
+                    {{ row.category }}
+                  </th>
+                  <td class="wrap-anywhere py-2 pr-2 tabular-nums text-slate-300">{{ row.reviewAt }}</td>
+                  <td class="wrap-anywhere py-2 tabular-nums text-slate-300">{{ row.hideAt }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </section>
+      }
       <form [formGroup]="form" (ngSubmit)="review()">
         <fieldset [disabled]="busy() || conflict() || !!preview()" class="min-w-0 space-y-6">
           <section
@@ -202,11 +248,36 @@
           </section>
           <section aria-labelledby="policy-thresholds">
             <h2 id="policy-thresholds" class="text-lg font-semibold text-white">
-              Umbrales por categoría
+              Editar umbrales por categoría
             </h2>
             <p class="mt-1 text-sm text-slate-300">
               Usá puntajes de 0 a 1. Si dejás un umbral vacío, esa regla no se aplica a la
               categoría.
+            </p>
+            <div class="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                class="ui-button min-h-11 border border-indigo-400/50 px-4 disabled:opacity-50"
+                aria-describedby="add-categories-hint"
+                [disabled]="!missingCategories().length || thresholds.length >= thresholdLimit"
+                (click)="addMissingCategories()"
+              >
+                Cargar todas las categorías
+              </button>
+              <button
+                type="button"
+                class="ui-button min-h-11 border border-slate-600 px-4 disabled:opacity-50"
+                [disabled]="thresholds.length >= thresholdLimit"
+                (click)="addRule()"
+              >
+                Agregar categoría
+              </button>
+            </div>
+            <p id="add-categories-hint" class="mt-2 text-sm text-slate-400">
+              Las categorías cargadas sin valores quedan fuera de la publicación.
+              @if (missingCategories().length > thresholdLimit - thresholds.length) {
+                Podés editar hasta {{ thresholdLimit }} categorías por versión.
+              }
             </p>
             <div formArrayName="thresholds" class="mt-4 divide-y divide-slate-800">
               @for (row of thresholds.controls; track row; let i = $index) {
@@ -219,6 +290,7 @@
                     <input
                       formControlName="category"
                       [id]="'category-' + i"
+                      [readOnly]="isPreset(row)"
                       [attr.aria-invalid]="errors()[i]?.category ? 'true' : null"
                       [attr.aria-describedby]="errors()[i]?.category ? 'category-error-' + i : null"
                       maxlength="64"
@@ -280,14 +352,6 @@
                 </div>
               }
             </div>
-            <button
-              type="button"
-              class="ui-button mt-2 min-h-11 border border-slate-600 px-4"
-              [disabled]="thresholds.length >= 32"
-              (click)="addRule()"
-            >
-              Agregar categoría
-            </button>
           </section>
           <div class="border-t border-slate-800 pt-5">
             <button

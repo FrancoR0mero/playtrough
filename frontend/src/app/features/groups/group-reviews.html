@@ -1,25 +1,47 @@
-<section class="mt-8 max-w-3xl" aria-labelledby="group-reviews-title">
-  <h2 id="group-reviews-title" class="text-xl font-semibold text-white">Reseñas del grupo</h2>
-  <ul class="mt-3 divide-y divide-white/10" [attr.aria-busy]="loading()">
+<section class="mt-8" aria-labelledby="group-reviews-title">
+  <h2 #title id="group-reviews-title" tabindex="-1" class="w-fit text-xl font-semibold text-white">
+    Reseñas del grupo
+  </h2>
+  <ul id="group-review-results" class="mt-4 grid gap-4 md:grid-cols-2" [attr.aria-busy]="loading()">
     @for (review of items(); track review.id) {
-      <li class="py-5" [attr.data-premium-theme]="review.premiumTheme ?? null">
-        <h3 class="text-lg font-medium text-white">
-          <a
-            [routerLink]="['/games/local', review.gameId, 'reviews']"
-            [attr.aria-label]="'Ver reseñas de ' + review.gameName"
-            class="wrap-anywhere hover:text-indigo-200 hover:underline"
-            >{{ review.gameName }}</a
+      <li
+        class="min-w-0 rounded-xl border border-white/10 p-4 sm:p-5"
+        [attr.data-premium-theme]="review.premiumTheme ?? null"
+      >
+        <div class="mb-3 flex items-center gap-3 sm:gap-4">
+          <div
+            class="aspect-[3/4] w-14 shrink-0 overflow-hidden rounded-lg bg-slate-800 sm:w-16"
+            aria-hidden="true"
           >
-        </h3>
-        <div class="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-          <a
-            [routerLink]="['/profile', review.username]"
-            class="premium-author min-w-0 wrap-anywhere text-sm text-indigo-300 hover:underline"
-            >{{ review.username }}</a
-          >
-          @if (review.premiumTheme) {
-            <app-premium-badge />
-          }
+            <app-game-image [src]="review.coverUrl ?? null" [compact]="true" />
+          </div>
+          <div class="min-w-0">
+            <h3 class="text-lg font-medium text-white">
+              <a
+                [routerLink]="['/games/local', review.gameId, 'reviews']"
+                [attr.aria-label]="'Ver reseñas de ' + review.gameName"
+                class="wrap-anywhere hover:text-indigo-200 hover:underline"
+                >{{ review.gameName }}</a
+              >
+            </h3>
+            <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <a
+                [routerLink]="['/profile', review.username]"
+                class="premium-author inline-flex min-w-0 items-center gap-2 text-sm text-indigo-300 hover:underline"
+              >
+                <app-user-avatar
+                  [username]="review.username"
+                  [avatarUrl]="review.avatarUrl ?? null"
+                  size="sm"
+                  aria-hidden="true"
+                />
+                <span class="min-w-0 wrap-anywhere">{{ review.username }}</span>
+              </a>
+              @if (review.premiumTheme) {
+                <app-premium-badge />
+              }
+            </div>
+          </div>
         </div>
         <app-review-content [review]="review" [textId]="'group-review-' + review.id" />
         @if (review.username !== auth.currentUser()?.username) {
@@ -32,20 +54,35 @@
     <p role="status" class="mt-4 text-sm text-slate-300">Cargando reseñas…</p>
   } @else if (error()) {
     <p role="alert" class="mt-4 text-sm text-red-300">{{ error() }}</p>
-    <button type="button" (click)="load()" class="min-h-11 text-sm text-indigo-300 underline">
+    <button type="button" (click)="retry()" class="min-h-11 text-sm text-indigo-300 underline">
       Reintentar
     </button>
   } @else if (!items().length) {
     <p role="status" class="mt-4 text-sm text-slate-300">
       Todavía no hay reseñas que puedas ver en este grupo.
     </p>
-  } @else if (cursor() !== null) {
-    <button
-      type="button"
-      (click)="load()"
-      class="ui-button mt-4 min-h-11 border border-slate-600 px-4 text-white"
-    >
-      Cargar más reseñas
-    </button>
+  }
+  @if (pageIndex() > 0 || hasNextPage()) {
+    <nav aria-label="Paginación de reseñas del grupo" class="mt-5 flex flex-wrap items-center justify-center gap-3">
+      <button
+        type="button"
+        aria-controls="group-review-results"
+        [disabled]="loading() || pageIndex() === 0"
+        (click)="changePage(-1)"
+        class="ui-button secondary disabled:opacity-50"
+      >
+        Anterior
+      </button>
+      <span aria-live="polite" class="text-sm text-slate-300">Página {{ pageIndex() + 1 }}</span>
+      <button
+        type="button"
+        aria-controls="group-review-results"
+        [disabled]="loading() || !hasNextPage()"
+        (click)="changePage(1)"
+        class="ui-button secondary disabled:opacity-50"
+      >
+        Siguiente
+      </button>
+    </nav>
   }
 </section>

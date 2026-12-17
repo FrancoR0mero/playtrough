@@ -43,6 +43,7 @@ import { ConfirmLibraryRemovalComponent } from './confirm-library-removal';
 import { LibraryCardMenuComponent, LibraryMenuAction } from './library-card-menu';
 import { localCalendarDate } from './library-date';
 import { libraryErrorCode, libraryErrorMessage } from './library-error';
+import { MagneticActionDirective } from '../../shared/directives/magnetic-action';
 import {
   LIBRARY_STATUSES,
   LibraryChange,
@@ -81,7 +82,13 @@ interface PageRequest {
 
 @Component({
   selector: 'app-library',
-  imports: [RouterLink, ReactiveFormsModule, GameCardComponent, LibraryCardMenuComponent],
+  imports: [
+    RouterLink,
+    ReactiveFormsModule,
+    GameCardComponent,
+    LibraryCardMenuComponent,
+    MagneticActionDirective,
+  ],
   templateUrl: './library.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

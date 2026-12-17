@@ -1,3 +1,4 @@
+import { MagneticActionDirective } from '../../shared/directives/magnetic-action';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -19,7 +20,7 @@ import { UsersService } from './services/users';
 
 @Component({
   selector: 'app-profile-privacy',
-  imports: [ReactiveFormsModule],
+  imports: [MagneticActionDirective, ReactiveFormsModule],
   templateUrl: './profile-privacy.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

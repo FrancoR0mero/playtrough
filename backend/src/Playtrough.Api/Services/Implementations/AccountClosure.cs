@@ -158,8 +158,14 @@ public sealed class AccountClosure(
             if (successor is { } owner)
                 await group.ExecuteUpdateAsync(update => update.SetProperty(item => item.OwnerId, owner), ct);
             else
+            {
+                var photo = await group.Select(item => item.PhotoFileName).SingleOrDefaultAsync(ct);
                 await group.ExecuteUpdateAsync(update => update.SetProperty(item => item.DeletedAt, now)
-                    .SetProperty(item => item.Name, "Grupo cerrado").SetProperty(item => item.Description, string.Empty), ct);
+                    .SetProperty(item => item.Name, "Grupo cerrado").SetProperty(item => item.Description, string.Empty)
+                    .SetProperty(item => item.PhotoFileName, (string?)null), ct);
+                if (photo is { } key)
+                    await OutboxEvents.SaveAsync(db, id, new ClosedAccountAvatar(key), now, ct);
+            }
         }
         await db.GroupMessages.Where(item => item.AuthorId == id).ExecuteDeleteAsync(ct);
         await db.GroupMessageReceipts.Where(item => item.RecipientId == id).ExecuteDeleteAsync(ct);

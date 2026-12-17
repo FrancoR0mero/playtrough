@@ -113,16 +113,31 @@ describe('Páginas de moderación', () => {
         analysisEnabled: true,
         flaggedForReview: true,
         automaticHideEnabled: false,
-        thresholds: [{ category: 'harassment', reviewAt: 0.4, hideAt: 0.8 }],
+        thresholds: [
+          { category: 'harassment', reviewAt: 0.4, hideAt: 0.8 },
+          { category: 'custom/category', reviewAt: 0, hideAt: null },
+        ],
       },
     };
     http.expectOne(url).flush(data);
     render(fixture);
+    const publishedThresholds = () =>
+      new Map(
+        Array.from(view.querySelectorAll('#published-thresholds ~ table tbody tr')).map((row) => [
+          row.querySelector('th')?.textContent?.trim(),
+          Array.from(row.querySelectorAll('td')).map((cell) => cell.textContent?.trim()),
+        ]),
+      );
+    expect(publishedThresholds().size).toBe(14);
+    expect(publishedThresholds().get('harassment')).toEqual(['0,4', '0,8']);
+    expect(publishedThresholds().get('self-harm/intent')).toEqual(['Sin umbral', 'Sin umbral']);
+    expect(publishedThresholds().get('custom/category')).toEqual(['0', 'Sin umbral']);
     const review = view.querySelector<HTMLInputElement>('[formControlName="reviewAt"]')!;
     review.value = '0.9';
     review.dispatchEvent(new Event('input', { bubbles: true }));
     button(view, 'Revisar cambios').click();
     render(fixture);
+    expect(publishedThresholds().get('harassment')).toEqual(['0,4', '0,8']);
     expect(view.textContent).toContain('mayor o igual');
     http.expectNone((request) => request.method === 'PUT');
     review.value = '0.6';
@@ -140,15 +155,71 @@ describe('Páginas de moderación', () => {
     button(view, 'Comparar con la versión vigente').click();
     http
       .expectOne({ method: 'GET', url })
-      .flush({ ...data, current: { ...data.current, id: 2, analysisEnabled: false } });
+      .flush({
+        ...data,
+        current: {
+          ...data.current,
+          id: 2,
+          analysisEnabled: false,
+          thresholds: [{ category: 'harassment', reviewAt: 0.5, hideAt: null }],
+        },
+      });
     render(fixture);
     expect(view.textContent).toContain('v2');
+    expect(publishedThresholds().get('harassment')).toEqual(['0,5', 'Sin umbral']);
     expect(review.value).toBe('0.6');
     button(view, 'Conservar mi borrador').click();
     render(fixture);
     expect(review.value).toBe('0.6');
     expect(view.textContent).toContain('En pausa');
     expect(view.querySelector('fieldset')?.disabled).toBe(false);
+  });
+
+  it('loads missing categories into the draft and publishes only rows with thresholds', () => {
+    const fixture = TestBed.createComponent(ModerationPolicyPage);
+    const view = render(fixture);
+    const url = `${environment.apiUrl}/admin/moderation/policy`;
+    const existing = { category: 'harassment', reviewAt: 0.4, hideAt: 0.8 };
+    const data = {
+      deploymentEnabled: true,
+      current: {
+        id: 1,
+        createdAt: null,
+        analysisEnabled: true,
+        flaggedForReview: true,
+        automaticHideEnabled: true,
+        thresholds: [existing],
+      },
+    };
+    http.expectOne(url).flush(data);
+    render(fixture);
+    const loadAll = button(view, 'Cargar todas las categorías');
+    loadAll.click();
+    render(fixture);
+
+    const categories = Array.from(view.querySelectorAll<HTMLInputElement>('[formControlName="category"]'));
+    expect(categories).toHaveLength(13);
+    expect(new Set(categories.map((input) => input.value)).size).toBe(13);
+    expect(loadAll.disabled).toBe(true);
+    expect(document.activeElement?.id).toBe('reviewAt-1');
+    expect(view.querySelector<HTMLInputElement>('#reviewAt-0')?.value).toBe('0.4');
+
+    button(view, 'Revisar cambios').click();
+    render(fixture);
+    expect(view.textContent).toContain('La política coincide con la versión vigente.');
+    const violenceIndex = categories.findIndex((input) => input.value === 'violence');
+    const review = view.querySelector<HTMLInputElement>(`#reviewAt-${violenceIndex}`)!;
+    review.value = '0';
+    review.dispatchEvent(new Event('input', { bubbles: true }));
+    button(view, 'Revisar cambios').click();
+    render(fixture);
+    button(view, 'Publicar nueva versión').click();
+    const save = http.expectOne({ method: 'PUT', url });
+    const published = [existing, { category: 'violence', reviewAt: 0, hideAt: null }];
+    expect(save.request.body.thresholds).toEqual(published);
+    save.flush({ ...data, current: { ...data.current, id: 2, thresholds: published } });
+    render(fixture);
+    expect(view.querySelectorAll('[formControlName="category"]')).toHaveLength(2);
   });
 
   it('filters analyses and reloads the operational list after requeue', async () => {

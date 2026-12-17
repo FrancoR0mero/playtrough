@@ -1,3 +1,4 @@
+import { MagneticActionDirective } from '../../shared/directives/magnetic-action';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -23,7 +24,7 @@ import { LibraryService } from './services/library';
 
 @Component({
   selector: 'app-library-entry',
-  imports: [ReactiveFormsModule],
+  imports: [MagneticActionDirective, ReactiveFormsModule],
   templateUrl: './library-entry.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

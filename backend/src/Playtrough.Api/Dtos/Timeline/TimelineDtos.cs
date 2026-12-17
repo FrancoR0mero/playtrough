@@ -26,6 +26,8 @@ public sealed record FeedEntryDto(long Id, string Type, DateOnly OccurredOn, Dat
     TimelineGameDto Game, string? FromStatus, string? ToStatus, TimelineReviewDto? Review, bool IsHidden,
     FeedAuthorDto Author) : TimelineEntryDto(Id, Type, OccurredOn, RecordedAt, Game, FromStatus, ToStatus, Review, IsHidden);
 public sealed record FeedPageDto(IReadOnlyList<FeedEntryDto> Items, string? NextCursor, bool HasMore);
+public sealed record FeedFriendPlayingDto(FeedAuthorDto Friend, TimelineGameDto Game);
+public sealed record FeedPlayingDto(TimelineGameDto? Mine, IReadOnlyList<FeedFriendPlayingDto> Friends);
 public sealed record TimelineLikeDto(FeedAuthorDto User, DateTime CreatedAt);
 public sealed record TimelineLikesPageDto(IReadOnlyList<TimelineLikeDto> Items, string? NextCursor, bool HasMore);
 

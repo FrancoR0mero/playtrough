@@ -59,7 +59,9 @@ public sealed class AvatarFilesController(IAvatarStorage storage, AppDbContext d
     [ProducesResponseType(404)]
     public async Task<IActionResult> Get(string fileName, CancellationToken ct)
     {
-        if (!await db.Users.AsNoTracking().AnyAsync(user => user.AvatarFileName == fileName && !user.HiddenByModeration, ct))
+        if (!AvatarUrls.IsFileName(fileName) ||
+            (!await db.Users.AsNoTracking().AnyAsync(user => user.AvatarFileName == fileName && !user.HiddenByModeration, ct) &&
+             !await db.SocialGroups.AsNoTracking().AnyAsync(group => group.PhotoFileName == fileName && group.DeletedAt == null, ct)))
             return NotFound();
         var stream = storage.OpenRead(fileName);
         if (stream is null) return NotFound();

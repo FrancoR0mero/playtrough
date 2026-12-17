@@ -27,6 +27,10 @@ export interface TimelineEntryDto extends ReactionSummaryDto {
 export interface FeedEntryDto extends TimelineEntryDto {
   author: { username: string; avatarUrl: string | null };
 }
+export interface FeedPlayingDto {
+  mine: TimelineEntryDto['game'] | null;
+  friends: { friend: FeedEntryDto['author']; game: TimelineEntryDto['game'] }[];
+}
 export interface EntryLikeDto {
   user: FeedEntryDto['author'];
   createdAt: string;

@@ -13,6 +13,40 @@ namespace Playtrough.Tests;
 
 public class FeedEndpointsTests
 {
+    [Fact]
+    public async Task Playing_UsesCurrentLibraryStatusAndOnlyVisibleFriends()
+    {
+        using var context = new GamesApiTestContext();
+        using var viewer = await context.AuthenticatedClientAsync();
+        using var friend = await context.AuthenticatedClientAsync();
+        using var stranger = await context.AuthenticatedClientAsync();
+        using var anonymous = context.Factory.CreateClient();
+        const string url = "/api/feed/playing";
+
+        using var invitation = await viewer.PostAsJsonAsync("/api/friends/requests", new { username = "games_user_2" });
+        invitation.EnsureSuccessStatusCode();
+        var request = (await invitation.Content.ReadFromJsonAsync<SentFriendRequestDto>())!;
+        (await friend.PostAsync($"/api/friends/requests/{request.Id}/accept", null)).EnsureSuccessStatusCode();
+        (await friend.PutAsJsonAsync("/api/users/me/privacy", new { visibility = "private" })).EnsureSuccessStatusCode();
+
+        var game = await ReviewEndpointsTests.OpenGameAsync(viewer);
+        foreach (var client in new[] { viewer, friend, stranger })
+            (await client.PostAsJsonAsync("/api/library", new { gameId = game.Id, status = "playing" })).EnsureSuccessStatusCode();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(url)).StatusCode);
+        var playing = (await viewer.GetFromJsonAsync<FeedPlayingDto>(url))!;
+        Assert.Equal(game.Id, playing.Mine?.GameId);
+        var row = Assert.Single(playing.Friends);
+        Assert.Equal("games_user_2", row.Friend.Username);
+        Assert.Equal(game.Id, row.Game.GameId);
+
+        (await friend.PutAsJsonAsync($"/api/library/{game.Id}/status", new { status = "completed" })).EnsureSuccessStatusCode();
+        Assert.Empty((await viewer.GetFromJsonAsync<FeedPlayingDto>(url))!.Friends);
+        (await friend.PutAsJsonAsync($"/api/library/{game.Id}/status", new { status = "playing" })).EnsureSuccessStatusCode();
+        (await viewer.DeleteAsync("/api/friends/games_user_2")).EnsureSuccessStatusCode();
+        Assert.Empty((await viewer.GetFromJsonAsync<FeedPlayingDto>(url))!.Friends);
+    }
+
     [Theory]
     [InlineData("User")]
     [InlineData("Moderator")]

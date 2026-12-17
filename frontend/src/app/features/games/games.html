@@ -1,38 +1,25 @@
 <section class="page-container" aria-labelledby="games-title">
   <h1 id="games-title" class="page-heading text-white">Juegos</h1>
-  <form class="mt-5 max-w-xl" (submit)="$event.preventDefault(); searchAll()">
+  <div class="mt-5 max-w-xl" role="search">
     <label for="game-search" class="mb-2 block text-sm font-medium text-slate-200"
       >Buscar juegos</label
     >
-    <div class="flex items-stretch gap-2">
-      <input
-        id="game-search"
-        #searchInput
-        type="search"
-        [formControl]="search"
-        autocomplete="off"
-        placeholder="Nombre de un juego…"
-        aria-describedby="game-search-hint"
-        [attr.aria-invalid]="invalidQuery()"
-        [attr.aria-errormessage]="invalidQuery() ? 'catalog-error' : null"
-        class="ui-input min-w-0 flex-1 border text-white focus:outline-none"
-      />
-      <button
-        type="submit"
-        data-action="search-all"
-        aria-label="Buscar en el catálogo"
-        [disabled]="
-          (loading() && fullSearch()) || search.value.trim().length < 2 || cooldown.remaining() > 0
-        "
-        class="ui-button shrink-0 bg-accent px-4 py-2 font-semibold text-white disabled:opacity-50"
-      >
-        Buscar
-      </button>
-    </div>
+    <input
+      id="game-search"
+      #searchInput
+      type="search"
+      [formControl]="search"
+      autocomplete="off"
+      placeholder="Nombre de un juego…"
+      aria-describedby="game-search-hint"
+      [attr.aria-invalid]="invalidQuery()"
+      [attr.aria-errormessage]="invalidQuery() ? 'catalog-error' : null"
+      class="ui-input w-full border text-white focus:outline-none"
+    />
     <p id="game-search-hint" class="mt-2 text-sm text-slate-400">
-      Escribí al menos 2 caracteres para ver sugerencias.
+      Escribí al menos 2 caracteres para buscar juegos.
     </p>
-  </form>
+  </div>
   <p
     #resultsStatus
     tabindex="-1"
@@ -44,15 +31,7 @@
       {{ items().length ? 'Cargando más juegos…' : 'Buscando juegos…' }}
     } @else if (searched() && (items().length || !isLimited())) {
       {{ items().length }}
-      {{
-        fullSearch()
-          ? items().length === 1
-            ? 'resultado'
-            : 'resultados'
-          : items().length === 1
-            ? 'sugerencia'
-            : 'sugerencias'
-      }}
+      {{ items().length === 1 ? 'resultado' : 'resultados' }}
       para «{{ search.value.trim() }}»
     }
     <span class="sr-only">{{ pageAnnouncement() }}</span>

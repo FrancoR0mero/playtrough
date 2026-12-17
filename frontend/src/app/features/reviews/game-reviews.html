@@ -93,13 +93,14 @@
         </p>
         <ng-template #writeAction>
           <button
+            appMagneticAction
             #editorTrigger
             type="button"
             data-action="write-review"
             (click)="openEditor()"
-            class="ui-button mt-3 min-h-11 bg-accent px-4 text-white"
+            class="ui-button mt-3 min-h-11 px-4 text-white magnetic-primary"
           >
-            Escribir reseña
+            <span class="magnetic-action-content">Escribir reseña</span>
           </button>
         </ng-template>
         @if (editing()) {
@@ -118,13 +119,14 @@
             <div class="flex flex-wrap items-center justify-between gap-x-4">
               <h2 id="my-review-heading" class="text-lg font-semibold text-white">Mi reseña</h2>
               <button
+                appMagneticAction
                 #editorTrigger
                 type="button"
                 data-action="edit-review"
                 (click)="openEditor()"
-                class="min-h-11 text-sm font-medium text-violet-300 hover:underline"
+                class="ui-button border px-4 text-white min-h-11 text-sm font-medium"
               >
-                Editar mi reseña
+                <span class="magnetic-action-content">Editar mi reseña</span>
               </button>
             </div>
             <details>

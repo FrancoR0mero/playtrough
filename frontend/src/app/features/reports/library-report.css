@@ -52,7 +52,7 @@
   gap: 0.55rem;
 }
 
-.filters :is(.primary, .secondary) {
+.filters :is(.primary, .secondary, .magnetic-action) {
   min-height: 44px;
   font-size: 0.875rem;
 }

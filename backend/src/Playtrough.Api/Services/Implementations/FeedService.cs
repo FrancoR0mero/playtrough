@@ -6,6 +6,9 @@ namespace Playtrough.Api.Services.Implementations;
 
 public sealed class FeedService(TimelineQuery query, TimelineCursorCodec cursors) : IFeedService
 {
+    public Task<FeedPlayingDto> PlayingAsync(int viewerId, CancellationToken ct = default)
+        => query.FeedPlayingAsync(viewerId, ct);
+
     public async Task<FeedPageDto> ListAsync(int viewerId, FeedListRequest request, CancellationToken ct = default)
     {
         var limit = query.Limit(request.Limit);

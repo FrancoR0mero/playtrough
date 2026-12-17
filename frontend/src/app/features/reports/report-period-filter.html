@@ -46,7 +46,9 @@
     />
   </label>
   <div class="filter-actions">
-    <button class="ui-button primary" type="submit">Aplicar período</button>
+    <button appMagneticAction class="ui-button border px-3.5 magnetic-primary" type="submit">
+      <span class="magnetic-action-content">Aplicar período</span>
+    </button>
     <button class="ui-button secondary" type="button" (click)="controls.clear()">
       {{ resetLabel() }}
     </button>

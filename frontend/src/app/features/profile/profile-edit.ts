@@ -1,3 +1,4 @@
+import { MagneticActionDirective } from '../../shared/directives/magnetic-action';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import {
   ChangeDetectionStrategy,
@@ -29,7 +30,7 @@ export interface ProfileEditResult {
 
 @Component({
   selector: 'app-profile-edit',
-  imports: [ReactiveFormsModule, AvatarEditorComponent, UserAvatarComponent, PremiumBadgeComponent],
+  imports: [MagneticActionDirective, ReactiveFormsModule, AvatarEditorComponent, UserAvatarComponent, PremiumBadgeComponent],
   templateUrl: './profile-edit.html',
   styleUrls: ['../../shared/components/premium-badge/premium-themes.css', './profile-edit.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,

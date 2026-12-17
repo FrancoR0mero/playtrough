@@ -95,18 +95,21 @@
       } @else {
         <div class="flex flex-wrap gap-3">
           <button
+            appMagneticAction
             type="submit"
             data-action="save-review"
-            class="ui-button min-h-11 bg-accent px-5 text-white disabled:opacity-50"
+            class="ui-button min-h-11 px-5 text-white disabled:opacity-50 magnetic-primary"
             [disabled]="blocked() || form.invalid || !changed()"
           >
-            {{
-              saving()
-                ? 'Guardando…'
-                : original().rating !== null
-                  ? 'Guardar cambios'
-                  : 'Publicar reseña'
-            }}
+            <span class="magnetic-action-content">
+              {{
+                saving()
+                  ? 'Guardando…'
+                  : original().rating !== null
+                    ? 'Guardar cambios'
+                    : 'Publicar reseña'
+              }}
+            </span>
           </button>
           <button
             type="button"
@@ -190,13 +193,14 @@
         } @else {
           <div class="flex gap-3">
             <button
+              appMagneticAction
               type="button"
               data-action="edit-review"
               class="ui-button min-h-11 border border-slate-600 px-4 disabled:opacity-50"
               [disabled]="blocked()"
               (click)="open()"
             >
-              Editar
+              <span class="magnetic-action-content">Editar</span>
             </button>
             <button
               type="button"
@@ -211,13 +215,14 @@
         }
       } @else {
         <button
+          appMagneticAction
           type="button"
           data-action="write-review"
           class="ui-button min-h-11 border border-slate-600 px-4 disabled:opacity-50"
           [disabled]="blocked()"
           (click)="open()"
         >
-          Escribir reseña
+          <span class="magnetic-action-content">Escribir reseña</span>
         </button>
       }
     }

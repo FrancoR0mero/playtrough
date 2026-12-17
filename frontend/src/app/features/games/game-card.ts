@@ -6,6 +6,7 @@ import {
   output,
   viewChild,
 } from '@angular/core';
+import { CardTiltDirective } from './card-tilt';
 import { GameImageComponent } from './game-image';
 import { GameSummary } from './models/game';
 
@@ -14,8 +15,9 @@ export const CATALOG_ART_ASPECT_RATIO = '16 / 9';
 
 @Component({
   selector: 'app-game-card',
-  imports: [GameImageComponent],
+  imports: [CardTiltDirective, GameImageComponent],
   templateUrl: './game-card.html',
+  styleUrl: './game-card.css',
   host: { class: 'block min-w-0' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -1,0 +1,101 @@
+<aside aria-label="Juegos en curso" class="space-y-6 lg:border-l lg:border-white/10 lg:pl-6">
+  <section aria-labelledby="feed-continue-title">
+    <h2 id="feed-continue-title" class="text-lg font-semibold text-white lg:text-xl">
+      Seguí jugando
+    </h2>
+    @if (playing.hasValue()) {
+      @if (playing.value().mine; as game) {
+        <div
+          class="mt-3 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-3 rounded-xl border border-white/10 bg-(--surface) p-3"
+        >
+          <div class="aspect-video overflow-hidden rounded-lg bg-slate-800">
+            <app-game-image [src]="game.coverUrl" [gameId]="game.gameId" [compact]="true" />
+          </div>
+          <div class="min-w-0">
+            <p class="wrap-anywhere font-semibold leading-tight text-white">{{ game.name }}</p>
+            <span
+              class="mt-1.5 inline-block rounded-full border border-sky-400/40 bg-sky-400/10 px-2 py-0.5 text-xs text-sky-200"
+            >
+              Jugando
+            </span>
+            <a
+              routerLink="/library"
+              [queryParams]="{ status: 'playing' }"
+              class="block min-h-11 w-fit content-center text-sm text-indigo-200 underline underline-offset-4"
+            >
+              Ver en mi biblioteca
+            </a>
+          </div>
+        </div>
+      } @else {
+        <p class="mt-3 text-sm text-slate-300">Todavía no tenés juegos en curso.</p>
+        <a
+          routerLink="/library"
+          class="inline-flex min-h-11 items-center text-sm text-indigo-200 underline"
+        >
+          Ir a mi biblioteca
+        </a>
+      }
+    } @else if (playing.error()) {
+      <p class="mt-3 text-sm text-slate-300">No pudimos cargar los juegos en curso.</p>
+      <button
+        type="button"
+        (click)="playing.reload()"
+        class="min-h-11 text-sm text-indigo-200 underline"
+      >
+        Reintentar
+      </button>
+    } @else if (playing.isLoading()) {
+      <p role="status" class="mt-3 text-sm text-slate-400">Cargando juegos en curso…</p>
+    }
+  </section>
+
+  <section
+    aria-labelledby="feed-friends-playing-title"
+    class="hidden border-t border-white/10 pt-5 lg:block"
+  >
+    <h2 id="feed-friends-playing-title" class="text-xl font-semibold text-white">
+      Qué están jugando tus amigos
+    </h2>
+    @if (playing.hasValue()) {
+      @if (playing.value().friends.length) {
+        <ul class="mt-3 space-y-2">
+          @for (row of playing.value().friends; track row.friend.username) {
+            <li
+              class="grid grid-cols-[auto_minmax(0,1fr)_5rem] items-center gap-x-2 rounded-xl border border-white/10 bg-(--surface) p-2.5"
+            >
+              <app-user-avatar
+                [username]="row.friend.username"
+                [avatarUrl]="row.friend.avatarUrl"
+                size="sm"
+                aria-hidden="true"
+              />
+              <div class="min-w-0">
+                <a
+                  [routerLink]="['/profile', row.friend.username]"
+                  class="wrap-anywhere text-sm font-semibold text-white hover:underline"
+                >
+                  {{ row.friend.username }}
+                </a>
+                <button
+                  #gameButton
+                  type="button"
+                  aria-haspopup="dialog"
+                  (click)="openGame(row.game, gameButton)"
+                  class="block min-h-11 max-w-full text-left text-sm leading-tight wrap-anywhere text-indigo-200 hover:underline"
+                >
+                  {{ row.game.name }}
+                </button>
+              </div>
+              <div class="aspect-video overflow-hidden rounded-md bg-slate-800">
+                <app-game-image [src]="row.game.coverUrl" [gameId]="row.game.gameId" [compact]="true" />
+              </div>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="mt-3 text-sm text-slate-300">Todavía no hay juegos en curso para mostrar.</p>
+      }
+    }
+  </section>
+</aside>
