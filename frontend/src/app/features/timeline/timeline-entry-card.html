@@ -36,9 +36,11 @@
     <div
       [class]="
         compact()
-          ? 'col-start-2 row-start-1 mt-1 w-20 overflow-hidden rounded-lg bg-slate-800 sm:w-32'
+          ? 'col-start-2 row-start-1 mt-1 overflow-hidden rounded-lg bg-slate-800 sm:w-32'
           : 'w-full shrink-0 overflow-hidden rounded-xl bg-slate-800 sm:w-44'
       "
+      [class.w-24]="compact() && !detail()"
+      [class.w-20]="compact() && detail()"
       [style.aspect-ratio]="aspectRatio"
     >
       <app-game-image

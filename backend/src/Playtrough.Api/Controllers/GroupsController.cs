@@ -2,10 +2,13 @@ using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Playtrough.Api.Data;
 using Playtrough.Api.Dtos.Groups;
 using Playtrough.Api.Models;
+using Playtrough.Api.RateLimiting;
 using Playtrough.Api.Services;
+using Playtrough.Api.Services.Contracts;
 using Playtrough.Api.Services.Implementations;
 
 namespace Playtrough.Api.Controllers;
@@ -68,12 +71,20 @@ public sealed class GroupsController(GroupService groups, GroupClassificationSer
     [ProducesResponseType(typeof(GroupDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<GroupDto>> Create(SaveGroupRequest request, CancellationToken ct)
+        => await CreateGroup(request, null, ct);
+
+    [HttpPost("with-photo"), Consumes("multipart/form-data"), AvatarUpload]
+    [EnableRateLimiting(RateLimitPolicies.ProfileWrite)]
+    public async Task<ActionResult<GroupDto>> CreateWithPhoto([FromForm] SaveGroupPhotoRequest request, CancellationToken ct)
+        => await CreateGroup(request, ReadPhoto(request), ct);
+
+    private async Task<ActionResult<GroupDto>> CreateGroup(SaveGroupRequest request, IFormFile? photo, CancellationToken ct)
     {
         if (UserId() is not { } ownerId) return Challenge();
         if (await ValidateDraft(request, null, ct) is not { } draft) return ValidationProblem(ModelState);
 
         var group = await groups.CreateAsync(ownerId, draft.Name, draft.Description, draft.Privacy,
-            draft.Classification, ct);
+            draft.Classification, ct, photo);
         return CreatedAtAction(nameof(Get), new { group.Id }, group);
     }
 
@@ -86,14 +97,23 @@ public sealed class GroupsController(GroupService groups, GroupClassificationSer
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status412PreconditionFailed)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status428PreconditionRequired)]
     public async Task<IActionResult> Update(int id, SaveGroupRequest request, CancellationToken ct)
+        => await UpdateGroup(id, request, null, ct);
+
+    [HttpPut("{id:int}/with-photo"), Consumes("multipart/form-data"), AvatarUpload]
+    [EnableRateLimiting(RateLimitPolicies.ProfileWrite)]
+    public async Task<IActionResult> UpdateWithPhoto(int id, [FromForm] SaveGroupPhotoRequest request, CancellationToken ct)
+        => await UpdateGroup(id, request, ReadPhoto(request), ct);
+
+    private async Task<IActionResult> UpdateGroup(int id, SaveGroupRequest request, IFormFile? photo, CancellationToken ct)
     {
         if (UserId() is not { } owner) return Challenge();
         var current = await groups.FindOwnedAsync(id, owner, ct);
         if (current is null) return NotFound();
         if (ReadVersion(out var version) is { } error) return error;
+        if (current.ConcurrencyToken != version) return await WriteConflict(id, owner, ct);
         if (await ValidateDraft(request, current, ct) is not { } draft) return ValidationProblem(ModelState);
-        if (await groups.UpdateAsync(id, owner, version, draft.Name, draft.Description, draft.Privacy,
-                draft.Classification, ct))
+        if (await groups.UpdateAsync(current, version, draft.Name, draft.Description, draft.Privacy,
+                draft.Classification, ct, photo, request.RemovePhoto))
             return NoContent();
         return await WriteConflict(id, owner, ct);
     }
@@ -109,11 +129,15 @@ public sealed class GroupsController(GroupService groups, GroupClassificationSer
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         if (UserId() is not { } owner) return Challenge();
-        if (await groups.FindOwnedAsync(id, owner, ct) is null) return NotFound();
+        if (await groups.FindOwnedAsync(id, owner, ct) is not { } current) return NotFound();
         if (ReadVersion(out var version) is { } error) return error;
-        if (await groups.DeleteAsync(id, owner, version, ct)) return NoContent();
+        if (current.ConcurrencyToken == version && await groups.DeleteAsync(current, version, ct)) return NoContent();
         return await WriteConflict(id, owner, ct);
     }
+
+    private IFormFile ReadPhoto(SaveGroupPhotoRequest request)
+        => request.Photo is { } photo && !request.RemovePhoto && Request.Form.Files.Count == 1
+            ? photo : throw new ProfileException("invalid_avatar");
 
     private async Task<(string Name, string Description, GroupPrivacy Privacy,
         GroupClassificationSelection Classification)?> ValidateDraft(

@@ -3,7 +3,11 @@ using System.Text.Json.Serialization;
 namespace Playtrough.Api.Dtos.Groups;
 
 public record GroupDto(int Id, string Name, string Description, string Privacy,
-    GroupGenreDto Genre, IReadOnlyList<GroupSubgenreDto> Subgenres, IReadOnlyList<GroupTagDto> Tags);
+    GroupGenreDto Genre, IReadOnlyList<GroupSubgenreDto> Subgenres, IReadOnlyList<GroupTagDto> Tags)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PhotoUrl { get; init; }
+}
 public sealed record GroupPageDto(IReadOnlyList<GroupDto> Items, int? NextCursor);
 public sealed record GroupProfileDto(int Id, string Name, string Description, string Privacy,
     GroupGenreDto Genre, IReadOnlyList<GroupSubgenreDto> Subgenres, IReadOnlyList<GroupTagDto> Tags, string Membership)
@@ -14,6 +18,9 @@ public sealed record GroupReviewPageDto(IReadOnlyList<GroupReviewDto> Items, int
 public sealed record GroupReviewDto(int Id, int GameId, string GameName, string Username,
     decimal Rating, string? Text, DateTime CreatedAt, DateTime? EditedAt)
 {
+    public string? CoverUrl { get; init; }
+    public string? AvatarUrl { get; init; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? PremiumTheme { get; init; }
 }
@@ -26,7 +33,7 @@ public sealed record GroupTagDto(string Id, string Name, string Category);
 public sealed record GroupClassificationDto(IReadOnlyList<GroupGenreDto> Genres,
     IReadOnlyList<GroupSubgenreDto> Subgenres, IReadOnlyList<GroupTagDto> Tags);
 
-public sealed class SaveGroupRequest
+public class SaveGroupRequest
 {
     public string? Name { get; init; }
     public string? Description { get; init; }
@@ -34,4 +41,12 @@ public sealed class SaveGroupRequest
     public string[]? SubgenreIds { get; init; }
     public string[]? TagIds { get; init; }
     public string? Privacy { get; init; }
+    public bool RemovePhoto { get; init; }
+}
+
+public sealed class SaveGroupPhotoRequest : SaveGroupRequest
+{
+    public SaveGroupPhotoRequest() => SubgenreIds = [];
+
+    public IFormFile? Photo { get; init; }
 }

@@ -1,3 +1,4 @@
+import { MagneticActionDirective } from '../../shared/directives/magnetic-action';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -43,6 +44,7 @@ const score = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
 @Component({
   selector: 'app-library-report',
   imports: [
+    MagneticActionDirective,
     ReportLoadState,
     ReportBreadcrumb,
     BaseChartDirective,

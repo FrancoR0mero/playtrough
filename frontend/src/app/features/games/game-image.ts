@@ -25,7 +25,9 @@ import { GameCoversService } from './services/game-covers';
         [src]="url"
         alt=""
         [attr.loading]="priority() ? 'eager' : 'lazy'"
-        class="h-full w-full object-cover object-center"
+        class="h-full w-full object-center"
+        [class.object-cover]="!contain()"
+        [class.object-contain]="contain()"
         (error)="markFailed(url)"
         (load)="markLoaded(url)"
       />
@@ -62,6 +64,7 @@ export class GameImageComponent {
   readonly src = input<string | null>(null);
   readonly fallbackSources = input<readonly (string | null | undefined)[]>([]);
   readonly compact = input(false);
+  readonly contain = input(false);
   readonly gameId = input<number>();
   readonly priority = input(false);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

@@ -12,6 +12,8 @@ internal sealed class SocialGroupConfiguration : IEntityTypeConfiguration<Social
             .HasAnnotation("MySQL:Charset", "utf8mb4");
         entity.Property(group => group.Description).HasMaxLength(SocialGroup.MaxDescriptionLength)
             .HasAnnotation("MySQL:Charset", "utf8mb4");
+        entity.Property(group => group.PhotoFileName).HasMaxLength(37);
+        entity.HasIndex(group => group.PhotoFileName);
         // Historic custom topics have no automatic genre or tag mapping.
         entity.Property<string?>("LegacyTopic").HasMaxLength(50)
             .HasAnnotation("MySQL:Charset", "utf8mb4");

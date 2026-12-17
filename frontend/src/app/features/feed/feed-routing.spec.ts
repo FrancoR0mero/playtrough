@@ -45,6 +45,10 @@ describe('Feed routing', () => {
       `${environment.apiUrl}/feed?limit=20`,
     );
     req.flush({ items: [], nextCursor: null, hasMore: false });
+    TestBed.inject(HttpTestingController).expectOne(`${environment.apiUrl}/feed/playing`).flush({
+      mine: null,
+      friends: [],
+    });
     harness.detectChanges();
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Inicio');
     expect(NAVIGATION_ITEMS[0]).toMatchObject({

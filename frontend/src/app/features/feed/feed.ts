@@ -22,11 +22,12 @@ import { FeedEntryDto, TimelinePage } from '../timeline/models/timeline';
 import { TimelineService } from '../timeline/services/timeline';
 import { TimelineEntryCardComponent } from '../timeline/timeline-entry-card';
 import { TIMELINE_TEXT } from '../timeline/timeline-text';
+import { FeedPlayingComponent } from './feed-playing';
 import { FEED_REFRESH_INTERVAL_MS, FEED_TEXT, feedTimestamp } from './feed-text';
 
 @Component({
   selector: 'app-feed',
-  imports: [RouterLink, TimelineEntryCardComponent],
+  imports: [RouterLink, TimelineEntryCardComponent, FeedPlayingComponent],
   templateUrl: './feed.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -44,6 +45,7 @@ export class FeedComponent implements OnInit {
   protected readonly announcement = signal('');
   protected readonly entryNotice = signal('');
   protected readonly displayTime = signal(Date.now());
+  protected readonly playingRefresh = signal(0);
   private lastCheck = -Infinity;
   private readonly service = inject(TimelineService);
   private readonly destroyRef = inject(DestroyRef);
@@ -146,6 +148,7 @@ export class FeedComponent implements OnInit {
     this.loading.set(false);
     this.checking.set(false);
     this.apply(page, false);
+    this.playingRefresh.update((revision) => revision + 1);
     this.pending.set(null);
     this.error.set(null);
     this.title()?.nativeElement.focus();

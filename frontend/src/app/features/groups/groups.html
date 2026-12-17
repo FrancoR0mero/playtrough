@@ -2,11 +2,13 @@
   <div class="flex flex-wrap items-center justify-between gap-4">
     <h1 #heading id="groups-title" tabindex="-1" class="page-heading text-white">Grupos</h1>
     <a
+      appMagneticAction
       routerLink="/groups/new"
       [queryParams]="listQuery()"
-      class="ui-button inline-flex min-h-11 items-center justify-center bg-accent px-5 text-white"
-      >Crear grupo</a
-    >
+      class="ui-button inline-flex min-h-11 items-center justify-center px-5 text-white magnetic-primary"
+      >
+      <span class="magnetic-action-content">Crear grupo</span>
+    </a>
   </div>
 
   <form [formGroup]="form" (ngSubmit)="search()" class="mt-5 border-y border-white/10 py-4">
@@ -129,14 +131,17 @@
           [queryParams]="listQuery()"
           class="block rounded py-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-6"
         >
-          <div class="min-w-0">
-            <h2 class="text-lg font-semibold wrap-anywhere text-white">{{ group.name }}</h2>
-            <p
-              class="mt-1 line-clamp-2 max-w-prose wrap-anywhere text-sm leading-relaxed text-slate-300"
-            >
-              {{ group.description }}
-            </p>
-            <app-group-classification-summary class="mt-3 block" [group]="group" [compact]="true" />
+          <div class="flex min-w-0 items-start gap-3">
+            <app-user-avatar [username]="group.name" [avatarUrl]="group.photoUrl ?? null" aria-hidden="true" />
+            <div class="min-w-0">
+              <h2 class="text-lg font-semibold wrap-anywhere text-white">{{ group.name }}</h2>
+              <p
+                class="mt-1 line-clamp-2 max-w-prose wrap-anywhere text-sm leading-relaxed text-slate-300"
+              >
+                {{ group.description }}
+              </p>
+              <app-group-classification-summary class="mt-3 block" [group]="group" [compact]="true" />
+            </div>
           </div>
           <p class="mt-2 text-sm text-slate-300 sm:mt-1">
             {{ group.privacy === 'private' ? 'Privado' : 'Público' }}

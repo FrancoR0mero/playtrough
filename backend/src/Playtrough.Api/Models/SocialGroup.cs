@@ -11,6 +11,7 @@ public sealed class SocialGroup
     public int OwnerId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
+    public string? PhotoFileName { get; set; }
     public string GenreId { get; set; } = null!;
     public GroupGenre Genre { get; set; } = null!;
     public List<GroupSubgenreAssignment> Subgenres { get; } = [];

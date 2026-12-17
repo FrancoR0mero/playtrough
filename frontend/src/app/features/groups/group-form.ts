@@ -1,3 +1,4 @@
+import { MagneticActionDirective } from '../../shared/directives/magnetic-action';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog, DialogModule } from '@angular/cdk/dialog';
@@ -19,6 +20,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, Subject, switchMap } from 'rxjs';
 import { normalizePlainText } from '../../shared/plain-text';
+import { UserAvatarComponent } from '../../shared/components/user-avatar/user-avatar';
 import { GroupTagPickerComponent } from './group-tag-picker';
 import { GroupConfirmation, GroupConfirmationComponent } from './group-confirmation';
 import { groupFilterQuery, readGroupFilters } from './group-list-query';
@@ -26,7 +28,14 @@ import { GroupClassificationCatalog, GroupPrivacy, GroupProfile, GroupsApi } fro
 
 @Component({
   selector: 'app-group-form',
-  imports: [ReactiveFormsModule, RouterLink, GroupTagPickerComponent, DialogModule],
+  imports: [
+    MagneticActionDirective,
+    ReactiveFormsModule,
+    RouterLink,
+    GroupTagPickerComponent,
+    DialogModule,
+    UserAvatarComponent,
+  ],
   templateUrl: './group-form.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -83,8 +92,16 @@ export class GroupFormComponent implements OnInit {
   protected readonly conflict = signal(false);
   protected readonly draftCopy = signal('');
   protected readonly copyNotice = signal('');
+  protected readonly photoChange = signal<File | 'remove' | null>(null);
+  protected readonly photoError = signal('');
+  protected readonly currentPhoto = computed(() => this.group()?.photoUrl ?? null);
+  private readonly photoPreview = signal<string | null>(null);
+  protected readonly displayedPhoto = computed(() =>
+    this.photoChange() === 'remove' ? null : this.photoPreview() ?? this.currentPhoto(),
+  );
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => this.clearPhotoChange());
     this.loadCatalog();
     this.focusField('#group-form-title');
     this.route.paramMap
@@ -92,6 +109,7 @@ export class GroupFormComponent implements OnInit {
         switchMap((params) => {
           const id = params.get('id');
           this.editId.set(id);
+          this.clearPhotoChange();
           this.saving.set(false);
           this.conflict.set(false);
           this.error.set('');
@@ -153,6 +171,7 @@ export class GroupFormComponent implements OnInit {
           privacy: group.privacy,
         });
         this.group.set(group);
+        this.clearPhotoChange();
         this.conflict.set(false);
         this.draftCopy.set('');
         this.copyNotice.set('');
@@ -233,6 +252,40 @@ export class GroupFormComponent implements OnInit {
     );
   }
 
+  protected selectPhoto(input: HTMLInputElement): void {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || this.saving()) return;
+    if (file.size > 5 * 1024 * 1024) {
+      this.photoError.set('La foto debe pesar hasta 5 MB.');
+      return;
+    }
+    if (
+      !file.size ||
+      !/\.(jpe?g|png|webp)$/i.test(file.name) ||
+      !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
+    ) {
+      this.photoError.set('Elegí una imagen JPG, PNG o WebP.');
+      return;
+    }
+    this.clearPhotoChange();
+    this.photoChange.set(file);
+    this.photoPreview.set(URL.createObjectURL(file));
+  }
+
+  protected clearPhotoChange(): void {
+    const preview = this.photoPreview();
+    if (preview) URL.revokeObjectURL(preview);
+    this.photoPreview.set(null);
+    this.photoChange.set(null);
+    this.photoError.set('');
+  }
+
+  protected removeGroupPhoto(): void {
+    this.clearPhotoChange();
+    this.photoChange.set('remove');
+  }
+
   protected save(): void {
     const group = this.group();
     const editId = this.editId();
@@ -245,6 +298,7 @@ export class GroupFormComponent implements OnInit {
     )
       return;
     this.error.set('');
+    this.photoError.set('');
     const { name, description, genreId, subgenreIds, tagIds, privacy } = this.form.getRawValue();
     const draft = {
       name: normalizePlainText(name),
@@ -262,9 +316,12 @@ export class GroupFormComponent implements OnInit {
     }
 
     this.saving.set(true);
+    const photo = this.photoChange();
     const request = group?.version
-      ? this.api.update(group.id, draft, group.version).pipe(map(() => group.id))
-      : this.api.create(draft).pipe(map((created) => created.id));
+      ? this.api.update(group.id, draft, group.version, photo ?? undefined).pipe(map(() => group.id))
+      : this.api
+          .create(draft, photo && photo !== 'remove' ? photo : undefined)
+          .pipe(map((created) => created.id));
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (id) => {
         if (this.editId() === editId)
@@ -283,6 +340,25 @@ export class GroupFormComponent implements OnInit {
           );
           this.focusField('#group-save-error');
           return;
+        }
+        if (photo && photo !== 'remove') {
+          const code = response.error?.code ?? response.error?.extensions?.code;
+          const messages: Record<string, string> = {
+            invalid_avatar: 'Elegí una imagen JPG, PNG o WebP válida, sin animación.',
+            invalid_avatar_dimensions:
+              'La foto debe tener entre 64 y 4096 píxeles por lado y hasta 16 megapíxeles.',
+          };
+          const message =
+            response.status === 413
+              ? 'La foto debe pesar hasta 5 MB.'
+              : response.status === 429
+                ? 'Esperá un momento antes de volver a subir la foto.'
+                : messages[code];
+          if (message) {
+            this.photoError.set(message);
+            this.focusField('#group-photo');
+            return;
+          }
         }
         const fields = response.status === 400 ? response.error?.errors : undefined;
         const first =

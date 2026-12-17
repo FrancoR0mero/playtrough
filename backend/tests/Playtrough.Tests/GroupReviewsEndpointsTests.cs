@@ -23,6 +23,16 @@ public sealed class GroupReviewsEndpointsTests
         var url = group + "/reviews";
         var game = await ReviewEndpointsTests.OpenGameAsync(owner);
         var review = await Review(reader, game.Id, "Solo para el grupo si ingreso");
+        const string coverUrl = "https://example.test/game-cover.webp";
+        const string avatarFile = "52497bc7477743b99a5762ddff315d4f.webp";
+        using (var scope = context.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.Games.Where(gameRow => gameRow.Id == game.Id)
+                .ExecuteUpdateAsync(update => update.SetProperty(gameRow => gameRow.CoverImageUrl, coverUrl));
+            await db.Users.Where(user => user.UserName == "games_user_2")
+                .ExecuteUpdateAsync(update => update.SetProperty(user => user.AvatarFileName, avatarFile));
+        }
         await Expect(anonymous.GetAsync(url), HttpStatusCode.Unauthorized);
         await Expect(reader.GetAsync(url), HttpStatusCode.NotFound);
         var empty = (await owner.GetFromJsonAsync<GroupReviewPageDto>(url))!;
@@ -42,7 +52,11 @@ public sealed class GroupReviewsEndpointsTests
         var page = (await response.Content.ReadFromJsonAsync<GroupReviewPageDto>())!;
         var item = Assert.Single(page.Items);
         Assert.Equal(new GroupReviewDto(review.Id, game.Id, game.Name, "games_user_2",
-            4.5m, "Solo para el grupo si ingreso", review.CreatedAt, null), item);
+            4.5m, "Solo para el grupo si ingreso", review.CreatedAt, null)
+        {
+            CoverUrl = coverUrl,
+            AvatarUrl = $"/api/avatars/{avatarFile}",
+        }, item);
         await Expect(owner.DeleteAsync($"{group}/members/{request.UserId}"), HttpStatusCode.NoContent);
         await Expect(reader.GetAsync(url), HttpStatusCode.NotFound);
         Assert.Empty((await owner.GetFromJsonAsync<GroupReviewPageDto>(url))!.Items);

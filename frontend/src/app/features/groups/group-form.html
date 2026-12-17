@@ -23,6 +23,42 @@
   } @else {
     <form [formGroup]="form" (ngSubmit)="save()" class="mt-6 max-w-2xl" novalidate>
       <fieldset [disabled]="saving() || groupLoading()" class="grid gap-5">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-white/10 pb-5">
+          <app-user-avatar
+            [username]="form.controls.name.value || 'Grupo'"
+            [avatarUrl]="displayedPhoto()"
+            size="lg"
+            aria-hidden="true"
+          />
+          <div class="min-w-0 flex-1 basis-56">
+            <label for="group-photo" class="block text-sm font-medium text-slate-200">
+              Foto del grupo <span class="font-normal text-slate-400">(opcional)</span>
+            </label>
+            <input
+              #photoInput
+              id="group-photo"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+              aria-describedby="group-photo-hint group-photo-error"
+              [attr.aria-invalid]="photoError() ? 'true' : null"
+              (change)="selectPhoto(photoInput)"
+              class="mt-2 block min-h-11 w-full text-sm text-slate-300 file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-slate-600 file:px-3 file:text-white"
+            />
+            <p id="group-photo-hint" class="mt-1 text-sm text-slate-400">
+              JPG, PNG o WebP de hasta 5 MB. La foto aparecerá en el listado de grupos.
+            </p>
+            <p id="group-photo-error" aria-live="polite" class="text-sm text-red-300">{{ photoError() }}</p>
+            @if (photoChange()) {
+              <button type="button" class="min-h-11 text-sm text-indigo-300 underline" (click)="clearPhotoChange()">
+                {{ photoChange() === 'remove' ? 'Conservar foto' : 'Descartar foto seleccionada' }}
+              </button>
+            } @else if (currentPhoto()) {
+              <button type="button" class="min-h-11 text-sm text-indigo-300 underline" (click)="removeGroupPhoto()">
+                Quitar foto
+              </button>
+            }
+          </div>
+        </div>
         <div>
           <label for="group-name" class="text-sm font-medium text-slate-200">Nombre</label>
           <input
@@ -220,16 +256,19 @@
         }
       }
       <button
+        appMagneticAction
         type="submit"
         [disabled]="catalogLoading() || catalogError() || conflict()"
         [attr.aria-disabled]="saving() || catalogLoading() || catalogError() || conflict()"
-        class="ui-button mt-6 min-h-11 bg-accent px-5 text-white aria-disabled:opacity-60"
+        class="ui-button mt-6 min-h-11 px-5 text-white aria-disabled:opacity-60 magnetic-primary"
       >
-        @if (editId()) {
-          {{ saving() ? 'Guardando cambios…' : 'Guardar cambios' }}
-        } @else {
-          {{ saving() ? 'Creando grupo…' : 'Crear grupo' }}
-        }
+        <span class="magnetic-action-content">
+          @if (editId()) {
+            {{ saving() ? 'Guardando cambios…' : 'Guardar cambios' }}
+          } @else {
+            {{ saving() ? 'Creando grupo…' : 'Crear grupo' }}
+          }
+        </span>
       </button>
     </form>
   }

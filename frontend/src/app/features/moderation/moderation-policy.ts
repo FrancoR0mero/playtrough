@@ -4,13 +4,14 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   ElementRef,
   inject,
   Injector,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
@@ -33,9 +34,23 @@ const flags = [
   { key: 'flaggedForReview', label: 'Revisión de resultados marcados' },
   { key: 'automaticHideEnabled', label: 'Ocultamiento automático' },
 ] as const;
-const numberLabel = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 8 });
-const thresholdLabel = (value: number | null) =>
-  value === null ? 'Sin umbral' : numberLabel.format(value);
+const signalCategories = [
+  'harassment',
+  'harassment/threatening',
+  'hate',
+  'hate/threatening',
+  'illicit',
+  'illicit/violent',
+  'self-harm',
+  'self-harm/instructions',
+  'self-harm/intent',
+  'sexual',
+  'sexual/minors',
+  'violence',
+  'violence/graphic',
+];
+
+const thresholdLabel = (value: number | null) => String(value ?? 'Sin umbral').replace('.', ',');
 const validScore = (value: number | null) =>
   value === null || (Number.isFinite(value) && value >= 0 && value <= 1);
 
@@ -51,10 +66,30 @@ export class ModerationPolicyPage {
   private readonly builder = inject(FormBuilder);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly presetRules = new WeakSet<ReturnType<ModerationPolicyPage['rule']>>();
   protected readonly settings = signal<ModerationPolicySettings | null>(null);
   protected readonly busy = signal(false);
   protected readonly conflict = signal(false);
   protected readonly latest = signal<ModerationPolicySettings | null>(null);
+  protected readonly publishedPolicy = computed(() => {
+    const policy = (this.latest() ?? this.settings())?.current;
+    if (!policy) return null;
+    const rules = new Map(policy.thresholds.map((threshold) => [threshold.category, threshold]));
+    const categories = [...new Set([...signalCategories, ...rules.keys()])];
+    return {
+      id: policy.id,
+      automaticHideEnabled: policy.automaticHideEnabled,
+      flaggedForReview: policy.flaggedForReview,
+      rows: categories.map((category) => {
+        const threshold = rules.get(category);
+        return {
+          category,
+          reviewAt: thresholdLabel(threshold?.reviewAt ?? null),
+          hideAt: thresholdLabel(threshold?.hideAt ?? null),
+        };
+      }),
+    };
+  });
   protected readonly comparison = signal<PolicyChange[]>([]);
   protected readonly preview = signal<PolicyChange[] | null>(null);
   protected readonly notice = signal<{ error: boolean; text: string } | null>(null);
@@ -67,6 +102,14 @@ export class ModerationPolicyPage {
     thresholds: this.builder.array<ReturnType<ModerationPolicyPage['rule']>>([]),
   });
   protected readonly thresholds = this.form.controls.thresholds;
+  protected readonly thresholdLimit = 32;
+  private readonly draftRows = toSignal(this.thresholds.valueChanges, {
+    initialValue: this.thresholds.getRawValue(),
+  });
+  protected readonly missingCategories = computed(() => {
+    const current = new Set(this.draftRows().map((row) => row.category));
+    return signalCategories.filter((category) => !current.has(category));
+  });
 
   constructor() {
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
@@ -89,7 +132,7 @@ export class ModerationPolicyPage {
         next: (settings) => {
           if (compare) {
             this.latest.set(settings);
-            this.comparison.set(this.changes(settings.current, this.form.getRawValue()));
+            this.comparison.set(this.changes(settings.current, this.publishableDraft()));
             this.focus('#policy-comparison');
           } else {
             this.apply(settings);
@@ -121,10 +164,27 @@ export class ModerationPolicyPage {
   }
 
   protected addRule() {
-    if (this.thresholds.length < 32) {
+    if (this.thresholds.length < this.thresholdLimit) {
       this.thresholds.push(this.rule());
       this.focus('#category-' + (this.thresholds.length - 1));
     }
+  }
+
+  protected addMissingCategories() {
+    const firstIndex = this.thresholds.length;
+    const categories = this.missingCategories().slice(0, this.thresholdLimit - firstIndex);
+    if (!categories.length) return;
+    const rows = categories.map((category) => {
+      const row = this.rule({ category, reviewAt: null, hideAt: null });
+      this.presetRules.add(row);
+      return row;
+    });
+    this.thresholds.push(rows);
+    this.focus('#reviewAt-' + firstIndex);
+  }
+
+  protected isPreset(row: ReturnType<ModerationPolicyPage['rule']>): boolean {
+    return this.presetRules.has(row);
   }
 
   protected review() {
@@ -136,7 +196,7 @@ export class ModerationPolicyPage {
       this.focus('[aria-invalid="true"]');
       return;
     }
-    const changes = this.changes(settings.current, values);
+    const changes = this.changes(settings.current, this.publishableDraft(values));
     if (!changes.length) {
       this.notice.set({ error: false, text: 'La política coincide con la versión vigente.' });
       return;
@@ -154,7 +214,7 @@ export class ModerationPolicyPage {
   protected save() {
     const settings = this.settings();
     if (!settings || this.busy() || this.conflict() || !this.preview()) return;
-    const values = this.form.getRawValue();
+    const values = this.publishableDraft();
     this.busy.set(true);
     this.api
       .publishPolicy(settings.current.id, values)
@@ -186,7 +246,7 @@ export class ModerationPolicyPage {
 
   private validate(values: ModerationPolicyParameters): boolean {
     const { thresholds, automaticHideEnabled } = values;
-    const errors = thresholds.map(({ category, reviewAt, hideAt }) => ({
+    const errors = thresholds.map(({ category, reviewAt, hideAt }, index) => ({
       category: !/^[a-z][a-z0-9/_-]{0,63}$/.test(category)
         ? 'Usá un identificador en minúsculas.'
         : thresholds.filter((rule) => rule.category === category).length > 1
@@ -194,7 +254,7 @@ export class ModerationPolicyPage {
           : '',
       reviewAt: !validScore(reviewAt)
         ? 'Ingresá un valor entre 0 y 1.'
-        : reviewAt === null && hideAt === null
+        : reviewAt === null && hideAt === null && !this.isPreset(this.thresholds.at(index))
           ? 'Ingresá al menos un umbral.'
           : '',
       hideAt: !validScore(hideAt)
@@ -210,6 +270,16 @@ export class ModerationPolicyPage {
     this.errors.set(errors.some((row) => Object.values(row).some(Boolean)) ? errors : []);
     this.hideError.set(hideError);
     return !this.errors().length && !hideError;
+  }
+
+  private publishableDraft(values = this.form.getRawValue()): ModerationPolicyParameters {
+    return {
+      ...values,
+      thresholds: values.thresholds.filter(
+        ({ reviewAt, hideAt }, index) =>
+          reviewAt !== null || hideAt !== null || !this.isPreset(this.thresholds.at(index)),
+      ),
+    };
   }
 
   private changes(

@@ -1,3 +1,4 @@
+import { MagneticActionDirective } from '../../shared/directives/magnetic-action';
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import {
   ChangeDetectionStrategy,
@@ -36,6 +37,7 @@ import { TIMELINE_TEXT } from '../timeline/timeline-text';
 @Component({
   selector: 'app-profile',
   imports: [
+    MagneticActionDirective,
     ReportContentComponent,
     RouterLink,
     UserAvatarComponent,

@@ -16,7 +16,7 @@ namespace Playtrough.Api.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<int>", b =>
@@ -2734,6 +2734,10 @@ namespace Playtrough.Api.Migrations
                     b.Property<int>("OwnerId")
                         .HasColumnType("int");
 
+                    b.Property<string>("PhotoFileName")
+                        .HasMaxLength(37)
+                        .HasColumnType("varchar(37)");
+
                     b.Property<int>("Privacy")
                         .HasColumnType("int");
 
@@ -2742,6 +2746,8 @@ namespace Playtrough.Api.Migrations
                     b.HasIndex("GenreId");
 
                     b.HasIndex("OwnerId");
+
+                    b.HasIndex("PhotoFileName");
 
                     b.HasIndex("DeletedAt", "Id");
 
