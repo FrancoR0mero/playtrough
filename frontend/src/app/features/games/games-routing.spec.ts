@@ -53,7 +53,7 @@ describe('Game catalog routing and layout', () => {
   async function flushSearch(q: string): Promise<void> {
     let request!: TestRequest;
     await vi.waitFor(() => {
-      request = http.expectOne((req) => req.url === `${environment.apiUrl}/games/suggestions`);
+      request = http.expectOne((req) => req.url === `${environment.apiUrl}/games/search`);
     });
     expect(request.request.params.get('q')).toBe(q);
     request.flush({ items: [], page: 1, pageSize: 20, hasMore: false });
@@ -85,7 +85,7 @@ describe('Game catalog routing and layout', () => {
     input.dispatchEvent(new Event('input', { bubbles: true }));
     await harness.fixture.whenStable();
     expect(router.url).toBe('/games');
-    http.expectNone((req) => req.url.includes('/games/suggestions'));
+    http.expectNone((req) => req.url.includes('/games/'));
   });
 
   it.each(['User', 'Moderator', 'Admin'])(
@@ -137,7 +137,7 @@ describe('Game catalog routing and layout', () => {
     harness.detectChanges();
     expect(TestBed.inject(Router).url).toBe('/games?focus=search');
     expect(document.activeElement?.id).toBe('game-search');
-    http.expectNone((req) => req.url.includes('/games/suggestions'));
+    http.expectNone((req) => req.url.includes('/games/'));
   });
 
   it('hides the game navigation without a session', () => {

@@ -60,7 +60,6 @@ export class GamesComponent implements OnInit {
   private readonly moreButton = viewChild<ElementRef<HTMLButtonElement>>('moreButton');
   private readonly retryButton = viewChild<ElementRef<HTMLButtonElement>>('retryButton');
   private preview: DialogRef<void, GameDetailComponent> | null = null;
-  protected readonly fullSearch = signal(false);
   private query = '';
   private page = 0;
   private failedPage = 1;
@@ -136,13 +135,9 @@ export class GamesComponent implements OnInit {
         if (response.page > 1) this.completePagination(games, previousCount);
       });
 
-    let initialized = false;
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const q = (params.get('q') ?? '').trim();
-      const fullSearch = q.length >= 2 && params.get('mode') === 'full';
-      if (initialized && q === this.query && fullSearch === this.fullSearch()) return;
-      initialized = true;
-      this.fullSearch.set(fullSearch);
+      if (q === this.query) return;
       this.search.setValue(q, { emitEvent: false });
       this.queries.next({ q, delay: 0 });
     });
@@ -153,25 +148,15 @@ export class GamesComponent implements OnInit {
       )
       .subscribe((q) => {
         if (q === this.query) return;
-        this.fullSearch.set(false);
         this.queries.next({ q, delay: 400 });
-        this.writeSearchUrl(q, false);
+        this.writeSearchUrl(q);
       });
   }
 
-  protected searchAll(): void {
-    const q = this.search.value.trim();
-    if (q.length < 2 || this.cooldown.remaining() > 0 || (this.loading() && this.fullSearch()))
-      return;
-    this.fullSearch.set(true);
-    this.queries.next({ q, delay: 0 });
-    this.writeSearchUrl(q, true);
-  }
-
-  private writeSearchUrl(q: string, fullSearch: boolean): void {
+  private writeSearchUrl(q: string): void {
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { q: q || null, mode: fullSearch ? 'full' : null },
+      queryParams: { q: q || null, mode: null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
@@ -182,9 +167,7 @@ export class GamesComponent implements OnInit {
     this.error.set(null);
     this.retryable.set(false);
     this.invalidQuery.set(false);
-    return (
-      this.fullSearch() ? this.catalog.search(q, page, PAGE_SIZE) : this.catalog.suggest(q)
-    ).pipe(
+    return this.catalog.search(q, page, PAGE_SIZE).pipe(
       catchError((error: unknown) => {
         this.failedPage = page;
         if (error instanceof HttpErrorResponse && error.status === 401) return EMPTY;
