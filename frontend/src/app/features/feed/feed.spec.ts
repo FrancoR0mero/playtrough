@@ -26,7 +26,10 @@ describe('Friends feed', () => {
   function setup(
     page: TimelinePage<FeedEntryDto> = { items: [feedEntry()], nextCursor: null, hasMore: false },
   ) {
-    const service = { getFeed: vi.fn().mockReturnValue(of(page)) },
+    const service = {
+        getFeed: vi.fn().mockReturnValue(of(page)),
+        getFeedPlaying: vi.fn().mockReturnValue(of({ mine: null, friends: [] })),
+      },
       friends = createFriendsMock(),
       state = createFriendsStateMock();
     TestBed.configureTestingModule({
@@ -61,6 +64,18 @@ describe('Friends feed', () => {
       '1 entrada disponible',
     );
     expect(f.root.querySelector('[data-feed-more]')).toBeNull();
+  });
+  it('renders current games independently of activity in the feed', () => {
+    const f = setup({ items: [], nextCursor: null, hasMore: false });
+    const game = feedEntry().game;
+    f.service.getFeedPlaying.mockReturnValue(
+      of({ mine: { ...game, name: 'Juego propio' }, friends: [{ friend: feedEntry().author, game }] }),
+    );
+    f.fixture.detectChanges();
+    expect(f.root.querySelector('app-feed-playing')?.textContent).toContain('Juego propio');
+    expect(f.root.querySelector('app-feed-playing a[href="/library?status=playing"]')).not.toBeNull();
+    expect(f.root.querySelector('app-feed-playing a[href="/profile/bea"]')).not.toBeNull();
+    expect(f.root.querySelector('app-timeline-entry-card')).toBeNull();
   });
   it('removes only the unavailable card when a reaction returns 404', () => {
     const f = setup({

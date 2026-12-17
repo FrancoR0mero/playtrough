@@ -22,8 +22,7 @@ public sealed class TimelineQuery(AppDbContext db, IOptions<TimelineSettings> se
     {
         // Canonical friendships make the two directions disjoint, so UNION ALL
         // needs no deduplication and both indexed access paths remain available.
-        var friends = db.Friendships.Where(f => f.UserLowId == viewerId).Select(f => f.UserHighId)
-            .Concat(db.Friendships.Where(f => f.UserHighId == viewerId).Select(f => f.UserLowId));
+        var friends = FriendIds(viewerId);
         // Parameterized equality lets MySQL seek the leading FeedEligible key;
         // a bare boolean predicate is emitted as <> 0 and can lose that access path.
         var eligible = true;
@@ -38,6 +37,38 @@ public sealed class TimelineQuery(AppDbContext db, IOptions<TimelineSettings> se
         // Blocks still deny access in either direction, even with a stale friendship.
         return ProjectWithAuthor(entries, viewerId, forFeed: true).Take(limit + 1);
     }
+
+    internal async Task<FeedPlayingDto> FeedPlayingAsync(int viewerId, CancellationToken ct)
+    {
+        var playing = db.LibraryEntries.AsNoTracking().Where(entry => entry.Status == LibraryStatus.Playing);
+        var games = from entry in playing
+                    join game in db.Games.AsNoTracking() on entry.GameId equals game.Id
+                    select new { Entry = entry, Game = new TimelineGameDto(game.Id, game.GameBrainId ?? game.ExternalId,
+                        game.Name, game.Slug, game.CoverImageUrl, game.FirstReleaseDate.HasValue ? game.FirstReleaseDate.Value.Year : null) };
+
+        var mine = await (from row in games
+                          where row.Entry.UserId == viewerId
+                          orderby row.Entry.StatusChangedOn descending, row.Entry.AddedAt descending, row.Entry.GameId descending
+                          select row.Game).FirstOrDefaultAsync(ct);
+
+        var friends = await (from row in games
+                             join friendId in FriendIds(viewerId) on row.Entry.UserId equals friendId
+                             join user in PrivacyService.UnblockedUsers(db, viewerId) on friendId equals user.Id
+                             where user.EmailConfirmed && !playing.Any(other => other.UserId == row.Entry.UserId &&
+                                 (other.StatusChangedOn > row.Entry.StatusChangedOn ||
+                                  other.StatusChangedOn == row.Entry.StatusChangedOn &&
+                                  (other.AddedAt > row.Entry.AddedAt ||
+                                   other.AddedAt == row.Entry.AddedAt && other.GameId > row.Entry.GameId)))
+                             orderby row.Entry.StatusChangedOn descending, row.Entry.AddedAt descending, row.Entry.Id descending
+                             select new FeedFriendPlayingDto(
+                                 new FeedAuthorDto(user.UserName!, user.HiddenByModeration ? null : AvatarUrls.FromFile(user.AvatarFileName)),
+                                 row.Game)).Take(2).ToListAsync(ct);
+        return new(mine, friends);
+    }
+
+    private IQueryable<int> FriendIds(int viewerId)
+        => db.Friendships.Where(f => f.UserLowId == viewerId).Select(f => f.UserHighId)
+            .Concat(db.Friendships.Where(f => f.UserHighId == viewerId).Select(f => f.UserLowId));
 
     internal Task<FeedEntryDto?> DetailAsync(IQueryable<TimelineEntry> visible, int viewerId, long id, CancellationToken ct)
         => ProjectWithAuthor(visible.Where(entry => entry.Id == id), viewerId, forFeed: false).SingleOrDefaultAsync(ct);
