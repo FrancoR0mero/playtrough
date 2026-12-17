@@ -321,7 +321,7 @@ describe('Groups', () => {
     harness.detectChanges();
     http.expectOne(url + '/42/members').flush({ items: [ownerMember], nextCursor: null });
     harness.detectChanges();
-    http.expectNone(url + '/42/reviews');
+    http.expectNone(url + '/42/reviews?limit=6');
     const tab = root.querySelector<HTMLAnchorElement>('a[href="/groups/42?tab=reviews"]')!;
     const finished = firstValueFrom(
       TestBed.inject(Router).events.pipe(filter((event) => event instanceof NavigationEnd)),
@@ -330,18 +330,52 @@ describe('Groups', () => {
     await finished;
     harness.detectChanges();
     expect(tab.getAttribute('aria-current')).toBe('page');
-    http.expectOne(url + '/42/reviews').flush({ items: [review], nextCursor: 15 });
+    const coverUrl = 'https://example.test/portal.webp';
+    const avatarUrl = '/api/avatars/52497bc7477743b99a5762ddff315d4f.webp';
+    http.expectOne(url + '/42/reviews?limit=6').flush({
+      items: [{ ...review, coverUrl, avatarUrl }],
+      nextCursor: 15,
+    });
     harness.detectChanges();
     expect(root.querySelector('a[href="/games/local/9/reviews"]')?.textContent).toContain('Portal');
     expect(root.querySelector('#group-review-15')?.textContent).toContain(review.text);
+    expect(root.querySelector('app-group-reviews app-game-image img')?.getAttribute('src')).toBe(
+      coverUrl,
+    );
+    expect(root.querySelector('app-group-reviews app-user-avatar img')?.getAttribute('src')).toContain(
+      avatarUrl,
+    );
 
-    button(root, 'Cargar más reseñas').click();
-    http.expectOne(url + '/42/reviews?cursor=15').flush({
+    expect(button(root, 'Anterior').disabled).toBe(true);
+    button(root, 'Siguiente').click();
+    http.expectOne(url + '/42/reviews?limit=6&cursor=15').flush(null, {
+      status: 503,
+      statusText: 'Unavailable',
+    });
+    harness.detectChanges();
+    expect(root.querySelector('#group-review-15')).not.toBeNull();
+    expect(root.textContent).toContain('Página 1');
+
+    button(root, 'Reintentar').click();
+    http.expectOne(url + '/42/reviews?limit=6&cursor=15').flush({
       items: [{ ...review, id: 12, username: 'otro', text: null }],
       nextCursor: null,
     });
     harness.detectChanges();
-    expect(root.querySelectorAll('app-review-content')).toHaveLength(2);
+    expect(root.querySelectorAll('app-review-content')).toHaveLength(1);
+    expect(root.querySelector('#group-review-15')).toBeNull();
+    expect(root.textContent).toContain('Página 2');
+    expect(button(root, 'Siguiente').disabled).toBe(true);
+    expect(root.querySelector('app-group-reviews [data-placeholder]')).not.toBeNull();
+    expect(
+      root.querySelector('app-group-reviews app-user-avatar [role="img"]')?.textContent?.trim(),
+    ).toBe('OT');
+
+    button(root, 'Anterior').click();
+    http.expectOne(url + '/42/reviews?limit=6').flush({ items: [review], nextCursor: 15 });
+    harness.detectChanges();
+    expect(root.querySelector('#group-review-15')).not.toBeNull();
+    expect(root.textContent).toContain('Página 1');
   });
 
   it('shows an empty page and hides the reviews tab if membership is lost', async () => {
@@ -350,21 +384,21 @@ describe('Groups', () => {
     const root = harness.routeNativeElement!;
     http.expectOne(url + '/42').flush({ ...group, membership: 'member' });
     harness.detectChanges();
-    http.expectOne(url + '/42/reviews').flush(null, { status: 503, statusText: 'Unavailable' });
+    http.expectOne(url + '/42/reviews?limit=6').flush(null, { status: 503, statusText: 'Unavailable' });
     harness.detectChanges();
     expect(root.textContent).toContain('No pudimos cargar las reseñas');
     button(root, 'Reintentar').click();
-    http.expectOne(url + '/42/reviews').flush({ items: [], nextCursor: null });
+    http.expectOne(url + '/42/reviews?limit=6').flush({ items: [], nextCursor: null });
     harness.detectChanges();
     expect(root.textContent).toContain('Todavía no hay reseñas');
 
     await harness.navigateByUrl('/groups/42');
     http.expectOne(url + '/42/members').flush({ items: [], nextCursor: null });
     await harness.navigateByUrl('/groups/42?tab=reviews');
-    http.expectOne(url + '/42/reviews').flush(null, { status: 404, statusText: 'Not Found' });
+    http.expectOne(url + '/42/reviews?limit=6').flush(null, { status: 404, statusText: 'Not Found' });
     http.expectOne(url + '/42').flush({ ...group, membership: 'removed' });
     harness.detectChanges();
-    http.expectNone(url + '/42/reviews');
+    http.expectNone(url + '/42/reviews?limit=6');
     expect(root.querySelector('app-group-reviews')).toBeNull();
     expect(root.textContent).toContain('El propietario te retiró del grupo');
   });

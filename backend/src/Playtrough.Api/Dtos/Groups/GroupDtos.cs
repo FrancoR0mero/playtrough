@@ -14,6 +14,9 @@ public sealed record GroupReviewPageDto(IReadOnlyList<GroupReviewDto> Items, int
 public sealed record GroupReviewDto(int Id, int GameId, string GameName, string Username,
     decimal Rating, string? Text, DateTime CreatedAt, DateTime? EditedAt)
 {
+    public string? CoverUrl { get; init; }
+    public string? AvatarUrl { get; init; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? PremiumTheme { get; init; }
 }

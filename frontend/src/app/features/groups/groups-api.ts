@@ -80,6 +80,8 @@ export interface GroupReview {
   gameId: number;
   gameName: string;
   username: string;
+  coverUrl: string | null;
+  avatarUrl: string | null;
   rating: number;
   text: string | null;
   createdAt: string;
@@ -169,8 +171,11 @@ export class GroupsApi {
     return this.page<GroupJoinRequest>(`${this.url}/${id}/join-requests`, cursor);
   }
 
-  reviews(id: number, cursor: number | null) {
-    return this.page<GroupReview>(`${this.url}/${id}/reviews`, cursor);
+  reviews(id: number, cursor: number | null, limit: number) {
+    const params = new HttpParams().set('limit', limit);
+    return this.http.get<GroupPage<GroupReview>>(`${this.url}/${id}/reviews`, {
+      params: cursor === null ? params : params.set('cursor', cursor),
+    });
   }
 
   chatHistory(id: number, query?: ChatHistoryQuery) {

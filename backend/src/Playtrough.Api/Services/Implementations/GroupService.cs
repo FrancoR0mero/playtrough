@@ -126,8 +126,9 @@ public sealed class GroupService(AppDbContext db, GroupAccess access, TimeProvid
                        join game in db.Games.AsNoTracking() on review.GameId equals game.Id
                        where member.GroupId == id
                        orderby review.Id descending
-                       select new { member.GroupId, review.Id, review.GameId, GameName = game.Name,
-                           AuthorId = author.Id, author.UserName, review.Rating, review.Text, review.CreatedAt, review.EditedAt };
+                       select new { member.GroupId, review.Id, review.GameId, GameName = game.Name, game.CoverImageUrl,
+                           AuthorId = author.Id, author.UserName, AvatarFileName = author.HiddenByModeration ? null : author.AvatarFileName,
+                           review.Rating, review.Text, review.CreatedAt, review.EditedAt };
 
         // A left join preserves an empty page for a member. Membership, review visibility
         // and pagination are evaluated in the same SQL statement.
@@ -135,8 +136,8 @@ public sealed class GroupService(AppDbContext db, GroupAccess access, TimeProvid
                           join review in eligible.Take(limit + 1) on visible.Id equals review.GroupId into items
                           from review in items.DefaultIfEmpty()
                           orderby review.Id descending
-                          select new { Id = (int?)review.Id, GameId = (int?)review.GameId, review.GameName,
-                              AuthorId = (int?)review.AuthorId, review.UserName, Rating = (decimal?)review.Rating, review.Text,
+                          select new { Id = (int?)review.Id, GameId = (int?)review.GameId, review.GameName, review.CoverImageUrl,
+                              AuthorId = (int?)review.AuthorId, review.UserName, review.AvatarFileName, Rating = (decimal?)review.Rating, review.Text,
                               CreatedAt = (DateTime?)review.CreatedAt, review.EditedAt }).ToListAsync(ct);
         if (page.Count == 0) return null;
         var selected = page.Where(row => row.Id.HasValue).Take(limit).ToArray();
@@ -145,6 +146,8 @@ public sealed class GroupService(AppDbContext db, GroupAccess access, TimeProvid
             .Select(row => new GroupReviewDto(row.Id!.Value, row.GameId!.Value, row.GameName!, row.UserName!,
                 row.Rating!.Value, row.Text, row.CreatedAt!.Value, row.EditedAt)
             {
+                CoverUrl = row.CoverImageUrl,
+                AvatarUrl = AvatarUrls.FromFile(row.AvatarFileName),
                 PremiumTheme = themes.GetValueOrDefault(row.AuthorId!.Value),
             }).ToArray();
         return new GroupReviewPageDto(result, page.Count > limit ? result[^1].Id : null);
