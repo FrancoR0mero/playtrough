@@ -13,7 +13,7 @@
       {{ editing() ? 'Volver' : 'Cerrar' }}
     </button>
   </div>
-  <div class="relative h-40 shrink-0 overflow-hidden sm:h-60 sm:rounded-t-2xl">
+  <div data-detail-banner class="relative h-40 shrink-0 overflow-hidden sm:h-60 sm:rounded-t-2xl">
     <app-game-image
       class="absolute inset-0"
       [src]="detail()?.coverUrlLarge ?? null"
@@ -145,12 +145,25 @@
       }
     </div>
     @if (detail(); as gameDetail) {
-      <app-library-entry
-        class="game-detail-library"
-        [gameId]="gameDetail.id"
-        [gameName]="gameDetail.name"
-        [collapsible]="true"
-      />
+      <div class="game-detail-library">
+        <app-library-entry
+          [gameId]="gameDetail.id"
+          [gameName]="gameDetail.name"
+          [collapsible]="true"
+        />
+        @if (gameDetail.coverUrl ?? gameDetail.coverUrlLarge ?? game.coverUrl; as cover) {
+          <figure [appCardTilt]="10" class="game-detail-cover" aria-hidden="true">
+            <div class="game-detail-cover-surface">
+              <app-game-image
+                [src]="cover"
+                [fallbackSources]="[gameDetail.coverUrlLarge, game.coverUrl]"
+                [contain]="true"
+                [compact]="true"
+              />
+            </div>
+          </figure>
+        }
+      </div>
       @if (releaseDate() || gameDetail.genres.length || gameDetail.developers.length) {
         <div class="game-detail-information space-y-5">
           @if (releaseDate(); as date) {

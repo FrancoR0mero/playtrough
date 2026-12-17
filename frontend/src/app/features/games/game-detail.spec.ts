@@ -106,14 +106,14 @@ describe('Game detail modal content', () => {
     fixture.detectChanges();
   }
   function failImage(): void {
-    element('img')!.dispatchEvent(new Event('error'));
+    element('[data-detail-banner] img')!.dispatchEvent(new Event('error'));
     fixture.detectChanges();
   }
 
   it('requests the external ID once and shows the known title, image, year and skeleton while loading', () => {
     expect(element('h2')!.textContent).toContain(GAME.name);
     expect(fixture.nativeElement.textContent).toContain('2011');
-    expect(element('img')!.getAttribute('src')).toBe(GAME.coverUrl);
+    expect(element('[data-detail-banner] img')!.getAttribute('src')).toBe(GAME.coverUrl);
     expect(element('[data-detail-skeleton]')).not.toBeNull();
     expect(element('[aria-busy="true"]')).not.toBeNull();
     expect(element('[role="status"]')!.textContent).toContain('Cargando detalle');
@@ -129,7 +129,7 @@ describe('Game detail modal content', () => {
 
   it('renders complete detail, a Spanish calendar date and retains the local ID', () => {
     flush();
-    expect(element('img')!.getAttribute('src')).toBe(DETAIL.coverUrlLarge);
+    expect(element('[data-detail-banner] img')!.getAttribute('src')).toBe(DETAIL.coverUrlLarge);
     expect(element('time')!.textContent?.trim()).toBe('19 de abril de 2011');
     expect(element('time')!.getAttribute('datetime')).toBe('2011-04-19');
     for (const value of [...DETAIL.platforms, ...DETAIL.genres, ...DETAIL.developers]) {
@@ -201,39 +201,39 @@ describe('Game detail modal content', () => {
   it('falls back through the normal and card images before showing a placeholder', () => {
     flush();
     failImage();
-    expect(element('img')!.getAttribute('src')).toBe(DETAIL.coverUrl);
+    expect(element('[data-detail-banner] img')!.getAttribute('src')).toBe(DETAIL.coverUrl);
     failImage();
-    expect(element('img')!.getAttribute('src')).toBe(GAME.coverUrl);
+    expect(element('[data-detail-banner] img')!.getAttribute('src')).toBe(GAME.coverUrl);
     failImage();
-    expect(element('img')).toBeNull();
-    expect(element('[data-placeholder]')).not.toBeNull();
+    expect(element('[data-detail-banner] img')).toBeNull();
+    expect(element('[data-detail-banner] [data-placeholder]')).not.toBeNull();
   });
 
   it('uses the normal image when the large one is missing', () => {
     flush({ ...DETAIL, coverUrlLarge: null });
-    expect(element('img')!.getAttribute('src')).toBe(DETAIL.coverUrl);
+    expect(element('[data-detail-banner] img')!.getAttribute('src')).toBe(DETAIL.coverUrl);
   });
 
   it('keeps the card image when both detail images are missing', () => {
     flush({ ...DETAIL, coverUrl: null, coverUrlLarge: null });
-    expect(element('img')!.getAttribute('src')).toBe(GAME.coverUrl);
-    expect(element('[data-placeholder]')).toBeNull();
+    expect(element('[data-detail-banner] img')!.getAttribute('src')).toBe(GAME.coverUrl);
+    expect(element('[data-detail-banner] [data-placeholder]')).toBeNull();
   });
 
   it('does not loop when large and normal images have the same failing URL', () => {
     flush({ ...DETAIL, coverUrl: DETAIL.coverUrlLarge });
     failImage();
-    expect(element('img')!.getAttribute('src')).toBe(GAME.coverUrl);
+    expect(element('[data-detail-banner] img')!.getAttribute('src')).toBe(GAME.coverUrl);
     failImage();
-    expect(element('img')).toBeNull();
-    expect(element('[data-placeholder]')).not.toBeNull();
+    expect(element('[data-detail-banner] img')).toBeNull();
+    expect(element('[data-detail-banner] [data-placeholder]')).not.toBeNull();
   });
 
   it('can show a new detail image even if the initial card image failed', () => {
     failImage();
-    expect(element('[data-placeholder]')).not.toBeNull();
+    expect(element('[data-detail-banner] [data-placeholder]')).not.toBeNull();
     flush();
-    expect(element('img')!.getAttribute('src')).toBe(DETAIL.coverUrlLarge);
+    expect(element('[data-detail-banner] img')!.getAttribute('src')).toBe(DETAIL.coverUrlLarge);
   });
 
   it('shows game_not_found without retrying a permanently missing game', () => {

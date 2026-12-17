@@ -24,6 +24,7 @@ import { LibraryEntryComponent } from '../library/library-entry';
 import { RatingSummaryComponent } from '../reviews/rating-summary';
 import { MyReviewComponent } from '../reviews/my-review';
 import { ReviewService } from '../reviews/services/review';
+import { CardTiltDirective } from './card-tilt';
 import { GameImageComponent } from './game-image';
 import { GameDetail, GameSummary } from './models/game';
 import { GameCatalogService } from './services/game-catalog';
@@ -34,6 +35,7 @@ export const GAME_SUMMARY_PREVIEW_LENGTH = 220;
   selector: 'app-game-detail',
   imports: [
     MagneticActionDirective,
+    CardTiltDirective,
     GameImageComponent,
     GameBrainAttributionComponent,
     LibraryEntryComponent,
@@ -51,6 +53,50 @@ export const GAME_SUMMARY_PREVIEW_LENGTH = 220;
     @media (min-width: 640px) {
       :host {
         max-height: 90dvh;
+      }
+    }
+    .game-detail-cover {
+      width: min(8rem, 100%);
+      aspect-ratio: 3 / 4;
+      margin: 0 auto;
+    }
+    .game-detail-cover-surface {
+      position: relative;
+      height: 100%;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      pointer-events: none;
+    }
+    @media (min-width: 1024px) {
+      .game-detail-cover {
+        width: min(12rem, 100%);
+      }
+    }
+    @media (min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+      .game-detail-cover-surface {
+        transition: transform 160ms ease-out, box-shadow 160ms ease-out;
+      }
+      .game-detail-cover-surface::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+          circle 9rem at var(--card-light-x, 50%) var(--card-light-y, 50%),
+          rgb(255 255 255 / 0.34),
+          transparent
+        );
+        opacity: 0;
+        transition: opacity 160ms ease-out;
+      }
+      [data-tilting] .game-detail-cover-surface {
+        transform: perspective(900px) rotateX(var(--card-rotate-x)) rotateY(var(--card-rotate-y));
+        box-shadow: 0 14px 26px rgb(0 0 0 / 0.45);
+        transition-duration: 65ms, 160ms;
+      }
+      [data-tilting] .game-detail-cover-surface::after {
+        opacity: 1;
       }
     }
   `,
