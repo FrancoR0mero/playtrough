@@ -37,9 +37,12 @@ describe('Timeline entry detail', () => {
   });
 
   afterEach(() => {
-    TestBed.inject(HttpTestingController).verify();
-    TestBed.resetTestingModule();
-    vi.useRealTimers();
+    try {
+      TestBed.inject(HttpTestingController).verify();
+    } finally {
+      TestBed.resetTestingModule();
+      vi.useRealTimers();
+    }
   });
 
   async function setup(path = '/entries/42') {
@@ -49,6 +52,10 @@ describe('Timeline entry detail', () => {
     const root = () => harness.routeNativeElement!;
     const button = (title: string) =>
       [...root().querySelectorAll('button')].find((node) => node.textContent?.trim() === title)!;
+    const flushPlaying = () => {
+      harness.detectChanges();
+      http.expectOne(`${environment.apiUrl}/feed/playing`).flush({ mine: null, friends: [] });
+    };
     const flushEntry = (likeCount = 0) => {
       http
         .expectOne({ method: 'GET', url: entryUrl })
@@ -59,7 +66,15 @@ describe('Timeline entry detail', () => {
         .flush({ items: [], commentCount: 0, nextCursor: null, hasMore: false });
       harness.detectChanges();
     };
-    return { harness, http, root, button, flushEntry };
+    return { harness, http, root, button, flushEntry, flushPlaying };
+  }
+
+  function returningToFeed() {
+    return firstValueFrom(
+      TestBed.inject(Router).events.pipe(
+        filter((event) => event instanceof NavigationEnd && event.urlAfterRedirects === '/feed'),
+      ),
+    );
   }
 
   it('protects the route, loads the entry and updates the card from the comment count', async () => {
@@ -116,12 +131,15 @@ describe('Timeline entry detail', () => {
       'No encontramos esta entrada o ya no está disponible',
     );
     expect(f.root().querySelector('a[href="/feed"]')).not.toBeNull();
+    const returned = returningToFeed();
     f.button('Volver').click();
-    await f.harness.fixture.whenStable();
+    await returned;
     expect(TestBed.inject(Router).url).toBe('/feed');
+    f.flushPlaying();
     f.http
       .expectOne(`${environment.apiUrl}/feed?limit=20`)
       .flush({ items: [], nextCursor: null, hasMore: false });
+    await f.harness.fixture.whenStable();
   });
 
   it('lets the user retry a network failure and respects Retry-After', async () => {
@@ -169,6 +187,7 @@ describe('Timeline entry detail', () => {
     ['compose', '/entries/42?comment=1', 'textarea'],
   ])('focuses %s from a paginated card and restores the originating link on return', async (link, url, target) => {
     const f = await setup('/feed');
+    f.flushPlaying();
     const page = (id: number, cursor: string | null = null, next: string | null = null) => {
       f.http
         .expectOne(`${environment.apiUrl}/feed?${cursor ? 'cursor=' + cursor + '&' : ''}limit=20`)
@@ -187,13 +206,10 @@ describe('Timeline entry detail', () => {
     expect(TestBed.inject(Router).url).toBe(url);
     f.flushEntry();
     expect(document.activeElement).toBe(f.root().querySelector(target));
-    const returned = firstValueFrom(
-      TestBed.inject(Router).events.pipe(
-        filter((event) => event instanceof NavigationEnd && event.urlAfterRedirects === '/feed'),
-      ),
-    );
+    const returned = returningToFeed();
     f.button('Volver').click();
     await returned;
+    f.flushPlaying();
     await f.harness.fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/feed');
     page(5, null, 'v1.more');
