@@ -8,6 +8,51 @@ namespace Playtrough.Tests;
 
 public class GamesEndpointsTests
 {
+    [Fact]
+    public async Task LocalSearch_PagesByName_AndOpensLocalIdWithoutProvider()
+    {
+        using var context = new GamesApiTestContext();
+        using var client = await context.AuthenticatedClientAsync();
+        foreach (var id in new[] { 5, 4, 1 })
+            (await client.GetAsync($"/api/games/{id}")).EnsureSuccessStatusCode();
+        context.Provider.Unavailable = true;
+        const string path = "/api/games/search?q=PoRTal&localOnly=true&pageSize=1&page=";
+        var first = (await client.GetFromJsonAsync<JsonElement>(path + "1"));
+        Assert.True(first.GetProperty("hasMore").GetBoolean());
+        var item = first.GetProperty("items")[0];
+        Assert.Equal("Portal", item.GetProperty("name").GetString());
+        var localId = item.GetProperty("gameId").GetInt32();
+        var second = await client.GetFromJsonAsync<JsonElement>(path + "2");
+        Assert.False(second.GetProperty("hasMore").GetBoolean());
+        Assert.Equal("Portal 2", second.GetProperty("items")[0].GetProperty("name").GetString());
+        Assert.Equal(0, context.Provider.SearchCalls);
+        var detail = await client.GetFromJsonAsync<JsonElement>($"/api/games/local/{localId}");
+        Assert.Equal("Portal", detail.GetProperty("name").GetString());
+        Assert.Equal(3, context.Provider.DetailCalls);
+        await context.MakeStaleAsync();
+        var expired = await client.GetFromJsonAsync<JsonElement>(path + "1");
+        Assert.Equal(0, expired.GetProperty("items").GetArrayLength());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LimitedOrUnavailable_FindsStoredGamesAndSuggestions(bool unavailable)
+    {
+        using var context = new GamesApiTestContext();
+        using var client = await context.AuthenticatedClientAsync();
+        (await client.GetAsync("/api/games/1")).EnsureSuccessStatusCode();
+        context.Provider.SearchResult = new GameSearchResult([], 1, 20, false, true);
+        context.Provider.Unavailable = unavailable;
+        foreach (var endpoint in new[] { "search", "suggestions" })
+        {
+            var result = await client.GetFromJsonAsync<JsonElement>($"/api/games/{endpoint}?q=witch%203");
+            Assert.True(result.GetProperty("isLimited").GetBoolean());
+            Assert.Equal("The Witcher 3", result.GetProperty("items")[0].GetProperty("name").GetString());
+        }
+        Assert.Single(await context.ReadGamesAsync());
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

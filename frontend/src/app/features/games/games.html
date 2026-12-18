@@ -29,24 +29,13 @@
   >
     @if (loading()) {
       {{ items().length ? 'Cargando más juegos…' : 'Buscando juegos…' }}
-    } @else if (searched() && (items().length || !isLimited())) {
+    } @else if (searched()) {
       {{ items().length }}
       {{ items().length === 1 ? 'resultado' : 'resultados' }}
       para «{{ search.value.trim() }}»
     }
     <span class="sr-only">{{ pageAnnouncement() }}</span>
   </p>
-  @if (isLimited()) {
-    <div data-search-limit role="status" class="mt-4 rounded-xl border border-slate-700 p-4">
-      @if (!items().length) {
-        <h2 class="font-semibold text-white">No pudimos consultar todo el catálogo</h2>
-      }
-      <p class="text-sm leading-relaxed text-slate-300" [class.mt-1]="!items().length">
-        El catálogo está disponible de forma limitada. Probá con un nombre más preciso o volvé más
-        tarde.
-      </p>
-    </div>
-  }
   @if (cooldown.message() || error()) {
     <div
       id="catalog-error"
@@ -73,7 +62,7 @@
       class="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5"
       [attr.aria-busy]="loading()"
     >
-      @for (game of items(); track game.externalId) {
+      @for (game of items(); track resultKey(game)) {
         <app-game-card [game]="game" [landscape]="true" (opened)="openGame(game, $event)" />
       }
       @if (loading()) {
@@ -92,7 +81,7 @@
         }
       }
     </div>
-  } @else if (searched() && !isLimited() && !error() && !cooldown.message()) {
+  } @else if (searched() && !error() && !cooldown.message()) {
     <div class="mt-5 rounded-xl border border-slate-700 p-5">
       <h2 class="text-lg font-semibold text-white">No encontramos juegos</h2>
       <p class="mt-2 text-sm text-slate-400">Probá con otro nombre o revisá cómo lo escribiste.</p>

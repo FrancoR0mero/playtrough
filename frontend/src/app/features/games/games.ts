@@ -72,7 +72,6 @@ export class GamesComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly searched = signal(false);
   protected readonly hasMore = signal(false);
-  protected readonly isLimited = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly retryable = signal(false);
   protected readonly invalidQuery = signal(false);
@@ -100,7 +99,6 @@ export class GamesComponent implements OnInit {
           this.pageAnnouncement.set('');
           this.items.set([]);
           this.hasMore.set(false);
-          this.isLimited.set(false);
           this.error.set(null);
           this.retryable.set(false);
           this.invalidQuery.set(false);
@@ -123,14 +121,13 @@ export class GamesComponent implements OnInit {
       )
       .subscribe((response) => {
         const previousCount = this.items().length;
-        const unique = new Map(this.items().map((game) => [game.externalId, game]));
+        const unique = new Map(this.items().map((game) => [this.resultKey(game), game]));
         for (const game of response.items)
-          if (!unique.has(game.externalId)) unique.set(game.externalId, game);
+          if (!unique.has(this.resultKey(game))) unique.set(this.resultKey(game), game);
         const games = [...unique.values()];
         this.items.set(games);
         this.page = response.page;
         this.hasMore.set(response.hasMore);
-        this.isLimited.set(response.isLimited ?? false);
         this.searched.set(true);
         if (response.page > 1) this.completePagination(games, previousCount);
       });
@@ -153,6 +150,10 @@ export class GamesComponent implements OnInit {
       });
   }
 
+  protected resultKey(game: GameSummary): string {
+    return game.gameId ? `local:${game.gameId}` : `external:${game.externalId}`;
+  }
+
   private writeSearchUrl(q: string): void {
     void this.router.navigate([], {
       relativeTo: this.route,
@@ -167,7 +168,8 @@ export class GamesComponent implements OnInit {
     this.error.set(null);
     this.retryable.set(false);
     this.invalidQuery.set(false);
-    return this.catalog.search(q, page, PAGE_SIZE).pipe(
+    const local = page > 1 && !!this.items()[0]?.gameId;
+    return this.catalog.search(q, page, PAGE_SIZE, local).pipe(
       catchError((error: unknown) => {
         this.failedPage = page;
         if (error instanceof HttpErrorResponse && error.status === 401) return EMPTY;

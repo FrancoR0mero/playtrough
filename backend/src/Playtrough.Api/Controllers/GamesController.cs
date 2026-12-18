@@ -28,7 +28,7 @@ namespace Playtrough.Api.Controllers;
 public sealed class GamesController(IGameDataProvider catalog, IGameService games, IReviewService reviews,
     AppDbContext db, IOptions<CatalogSettings> settings, TimeProvider time) : ControllerBase
 {
-    /// <summary>Buscar juegos por nombre sin persistir resultados.</summary>
+    /// <summary>Buscar por nombre. localOnly=true consulta solo juegos locales. Si se agota la cuota se usa el catálogo local.</summary>
     /// <remarks>Requiere un usuario autenticado, con cualquier rol. q debe tener de 2 a 100 caracteres tras recortar; page comienza en 1 y pageSize admite de 1 a 40 (predeterminado 20). Devuelve hasta cinco plataformas por juego y hasMore indica si existe otra página. Las imágenes son arte o capturas normalmente horizontales.</remarks>
     /// <response code="200">Resultados del proveedor, año de lanzamiento nullable y paginación.</response>
     /// <response code="400">Consulta o paginación inválida; extensions.code: invalid_query.</response>
@@ -39,7 +39,24 @@ public sealed class GamesController(IGameDataProvider catalog, IGameService game
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Search([FromQuery] GameSearchRequest request, CancellationToken ct)
     {
-        var result = await catalog.SearchAsync(request.Q!.Trim(), request.Page, request.PageSize, ct);
+        var query = request.Q!.Trim();
+        if (request.LocalOnly)
+            return Ok(await SearchLocalAsync(query, request.Page, request.PageSize, false, ct));
+
+        GameSearchResult result;
+        try
+        {
+            result = await catalog.SearchAsync(query, request.Page, request.PageSize, ct);
+        }
+        catch (Exception ex) when (ex is GameCatalogUnavailableException or GameBrainAuthenticationException)
+        {
+            var local = await SearchLocalAsync(query, request.Page, request.PageSize, true, ct);
+            if (local.Items.Count == 0) throw;
+            return Ok(local);
+        }
+        // The provider also marks the end of its 1000-result window as limited.
+        if (result.IsLimited && result.Items.Count == 0 && ((long)request.Page - 1) * request.PageSize <= 1000)
+            return Ok(await SearchLocalAsync(query, request.Page, request.PageSize, true, ct));
         return Ok(new GameSearchResponseDto(result.Items.Select(game => new GameSummaryDto(game.ExternalId,
             game.Name, game.Slug, game.CoverUrl, game.ReleaseYear ?? game.ReleaseDate?.Year, game.Platforms.Take(5).ToArray()) { SourceUrl = game.SourceUrl }).ToArray(),
             result.Page, result.PageSize, result.HasMore, result.IsLimited));
@@ -68,7 +85,19 @@ public sealed class GamesController(IGameDataProvider catalog, IGameService game
         [FromQuery, Range(1, 10)] int limit = 10, CancellationToken ct = default)
     {
         if (q.Trim().Length < 2 || q.Any(char.IsControl)) return BadRequest();
-        var result = await catalog.SuggestAsync(q.Trim(), limit, ct);
+        GameSearchResult result;
+        try
+        {
+            result = await catalog.SuggestAsync(q.Trim(), limit, ct);
+        }
+        catch (Exception ex) when (ex is GameCatalogUnavailableException or GameBrainAuthenticationException)
+        {
+            var local = await SearchLocalAsync(q.Trim(), 1, limit, true, ct, suggestions: true);
+            if (local.Items.Count == 0) throw;
+            return Ok(local);
+        }
+        if (result.IsLimited && result.Items.Count == 0)
+            return Ok(await SearchLocalAsync(q.Trim(), 1, limit, true, ct, suggestions: true));
         return Ok(new GameSearchResponseDto(result.Items.Select(game => new GameSummaryDto(game.ExternalId, game.Name,
             game.Slug, game.CoverUrl, game.ReleaseYear ?? game.ReleaseDate?.Year, game.Platforms) { SourceUrl = game.SourceUrl }).ToArray(),
             1, limit, false, result.IsLimited));
@@ -112,6 +141,31 @@ public sealed class GamesController(IGameDataProvider catalog, IGameService game
     public async Task<IActionResult> Similar([Range(1, int.MaxValue)] int externalId,
         [FromQuery, Range(1, 50)] int limit = 10, CancellationToken ct = default)
         => Ok(await catalog.GetSimilarAsync(externalId, limit, ct));
+
+    private async Task<GameSearchResponseDto> SearchLocalAsync(string query, int page, int size,
+        bool limited, CancellationToken ct, bool suggestions = false)
+    {
+        var offset = ((long)page - 1) * size;
+        if (offset > int.MaxValue) return new([], page, size, false, limited);
+        var now = time.GetUtcNow().UtcDateTime;
+        var term = query.ToLowerInvariant();
+        var matches = db.Games.AsNoTracking()
+            .Where(g => (g.MetadataExpiresAt == null || g.MetadataExpiresAt > now)
+                && g.Name != "" && !g.Name.StartsWith("Juego #"));
+        foreach (var word in term.Split(' ', StringSplitOptions.RemoveEmptyEntries).Distinct())
+            matches = matches.Where(g => g.Name.ToLower().Contains(word));
+
+        var rows = await matches.OrderByDescending(g => g.Name.ToLower() == term)
+            .ThenByDescending(g => g.Name.ToLower().StartsWith(term))
+            .ThenBy(g => g.Name).ThenBy(g => g.Id)
+            .Skip((int)offset).Take(size + 1)
+            .Select(g => new { g.Id, g.GameBrainId, g.ExternalId, g.Name, g.Slug, g.CoverImageUrl,
+                g.FirstReleaseDate, g.Platforms, g.SourceUrl }).ToListAsync(ct);
+        var items = rows.Take(size).Select(g => new GameSummaryDto(g.GameBrainId ?? g.ExternalId,
+            g.Name, g.Slug, g.CoverImageUrl, g.FirstReleaseDate?.Year, g.Platforms.Take(5).ToArray())
+            { GameId = g.Id, SourceUrl = g.SourceUrl }).ToArray();
+        return new(items, page, size, !suggestions && rows.Count > size, limited);
+    }
 
     private async Task<IActionResult> Describe(Game game, CancellationToken ct)
     {

@@ -8,8 +8,9 @@ import { GameDetail, GameSearchResponse } from '../models/game';
 export class GameCatalogService {
   private readonly http = inject(HttpClient);
 
-  search(q: string, page: number, pageSize: number): Observable<GameSearchResponse> {
-    const params = new HttpParams().set('q', q).set('page', page).set('pageSize', pageSize);
+  search(q: string, page: number, pageSize: number, localOnly = false): Observable<GameSearchResponse> {
+    let params = new HttpParams().set('q', q).set('page', page).set('pageSize', pageSize);
+    if (localOnly) params = params.set('localOnly', true);
     return this.http.get<GameSearchResponse>(`${environment.apiUrl}/games/search`, { params });
   }
 

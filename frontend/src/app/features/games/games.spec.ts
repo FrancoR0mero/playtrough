@@ -94,6 +94,39 @@ describe('Game search screen', () => {
     }
   });
 
+  it('shows automatic local results without a checkbox or provider notice and loads more locally', () => {
+    search();
+    const first = request();
+    expect(first.request.params.has('localOnly')).toBe(false);
+    first.flush({
+      items: [{ ...GAMES[0], gameId: 42 }],
+      hasMore: true,
+      page: 1,
+      pageSize: 20,
+      isLimited: true,
+    });
+    fixture.detectChanges();
+    expect(cards()).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('#local-only')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-search-limit]')).toBeNull();
+    button('load-more')!.click();
+    const local = request();
+    expect(local.request.params.get('localOnly')).toBe('true');
+    local.flush({
+      items: [{ ...GAMES[1], gameId: 43 }],
+      hasMore: false,
+      page: 2,
+      pageSize: 20,
+    });
+    fixture.detectChanges();
+    expect(cards()).toHaveLength(2);
+    type('Hades');
+    vi.advanceTimersByTime(400);
+    const remote = request();
+    expect(remote.request.params.has('localOnly')).toBe(false);
+    remote.flush({ items: [], page: 1, pageSize: 20, hasMore: false });
+  });
+
   function input(): HTMLInputElement {
     return fixture.nativeElement.querySelector('#game-search');
   }
@@ -299,29 +332,22 @@ describe('Game search screen', () => {
     expect(button('load-more')).toBeNull();
   });
 
-  it('explains limited search coverage without offering empty pages and clears the notice on a new query', () => {
+  it('displays available results normally when the catalog is limited', () => {
     search();
     request().flush({ items: GAMES, page: 1, pageSize: 20, hasMore: false, isLimited: true });
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[data-search-limit]')?.textContent).toContain(
-      'disponible de forma limitada',
-    );
+    expect(cards()).toHaveLength(2);
+    expect(fixture.nativeElement.querySelector('[data-search-limit]')).toBeNull();
     expect(button('load-more')).toBeNull();
-    type('Portal 2');
-    expect(fixture.nativeElement.querySelector('[data-search-limit]')).toBeNull();
-    vi.advanceTimersByTime(400);
-    flush([GAMES[1]]);
-    expect(fixture.nativeElement.querySelector('[data-search-limit]')).toBeNull();
   });
 
-  it('shows the limited coverage notice even when no relevant candidates were found', () => {
+  it('shows the usual empty state when a limited search has no matching games', () => {
     search();
     request().flush({ items: [], page: 1, pageSize: 20, hasMore: false, isLimited: true });
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[data-search-limit]')).not.toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('No pudimos consultar todo el catálogo');
-    expect(fixture.nativeElement.textContent).not.toContain('No encontramos juegos');
-    expect(fixture.nativeElement.querySelector('[aria-live="polite"]').textContent).not.toContain(
+    expect(fixture.nativeElement.querySelector('[data-search-limit]')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('No encontramos juegos');
+    expect(fixture.nativeElement.querySelector('[aria-live="polite"]').textContent).toContain(
       '0 resultados',
     );
     expect(button('load-more')).toBeNull();
